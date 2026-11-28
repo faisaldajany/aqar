@@ -74,6 +74,9 @@ div.f > label { font-size: .85rem; font-weight: 600; }
 .note-ok { background: var(--ok-bg); color: var(--ink); } .note-ok > svg { color: var(--ok); }
 .stack-form { display: flex; flex-direction: column; gap: 12px; }
 .stack-form .btn.primary { align-self: flex-start; }
+.steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.8; }
+.steps kbd { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.bookmarklet { display: inline-flex; cursor: grab; }
 .reportbtn { align-self: flex-start; background: var(--surface); border-color: var(--bad); color: var(--bad); }
 .reportbox { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
 .reportbox textarea { min-height: 64px; }

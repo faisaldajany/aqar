@@ -108,6 +108,29 @@ public class AqarLinkImporter {
         return extract(text, text, List.of(), "MANUAL", null);
     }
 
+    /**
+     * An ad sent by the «أرسل إلى حداء» bookmark from the Aqar page the office has open in its own browser: the
+     * page's text (with the embedded license data it found), its address, and its photo addresses. Only photos on
+     * Aqar's own hosts are kept, and the license must still be in the text.
+     */
+    public Draft fromBrowser(String pageText, String url, List<String> photoUrls) {
+        String text = pageText == null ? "" : ListingRowParser.westernDigits(pageText.strip());
+        if (text.length() < MIN_PASTED) {
+            throw ApiException.badRequest("ad_text_short", "لم يصل نص الإعلان من الصفحة. افتح صفحة الإعلان نفسها على عقار ثم اضغط الزر.");
+        }
+        if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
+        String source = null;
+        if (url != null && !url.isBlank()) {
+            try {
+                source = validate(url).toString();
+            } catch (ApiException e) {
+                source = null; // not an Aqar address: keep the text, drop the link
+            }
+        }
+        List<String> photos = keepPhotos(photoUrls == null ? List.of() : photoUrls.stream().limit(60).toList());
+        return extract(text, text, photos, source == null ? "MANUAL" : "AQAR_LINK", source);
+    }
+
     private Draft extract(String pageText, String raw, List<String> photos, String source, String sourceUrl) {
         JsonNode x;
         try {
@@ -168,13 +191,19 @@ public class AqarLinkImporter {
 
     /** Listing photos: og:image first, then image files on Aqar's own hosts found anywhere in the page. */
     static List<String> photos(Document doc, String raw) {
-        Set<String> out = new LinkedHashSet<>();
-        Set<String> seen = new java.util.HashSet<>();
         List<String> found = new ArrayList<>();
         for (Element m : doc.select("meta[property=og:image]")) found.add(m.absUrl("content"));
         Matcher im = IMAGE.matcher(raw);
         while (im.find()) found.add(im.group());
+        return keepPhotos(found);
+    }
+
+    /** Listing photos from candidate addresses: https, on Aqar's own hosts, no logos or badges, no size duplicates, 10 at most. */
+    static List<String> keepPhotos(List<String> found) {
+        Set<String> out = new LinkedHashSet<>();
+        Set<String> seen = new java.util.HashSet<>();
         for (String u : found) {
+            if (u == null) continue;
             if (!u.startsWith("https://")) continue;
             String host;
             try {
@@ -183,7 +212,9 @@ public class AqarLinkImporter {
                 continue;
             }
             String lower = u.toLowerCase(Locale.ROOT);
-            if (host == null || !host.contains("aqar")) continue;
+            // Aqar's own hosts only: a crafted bookmark link must not slip another site's image into a listing.
+            host = host == null ? null : host.toLowerCase(Locale.ROOT);
+            if (host == null || !(host.equals("aqar.fm") || host.endsWith(".aqar.fm"))) continue;
             if (lower.matches(".*(logo|icon|avatar|sprite|placeholder|banner|badge|app-?store|google-?play).*")) continue;
             String key = u.split("\\?")[0].replaceAll("/(\\d{2,4}x\\d{2,4}|w_\\d+|thumb|small|medium|large)/", "/");
             if (seen.add(key)) out.add(u);

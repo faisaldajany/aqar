@@ -8,9 +8,10 @@ import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
 import { Notice } from "@/lib/errors";
-import { bookmarkletHref, PENDING_AD_KEY, type AdPayload } from "@/lib/adImport";
+import { bookmarkletHref, PENDING_AD_KEY, takePendingPhotos, type AdPayload } from "@/lib/adImport";
 
-type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload } | { kind: "new"; initial?: Partial<ListingForm> } | { kind: "edit"; listing: Listing };
+type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
+  | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[] } | { kind: "edit"; listing: Listing };
 
 function licensePill(l: Listing) {
   const d = daysUntil(l.licenseExpiry);
@@ -65,7 +66,7 @@ function Listings() {
     } catch {
       pending = null;
     }
-    if (pending) setMode({ kind: "aqar", pending });
+    if (pending) setMode({ kind: "aqar", pending, files: takePendingPhotos() });
   }, []);
 
   const back = () => {
@@ -79,8 +80,8 @@ function Listings() {
   }
 
   if (mode.kind === "import") return <ImportWizard onDone={back} />;
-  if (mode.kind === "aqar") return <AqarLink pending={mode.pending} onDraft={(d) => setMode({ kind: "new", initial: d })} onCancel={back} />;
-  if (mode.kind === "new") return <ListingFormView initial={mode.initial} onDone={back} />;
+  if (mode.kind === "aqar") return <AqarLink pending={mode.pending} files={mode.files} onDraft={(d, photos) => setMode({ kind: "new", initial: d, photos })} onCancel={back} />;
+  if (mode.kind === "new") return <ListingFormView initial={mode.initial} pendingPhotos={mode.photos} onDone={back} />;
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
@@ -161,7 +162,9 @@ function InterestLine({ i, quiet }: { i?: { shown: number; cards: number; viewin
   return <div className="small muted">{parts.join(" · ")} <span>(30 يوماً)</span></div>;
 }
 
-function AqarLink({ pending, onDraft, onCancel }: { pending?: AdPayload; onDraft: (d: Partial<ListingForm>) => void; onCancel: () => void }) {
+function AqarLink({ pending, files = [], onDraft, onCancel }: {
+  pending?: AdPayload; files?: Blob[]; onDraft: (d: Partial<ListingForm>, photos?: Blob[]) => void; onCancel: () => void;
+}) {
   const [tab, setTab] = useState<"text" | "link" | "button">(pending ? "button" : "text");
   const [draft, setDraft] = useState<AqarDraft | null>(null);
   const [blocked, setBlocked] = useState<Notice | null>(null);
@@ -233,10 +236,10 @@ function AqarLink({ pending, onDraft, onCancel }: { pending?: AdPayload; onDraft
       {draft && (
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || "إعلان"}</b>
-          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
+          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
           {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
           {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
-          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK" })}>راجع وأضف الصور واحفظ</button>
+          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK", photoUrls: files.length ? [] : draft.listing.photoUrls }, files)}>{files.length || draft.listing.photoUrls?.length ? "راجع واحفظ" : "راجع وأضف الصور واحفظ"}</button>
         </div>
       )}
 

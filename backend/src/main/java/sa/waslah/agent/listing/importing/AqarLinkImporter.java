@@ -202,8 +202,11 @@ public class AqarLinkImporter {
     static List<String> keepPhotos(List<String> found) {
         Set<String> out = new LinkedHashSet<>();
         Set<String> seen = new java.util.HashSet<>();
+        // Aqar keeps an ad's photos under /props/; when there are any, the rest of the page's images are its own UI.
+        boolean props = found.stream().anyMatch(u -> u != null && u.contains("/props/"));
         for (String u : found) {
             if (u == null) continue;
+            if (props && !u.contains("/props/")) continue;
             if (!u.startsWith("https://")) continue;
             String host;
             try {
@@ -216,7 +219,10 @@ public class AqarLinkImporter {
             host = host == null ? null : host.toLowerCase(Locale.ROOT);
             if (host == null || !(host.equals("aqar.fm") || host.endsWith(".aqar.fm"))) continue;
             if (lower.matches(".*(logo|icon|avatar|sprite|placeholder|banner|badge|app-?store|google-?play).*")) continue;
-            String key = u.split("\\?")[0].replaceAll("/(\\d{2,4}x\\d{2,4}|w_\\d+|thumb|small|medium|large)/", "/");
+            String path = u.split("\\?")[0];
+            // The same photo in another size: Aqar's /props/<file>, or a size segment like 750x0 or w_800.
+            String key = path.contains("/props/") ? path.substring(path.indexOf("/props/"))
+                    : path.replaceAll("/(\\d{2,4}x\\d{1,4}|w_\\d+|thumb|small|medium|large)/", "/");
             if (seen.add(key)) out.add(u);
             if (out.size() >= 10) break;
         }

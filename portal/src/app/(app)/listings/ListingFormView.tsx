@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { ACCESS_LABELS, api, ApiError, parseLocation, type ListingForm, type Marketer } from "@/lib/api";
 
 const EMPTY: ListingForm = {
@@ -9,18 +9,30 @@ const EMPTY: ListingForm = {
   videoUrl: null, photoUrls: [], description: null, sourceUrl: null,
 };
 
-/** Create or edit one listing. Photos can be uploaded once the listing exists. */
-export default function ListingFormView({ id, initial, onDone }: { id?: string; initial?: Partial<ListingForm>; onDone: () => void }) {
+/**
+ * Create or edit one listing. Photos are uploaded once the listing exists; photos brought by «أرسل إلى حداء»
+ * (pendingPhotos) are shown before saving and uploaded right after the listing is created.
+ */
+export default function ListingFormView({ id, initial, pendingPhotos, onDone }: {
+  id?: string; initial?: Partial<ListingForm>; pendingPhotos?: Blob[]; onDone: () => void;
+}) {
   const [f, setF] = useState<ListingForm>({ ...EMPTY, ...initial });
   const [loc, setLoc] = useState(initial?.latitude != null ? `${initial.latitude}, ${initial.longitude}` : "");
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [photos, setPhotos] = useState<{ id: string; url: string }[]>([]);
+  const [queued, setQueued] = useState<{ blob: Blob; url: string }[]>(() =>
+    (pendingPhotos ?? []).slice(0, 10).map((blob) => ({ blob, url: URL.createObjectURL(blob) })));
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [access, setAccess] = useState({
     methods: (initial?.selfVisitAccess ?? []) as string[],
     lockNote: initial?.accessLockNote ?? "", guard: initial?.accessGuard ?? "", keyPoint: initial?.accessKeyPoint ?? "",
   });
+
+  // Free the photo previews when the form closes (not when one is removed: the rest are still shown).
+  const previews = useRef(queued.map((q) => q.url));
+  useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   useEffect(() => {
     api<Marketer[]>("/marketers").then(setMarketers).catch(() => undefined);
@@ -44,7 +56,27 @@ export default function ListingFormView({ id, initial, onDone }: { id?: string; 
         await api(`/listings/${id}`, { method: "PUT", json: body });
         await api(`/listings/${id}/access`, { method: "PUT", json: access });
       }
-      else await api("/listings", { method: "POST", json: body });
+      else {
+        const created = await api<{ id: string }>("/listings", { method: "POST", json: body });
+        // The listing exists now: upload the photos the bookmark brought from Aqar.
+        let failed = 0;
+        for (let i = 0; i < queued.length; i++) {
+          setProgress(`جارٍ رفع الصور ${i + 1}/${queued.length}…`);
+          const form = new FormData();
+          form.append("file", queued[i].blob, `aqar-${i + 1}.jpg`);
+          try {
+            await api(`/listings/${created.id}/photos`, { method: "POST", body: form });
+          } catch {
+            failed++;
+          }
+        }
+        if (failed > 0) {
+          setProgress("");
+          setError(`حُفظ العقار، وتعذّر رفع ${failed} من الصور. ارفعها من زر التعديل.`);
+          setBusy(false);
+          return;
+        }
+      }
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تعذّر الحفظ.");
@@ -129,12 +161,35 @@ export default function ListingFormView({ id, initial, onDone }: { id?: string; 
           </div>
           {photos.length < 10 && <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} style={{ marginTop: 8 }} aria-label="رفع صورة" />}
         </div>
+      ) : queued.length > 0 || f.photoUrls.length > 0 ? (
+        <div>
+          <span className="f">صور الإعلان ({queued.length || f.photoUrls.length}) <span className="small muted">
+            {queued.length ? "من إعلانكم على عقار، تُحفظ مع العقار. احذف ما لا تريد." : "روابط صور من عقار يرسلها الوكيل كما هي. احذف ما لا تريد."}</span></span>
+          <div className="photos" style={{ marginTop: 6 }}>
+            {queued.length > 0 ? queued.map((q, i) => (
+              <span key={q.url} style={{ position: "relative" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={q.url} alt={`صورة ${i + 1}`} />
+                <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }}
+                  onClick={() => setQueued((x) => x.filter((y) => y !== q))} aria-label="حذف الصورة">×</button>
+              </span>
+            )) : f.photoUrls.map((u, i) => (
+              <span key={u} style={{ position: "relative" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt={`صورة ${i + 1}`} referrerPolicy="no-referrer" />
+                <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }}
+                  onClick={() => set("photoUrls", f.photoUrls.filter((x) => x !== u))} aria-label="حذف الصورة">×</button>
+              </span>
+            ))}
+          </div>
+          <p className="small muted">وتستطيع إضافة صور أخرى من زر التعديل بعد الحفظ.</p>
+        </div>
       ) : (
         <p className="small muted">بعد الحفظ تستطيع رفع صور العقار من زر التعديل.</p>
       )}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn primary" disabled={busy}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? progress || "جارٍ الحفظ…" : "حفظ"}</button>
         <button type="button" className="btn" onClick={onDone}>إلغاء</button>
       </div>
     </form>

@@ -181,7 +181,8 @@ public class AgentService {
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
                 .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
         AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, LocalDate.now(RIYADH), facts), turns, tools, prior);
-        send(e.conversationId(), out.reply());
+        boolean firstReply = history.stream().noneMatch(m -> "AGENT".equals(m.sender()));
+        send(e.conversationId(), AgentPrompt.withIntro(out.reply(), firstReply, officeName, fal));
 
         ArrayNode calls = json.createArrayNode();
         for (AgentBrain.ToolCallLog c : out.toolCalls()) {
@@ -283,6 +284,10 @@ public class AgentService {
             if (l.videoUrl() != null) out.put("video_url", l.videoUrl());
             if (!pin && photos == 0 && l.videoUrl() == null) {
                 out.put("note", "لا توجد صور أو موقع لهذا العقار بعد؛ اعرض على العميل أن يرسلها المسوّق.");
+            } else if (!pin) {
+                out.put("note", "لم يُرسل موقع: لا يوجد موقع مسجّل لهذا العقار. لا تقل للعميل إن الموقع وصله؛ اعرض أن يرسله المسوّق.");
+            } else if (photos == 0) {
+                out.put("note", "لم تُرسل صور: لا توجد صور لهذا العقار. لا تقل للعميل إن الصور وصلته.");
             }
         } catch (ApiException ex) {
             out.put("error", "تعذّر إرسال تفاصيل العقار");

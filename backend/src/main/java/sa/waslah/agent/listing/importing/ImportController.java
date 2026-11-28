@@ -32,7 +32,8 @@ public class ImportController {
     public record AqarLink(String url) {
     }
 
-    public record AdText(String text) {
+    /** url and photos come from the «أرسل إلى حداء» bookmark; pasted text has neither. */
+    public record AdText(String text, String url, java.util.List<String> photos) {
     }
 
     public record FeedRequest(String aqarProfile) {
@@ -57,7 +58,9 @@ public class ImportController {
     /** The ad's text pasted by the office, into a draft it reviews and saves via POST /api/listings. */
     @PostMapping("/ad-text")
     AqarLinkImporter.Draft adText(@RequestBody AdText r) {
-        return aqar.fromText(r == null ? null : r.text());
+        if (r == null) return aqar.fromText(null);
+        boolean fromPage = (r.url() != null && !r.url().isBlank()) || (r.photos() != null && !r.photos().isEmpty());
+        return fromPage ? aqar.fromBrowser(r.text(), r.url(), r.photos()) : aqar.fromText(r.text());
     }
 
     /** Records interest in an official Aqar feed (not available yet). */

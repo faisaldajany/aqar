@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Listing, type ListingForm } from "@/lib/api";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
 import { Notice } from "@/lib/errors";
+import { bookmarkletHref, PENDING_AD_KEY, type AdPayload } from "@/lib/adImport";
 
-type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar" } | { kind: "new"; initial?: Partial<ListingForm> } | { kind: "edit"; listing: Listing };
+type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload } | { kind: "new"; initial?: Partial<ListingForm> } | { kind: "edit"; listing: Listing };
 
 function licensePill(l: Listing) {
   const d = daysUntil(l.licenseExpiry);
@@ -52,6 +53,21 @@ function Listings() {
     void load();
   }, [load]);
 
+  // An ad sent by «أرسل إلى حداء» (kept by /import-ad for this tab): open it straight away.
+  useEffect(() => {
+    let pending: AdPayload | null = null;
+    try {
+      const raw = sessionStorage.getItem(PENDING_AD_KEY);
+      if (raw) {
+        sessionStorage.removeItem(PENDING_AD_KEY);
+        pending = JSON.parse(raw) as AdPayload;
+      }
+    } catch {
+      pending = null;
+    }
+    if (pending) setMode({ kind: "aqar", pending });
+  }, []);
+
   const back = () => {
     setMode({ kind: "list" });
     void load();
@@ -63,7 +79,7 @@ function Listings() {
   }
 
   if (mode.kind === "import") return <ImportWizard onDone={back} />;
-  if (mode.kind === "aqar") return <AqarLink onDraft={(d) => setMode({ kind: "new", initial: d })} onCancel={back} />;
+  if (mode.kind === "aqar") return <AqarLink pending={mode.pending} onDraft={(d) => setMode({ kind: "new", initial: d })} onCancel={back} />;
   if (mode.kind === "new") return <ListingFormView initial={mode.initial} onDone={back} />;
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
@@ -145,11 +161,22 @@ function InterestLine({ i, quiet }: { i?: { shown: number; cards: number; viewin
   return <div className="small muted">{parts.join(" · ")} <span>(30 يوماً)</span></div>;
 }
 
-function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) => void; onCancel: () => void }) {
-  const [tab, setTab] = useState<"text" | "link">("text");
+function AqarLink({ pending, onDraft, onCancel }: { pending?: AdPayload; onDraft: (d: Partial<ListingForm>) => void; onCancel: () => void }) {
+  const [tab, setTab] = useState<"text" | "link" | "button">(pending ? "button" : "text");
   const [draft, setDraft] = useState<AqarDraft | null>(null);
   const [blocked, setBlocked] = useState<Notice | null>(null);
   const [feed, setFeed] = useState(false);
+  const [sent, setSent] = useState<"reading" | "done" | null>(pending ? "reading" : null);
+  const [sentError, setSentError] = useState<unknown>(null);
+
+  // The ad «أرسل إلى حداء» brought from the open Aqar page: read it once.
+  useEffect(() => {
+    if (!pending) return;
+    api<AqarDraft>("/imports/ad-text", { method: "POST", json: { text: pending.text, url: pending.url, photos: pending.photos } })
+      .then((d) => setDraft(d))
+      .catch(setSentError)
+      .finally(() => setSent("done"));
+  }, [pending]);
 
   async function fromText(f: FormData) {
     setDraft(await api<AqarDraft>("/imports/ad-text", { method: "POST", json: { text: f.get("text") } }));
@@ -162,7 +189,7 @@ function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) =>
     } catch (err) {
       // Aqar refuses automated reads: take the office straight to pasting, with the reason.
       if (err instanceof ApiError && err.code === "page_blocked") {
-        setBlocked(new Notice("blocked", err.message));
+        setBlocked(new Notice("blocked", `${err.message} أو استخدم زر «أرسل إلى حداء» على الكمبيوتر.`));
         setTab("text");
         return;
       }
@@ -175,10 +202,16 @@ function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) =>
       <h2>إضافة عقار من إعلانكم على عقار</h2>
       <div className="tabs" role="tablist" aria-label="طريقة الإضافة">
         <button type="button" role="tab" className="tab" aria-selected={tab === "text"} onClick={() => { setTab("text"); setDraft(null); }}>الصق نص الإعلان</button>
+        <button type="button" role="tab" className="tab" aria-selected={tab === "button"} onClick={() => { setTab("button"); setDraft(null); setSent(null); setSentError(null); }}>زر «أرسل إلى حداء»</button>
         <button type="button" role="tab" className="tab" aria-selected={tab === "link"} onClick={() => { setTab("link"); setDraft(null); setBlocked(null); }}>من رابط الإعلان</button>
       </div>
 
-      {tab === "text" ? (
+      {tab === "button" ? (
+        sent === "reading" ? <p className="muted" role="status">نقرأ الإعلان الذي أرسلته من عقار…</p>
+          : sentError != null ? <ErrorNote error={sentError} />
+          : draft && sent === "done" ? null
+          : <BookmarkButton />
+      ) : tab === "text" ? (
         <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
           {blocked && <ErrorNote error={blocked} />}
           <Field name="text" label="نص الإعلان"
@@ -200,7 +233,7 @@ function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) =>
       {draft && (
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || "إعلان"}</b>
-          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span></p>
+          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
           {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
           {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
           <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK" })}>راجع وأضف الصور واحفظ</button>
@@ -214,6 +247,33 @@ function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) =>
           <button className="btn" onClick={async () => { await api("/imports/aqar-feed", { method: "POST", json: {} }); setFeed(true); }}>اطلب الربط</button>}
       </div>
       <div><button className="btn" onClick={onCancel}>رجوع</button></div>
+    </div>
+  );
+}
+
+/**
+ * The «أرسل إلى حداء» bookmark to drag to the bookmarks bar. Its address is set after render: React refuses
+ * javascript: links in markup. Clicking it here does nothing; it only works from an Aqar ad page.
+ */
+function BookmarkButton() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    ref.current?.setAttribute("href", bookmarkletHref(window.location.origin));
+  }, []);
+  return (
+    <div className="stack-form">
+      <p>زر تضيفه لمتصفحك على الكمبيوتر مرة واحدة. بعدها افتح أي إعلان لكم على عقار واضغطه: يفتح حداء والإعلان جاهز للمراجعة، مع صوره.</p>
+      <ol className="steps">
+        <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك.</li>
+        <li>
+          اسحب هذا الزر إلى الشريط:{" "}
+          <a ref={ref} className="btn primary bookmarklet" draggable onClick={(e) => { e.preventDefault(); setHint(true); }}>أرسل إلى حداء</a>
+        </li>
+        <li>افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط.</li>
+      </ol>
+      {hint && <ErrorNote error={new Notice("blocked", "اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار.")} />}
+      <p className="small muted">يعمل على الكمبيوتر في Chrome وEdge وSafari وFirefox. الزر يقرأ الصفحة المفتوحة أمامك فقط، ولا يرسل شيئاً حتى تضغطه. على الجوال استخدم «الصق نص الإعلان».</p>
     </div>
   );
 }

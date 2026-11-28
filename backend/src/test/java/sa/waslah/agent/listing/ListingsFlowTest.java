@@ -249,6 +249,29 @@ class ListingsFlowTest extends IntegrationTest {
     }
 
     @Test
+    void anAdSentFromTheOpenAqarPageKeepsItsLinkAndAqarPhotos() {
+        String page = """
+                شقة للبيع في حي الملقا | عقار
+                السعر 1,600,000 ريال · المساحة 180 م²
+                "rega":{"advertisementLicenseNumber":"7100293425","licenseEndDate":"2027-04-30"}""";
+        ((ScriptedLlmClient) llm).thenExtract("{\"title\":\"شقة للبيع\",\"district\":\"الملقا\",\"property_type\":\"شقة\",\"purpose\":\"SALE\",\"price\":1600000}");
+        AqarLinkImporter.Draft d = TenantContext.call(office, () -> aqar.fromBrowser(page, "https://sa.aqar.fm/ad/456",
+                java.util.List.of("https://images.aqar.fm/listing/a.jpg", "https://images.aqar.fm/logos/office.png",
+                        "https://evil.example/x.jpg", "https://aqar.fm.evil.example/y.jpg", "http://images.aqar.fm/z.jpg")));
+        assertThat(d.listing().adLicense()).as("found in the embedded data the bookmark sent").isEqualTo("7100293425");
+        assertThat(d.listing().licenseExpiry()).isEqualTo(LocalDate.of(2027, 4, 30));
+        assertThat(d.listing().photoUrls()).containsExactly("https://images.aqar.fm/listing/a.jpg");
+        assertThat(d.listing().source()).isEqualTo("AQAR_LINK");
+        assertThat(d.listing().sourceUrl()).isEqualTo("https://sa.aqar.fm/ad/456");
+
+        // A link that isn't Aqar's is dropped; the text still counts as the office's own entry.
+        ((ScriptedLlmClient) llm).thenExtract("{\"district\":\"الملقا\"}");
+        AqarLinkImporter.Draft other = TenantContext.call(office, () -> aqar.fromBrowser(page, "https://evil.example/ad", java.util.List.of()));
+        assertThat(other.listing().source()).isEqualTo("MANUAL");
+        assertThat(other.listing().sourceUrl()).isNull();
+    }
+
+    @Test
     void tooLittlePastedTextIsTurnedBack() {
         try {
             aqar.fromText("شقة للإيجار");

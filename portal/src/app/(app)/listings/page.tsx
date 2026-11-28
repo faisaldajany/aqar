@@ -6,6 +6,8 @@ import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Listing, type ListingForm } from "@/lib/api";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
+import { ErrorNote, Field, Form, Submit } from "@/components/Form";
+import { Notice } from "@/lib/errors";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar" } | { kind: "new"; initial?: Partial<ListingForm> } | { kind: "edit"; listing: Listing };
 
@@ -81,7 +83,7 @@ function Listings() {
         </div>
         <div className="row">
           <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
-          <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من رابط عقار</button>
+          <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من إعلان على عقار</button>
           <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدوياً</button>
         </div>
       </div>
@@ -144,43 +146,67 @@ function InterestLine({ i, quiet }: { i?: { shown: number; cards: number; viewin
 }
 
 function AqarLink({ onDraft, onCancel }: { onDraft: (d: Partial<ListingForm>) => void; onCancel: () => void }) {
-  const [url, setUrl] = useState("");
+  const [tab, setTab] = useState<"text" | "link">("text");
   const [draft, setDraft] = useState<AqarDraft | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState<Notice | null>(null);
   const [feed, setFeed] = useState(false);
 
-  async function fetchDraft(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
+  async function fromText(f: FormData) {
+    setDraft(await api<AqarDraft>("/imports/ad-text", { method: "POST", json: { text: f.get("text") } }));
+    setBlocked(null);
+  }
+
+  async function fromLink(f: FormData) {
     try {
-      setDraft(await api<AqarDraft>("/imports/aqar-link", { method: "POST", json: { url } }));
+      setDraft(await api<AqarDraft>("/imports/aqar-link", { method: "POST", json: { url: String(f.get("url") ?? "").trim() } }));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر قراءة الإعلان.");
-    } finally {
-      setBusy(false);
+      // Aqar refuses automated reads: take the office straight to pasting, with the reason.
+      if (err instanceof ApiError && err.code === "page_blocked") {
+        setBlocked(new Notice("blocked", err.message));
+        setTab("text");
+        return;
+      }
+      throw err;
     }
   }
 
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <h2>إضافة عقار من رابط إعلانكم على عقار</h2>
-      <form onSubmit={fetchDraft} className="row">
-        <input type="url" dir="ltr" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://sa.aqar.fm/…" style={{ flex: 1, minWidth: 240 }} aria-label="رابط الإعلان" />
-        <button className="btn primary" disabled={busy}>{busy ? "جارٍ القراءة…" : "اقرأ الإعلان"}</button>
-      </form>
-      <p className="small muted">نقرأ صفحة الإعلان العامة ونستخرج بياناته، ثم تراجعها قبل الحفظ. قد يتوقف هذا الخيار إذا غيّرت عقار صفحاتها.</p>
+      <h2>إضافة عقار من إعلانكم على عقار</h2>
+      <div className="tabs" role="tablist" aria-label="طريقة الإضافة">
+        <button type="button" role="tab" className="tab" aria-selected={tab === "text"} onClick={() => { setTab("text"); setDraft(null); }}>الصق نص الإعلان</button>
+        <button type="button" role="tab" className="tab" aria-selected={tab === "link"} onClick={() => { setTab("link"); setDraft(null); setBlocked(null); }}>من رابط الإعلان</button>
+      </div>
+
+      {tab === "text" ? (
+        <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
+          {blocked && <ErrorNote error={blocked} />}
+          <Field name="text" label="نص الإعلان"
+            hint="افتح إعلانك على عقار، وظلّل النص كله من العنوان إلى رقم الترخيص، ثم انسخه والصقه هنا. الصور تضيفها في الخطوة التالية.">
+            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا."
+              placeholder={"مثال:\nشقة للإيجار في حي النرجس\nالسعر 60,000 ريال سنوياً · المساحة 150 م² · 3 غرف\nرقم ترخيص الإعلان 7200000000\nتاريخ انتهاء الترخيص 1448/10/30"} />
+          </Field>
+          <Submit busyLabel="جارٍ القراءة…">استخرج بيانات العقار</Submit>
+        </Form>
+      ) : (
+        <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
+          <Field name="url" label="رابط الإعلان" hint="الرابط الكامل من شريط العنوان في المتصفح. عقار يرفض أحياناً القراءة الآلية، فإن رفض الصق نص الإعلان.">
+            <input type="url" dir="ltr" required placeholder="https://sa.aqar.fm/…" data-required="الصق رابط إعلانك على عقار." />
+          </Field>
+          <Submit busyLabel="جارٍ القراءة…">اقرأ الإعلان</Submit>
+        </Form>
+      )}
+
       {draft && (
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || "إعلان"}</b>
-          <p className="small">{draft.listing.district} · {draft.listing.propertyType} · {fmt(draft.listing.price)} ريال · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span></p>
+          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span></p>
           {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
           {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
-          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: "AQAR_LINK" })}>راجع واحفظ</button>
+          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK" })}>راجع وأضف الصور واحفظ</button>
         </div>
       )}
-      {error && <p className="err" role="alert">{error}</p>}
+
       <div className="card" style={{ background: "var(--bg)" }}>
         <b>مزامنة تلقائية لكل إعلاناتكم في عقار</b>
         <p className="small muted">لا يوجد ربط رسمي متاح حالياً. سجّل اهتمامك ونبلغك عند توفره.</p>

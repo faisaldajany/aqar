@@ -253,8 +253,10 @@ function RegisteredStep({ has, phone, onSave }: { has: boolean; phone: string | 
           <li>اكتب اسم المكتب واختر صورة له، ثم ارجع هنا.</li>
         </ol>
       )}
-      <Field name="since" label={has ? "تاريخ البدء" : "تاريخ التسجيل"} hint={has ? "يكفي تاريخ تقريبي، مثل أول الشهر الذي بدأتم فيه." : "اليوم إن سجّلته الآن."}>
-        <input id="wa-since" type="date" min="2018-01-01" max={max} defaultValue={max} required
+      {/* An office already on WhatsApp Business must not get today by default: Meta's 7-day wait counts from this date. */}
+      <Field name="since" label={has ? "منذ متى تستخدمون الرقم على واتساب للأعمال؟" : "تاريخ التسجيل"}
+        hint={has ? "يكفي تاريخ تقريبي، مثل أول الشهر أو السنة التي بدأتم فيها. إن مضى عليه أكثر من 7 أيام تربطون الآن دون انتظار." : "اليوم إن سجّلته الآن."}>
+        <input id="wa-since" type="date" min="2018-01-01" max={max} defaultValue={has ? undefined : max} required
           data-required={has ? "اختر تاريخ بدء استخدام الرقم على واتساب للأعمال." : "اختر تاريخ تسجيل الرقم في التطبيق."} />
       </Field>
       <Submit busyLabel="جارٍ الحفظ…"><Icon name="check" size={16} /> {has ? "تأكيد التاريخ" : "سجّلته"}</Submit>

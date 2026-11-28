@@ -90,7 +90,8 @@ class AgentFlowTest extends IntegrationTest {
         ((ScriptedLlmClient) llm).thenText("فيلا ممتازة ترخيصها 7299999999");
         inbound("wamid.b1", "عندكم فلل؟");
 
-        assertThat(await(() -> lastSentText())).isEqualTo(AgentPrompt.FALLBACK_REPLY);
+        // The first reply of a conversation carries the introduction in front of the fallback.
+        assertThat(await(() -> lastSentText())).contains("المساعد الآلي").endsWith(AgentPrompt.FALLBACK_REPLY);
         assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from handoffs").query(Integer.class).single()))
                 .isEqualTo(1);
         Boolean paused = TenantContext.call(office, () -> jdbc.sql(

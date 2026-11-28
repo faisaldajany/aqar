@@ -42,6 +42,24 @@ public final class AgentPrompt {
         return b.toString();
     }
 
+    /**
+     * The first reply in a conversation always says it is the office's automated assistant: the model is told to,
+     * and when it skips it (it sometimes goes straight to the listings) the introduction is put in front.
+     */
+    static String withIntro(String reply, boolean firstReply, String officeName, String falLicense) {
+        if (!firstReply || reply == null || reply.isBlank()) return reply;
+        String lower = reply.toLowerCase(java.util.Locale.ROOT);
+        if (reply.contains("المساعد الآلي") || reply.contains("مساعد آلي") || lower.contains("assistant")) return reply;
+        long latin = reply.chars().filter(c -> (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')).count();
+        long arabic = reply.chars().filter(c -> c >= 0x0600 && c <= 0x06FF).count();
+        boolean hasFal = falLicense != null && !falLicense.isBlank();
+        String intro = latin > arabic
+                ? "Hello, I'm the automated assistant of «" + officeName + "» real estate office"
+                        + (hasFal ? " (FAL license " + falLicense + ")." : ".")
+                : "هلا بك، معك المساعد الآلي لمكتب «" + officeName + "»" + (hasFal ? " (رخصة فال: " + falLicense + ")." : ".");
+        return intro + "\n" + reply;
+    }
+
     private static String oneLine(String s) {
         return s == null ? "" : s.replaceAll("\\s+", " ").trim();
     }
@@ -87,7 +105,9 @@ public final class AgentPrompt {
                    لا تعرض عقاراً بديلاً كأنه مطابق لطلبه.
                 6. إذا أبدى العميل اهتماماً بعقار محدد أو طلب صوره أو موقعه (مثل: وين موقعها؟ أبي صورها)، استدعِ
                    send_listing_card بمعرّفه في نفس الرد ولا تسأله "تبي أرسل لك الموقع؟"،
-                   ثم أخبره أن الموقع والصور وصلته، واذكر رابط الفيديو إن وُجد. لا ترسل البطاقة لكل العقارات دفعة واحدة.
+                   ثم أخبره بما وصله فعلاً حسب نتيجة الأداة فقط: الموقع إذا sent_location=true، والصور إذا photos_sent
+                   أكبر من صفر. لا تقل إن الموقع أو الصور وصلته إذا لم تُرسل. اذكر رابط الفيديو إن وُجد.
+                   لا ترسل البطاقة لكل العقارات دفعة واحدة.
                 7. إذا سأل العميل عن الفرق بين عقارات عرضتها أو عن تفاصيلها، قارن بنفسك من نتائج البحث (المساحة، الغرف،
                    السعر، النوع) ولا تحوّله للمسوّق لمجرد هذا السؤال.
 

@@ -53,7 +53,11 @@ public class PrivacyService {
                 jdbc.sql("delete from leads where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from agent_reviews where conversation_id = ?").param(c).update();
                 jdbc.sql("update agent_runs set tool_calls = '[]'::jsonb, error = null where conversation_id = ?").param(c).update();
-                jdbc.sql("update handoffs set summary = 'محذوف بطلب العميل' where conversation_id = ?").param(c).update();
+                // Nobody can follow up an erased customer: close what was open so it leaves the office's list.
+                jdbc.sql("""
+                        update handoffs set summary = 'محذوف بطلب العميل',
+                               closed_at = case when status <> 'CLOSED' then now() else closed_at end, status = 'CLOSED'
+                        where conversation_id = ?""").param(c).update();
                 jdbc.sql("update bookings set customer_name = null, note = null, confirmation = null where conversation_id = ?").param(c).update();
                 jdbc.sql("update conversations set agent_paused_until = ? where id = ?")
                         .params(Timestamp.from(Instant.parse("2999-01-01T00:00:00Z")), c).update();

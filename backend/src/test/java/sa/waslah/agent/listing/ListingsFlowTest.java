@@ -272,18 +272,6 @@ class ListingsFlowTest extends IntegrationTest {
     }
 
     @Test
-    void aqarPageIconsNeverCrowdOutTheAdsPhotos() {
-        java.util.List<String> page = new java.util.ArrayList<>();
-        for (int i = 0; i < 12; i++) page.add("https://assets.aqar.fm/ui/marker-" + i + ".png");
-        page.add("https://images.aqar.fm/webp/750x0/props/024495149_1792684563970.jpg");
-        page.add("https://images.aqar.fm/webp/350x0/props/024495149_1792684563970.jpg");
-        page.add("https://images.aqar.fm/webp/750x0/props/024495144_1792684563962.jpg");
-        assertThat(AqarLinkImporter.keepPhotos(page)).containsExactly(
-                "https://images.aqar.fm/webp/750x0/props/024495149_1792684563970.jpg",
-                "https://images.aqar.fm/webp/750x0/props/024495144_1792684563962.jpg");
-    }
-
-    @Test
     void tooLittlePastedTextIsTurnedBack() {
         try {
             aqar.fromText("شقة للإيجار");

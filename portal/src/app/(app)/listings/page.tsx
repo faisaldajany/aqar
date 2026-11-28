@@ -8,7 +8,7 @@ import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
 import { Notice } from "@/lib/errors";
-import { bookmarkletHref, PENDING_AD_KEY, takePendingPhotos, type AdPayload } from "@/lib/adImport";
+import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, readFacts, takePendingPhotos, type AdPayload } from "@/lib/adImport";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
   | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[] } | { kind: "edit"; listing: Listing };
@@ -61,7 +61,8 @@ function Listings() {
       const raw = sessionStorage.getItem(PENDING_AD_KEY);
       if (raw) {
         sessionStorage.removeItem(PENDING_AD_KEY);
-        pending = JSON.parse(raw) as AdPayload;
+        const p = JSON.parse(raw) as AdPayload;
+        pending = { ...p, facts: readFacts(p.facts), version: typeof p.version === "number" ? p.version : 1 };
       }
     } catch {
       pending = null;
@@ -175,7 +176,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
   // The ad «أرسل إلى حداء» brought from the open Aqar page: read it once.
   useEffect(() => {
     if (!pending) return;
-    api<AqarDraft>("/imports/ad-text", { method: "POST", json: { text: pending.text, url: pending.url, photos: pending.photos } })
+    api<AqarDraft>("/imports/ad-text", { method: "POST", json: { text: pending.text, url: pending.url, photos: pending.photos, facts: pending.facts } })
       .then((d) => setDraft(d))
       .catch(setSentError)
       .finally(() => setSent("done"));
@@ -238,6 +239,9 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
           <b>{draft.listing.title || "إعلان"}</b>
           <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
           {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
+          {pending && pending.version < BOOKMARK_VERSION && (
+            <ErrorNote error={new Notice("blocked", "زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء».")} />
+          )}
           {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
           <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK", photoUrls: files.length ? [] : draft.listing.photoUrls }, files)}>{files.length || draft.listing.photoUrls?.length ? "راجع واحفظ" : "راجع وأضف الصور واحفظ"}</button>
         </div>
@@ -266,7 +270,7 @@ function BookmarkButton() {
   }, []);
   return (
     <div className="stack-form">
-      <p>زر تضيفه لمتصفحك على الكمبيوتر مرة واحدة. بعدها افتح أي إعلان لكم على عقار واضغطه: يفتح حداء والإعلان جاهز للمراجعة، مع صوره.</p>
+      <p>زر تضيفه لمتصفحك على الكمبيوتر مرة واحدة. بعدها افتح أي إعلان لكم على عقار واضغطه: يفتح حداء والإعلان جاهز للمراجعة، برقم الترخيص وتاريخ انتهائه وموقعه على الخريطة وصوره (حتى {MAX_LISTING_PHOTOS} صورة).</p>
       <ol className="steps">
         <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك.</li>
         <li>

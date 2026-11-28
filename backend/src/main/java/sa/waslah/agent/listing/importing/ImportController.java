@@ -32,8 +32,8 @@ public class ImportController {
     public record AqarLink(String url) {
     }
 
-    /** url and photos come from the «أرسل إلى حداء» bookmark; pasted text has neither. */
-    public record AdText(String text, String url, java.util.List<String> photos) {
+    /** url, photos and facts come from the «أرسل إلى حداء» bookmark; pasted text has none of them. */
+    public record AdText(String text, String url, java.util.List<String> photos, AqarLinkImporter.Facts facts) {
     }
 
     public record FeedRequest(String aqarProfile) {
@@ -60,7 +60,7 @@ public class ImportController {
     AqarLinkImporter.Draft adText(@RequestBody AdText r) {
         if (r == null) return aqar.fromText(null);
         boolean fromPage = (r.url() != null && !r.url().isBlank()) || (r.photos() != null && !r.photos().isEmpty());
-        return fromPage ? aqar.fromBrowser(r.text(), r.url(), r.photos()) : aqar.fromText(r.text());
+        return fromPage ? aqar.fromBrowser(r.text(), r.url(), r.photos(), r.facts()) : aqar.fromText(r.text());
     }
 
     /** Records interest in an official Aqar feed (not available yet). */

@@ -68,7 +68,7 @@ public class ListingController {
     }
 
     static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    static final int MAX_PHOTOS = 10;
+    static final int MAX_PHOTOS = sa.waslah.agent.listing.importing.AqarLinkImporter.MAX_PHOTOS;
     static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
     private final ListingStore listings;
@@ -126,7 +126,7 @@ public class ListingController {
             throw ApiException.badRequest("photo_size", "حجم الصورة أكبر من 5 ميجابايت.");
         }
         if (listings.photoCount(id) >= MAX_PHOTOS) {
-            throw ApiException.badRequest("photo_limit", "الحد الأقصى " + MAX_PHOTOS + " صور لكل عقار.");
+            throw ApiException.badRequest("photo_limit", "وصل العقار للحد الأقصى: " + MAX_PHOTOS + " صورة. احذف صوراً من زر التعديل لتضيف غيرها.");
         }
         UUID photoId = listings.addPhoto(TenantContext.require(), id, type, file.getBytes());
         return Map.of("id", photoId);

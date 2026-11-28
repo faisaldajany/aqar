@@ -35,6 +35,16 @@ import sa.waslah.agent.listing.PropertyTypes;
 @Service
 public class AqarLinkImporter {
 
+    /**
+     * What the bookmark read from the ad's own record in the Aqar page: the license number, its end date as Aqar
+     * shows it (dd/MM/yyyy) and the map pin. Any of them may be missing.
+     */
+    public record Facts(String license, String licenseEnd, Double latitude, Double longitude) {
+    }
+
+    /** Most photos a listing keeps; the upload endpoint holds the same limit. */
+    public static final int MAX_PHOTOS = 20;
+
     public record Draft(ListingInput listing, List<String> warnings, List<String> missing) {
     }
 
@@ -110,10 +120,14 @@ public class AqarLinkImporter {
 
     /**
      * An ad sent by the «أرسل إلى حداء» bookmark from the Aqar page the office has open in its own browser: the
-     * page's text (with the embedded license data it found), its address, and its photo addresses. Only photos on
-     * Aqar's own hosts are kept, and the license must still be in the text.
+     * page's text (with the embedded license data it found), its address, its photo addresses, and the facts it read
+     * from the ad's record. Only photos on Aqar's own hosts are kept, and the license must still be in the text.
      */
     public Draft fromBrowser(String pageText, String url, List<String> photoUrls) {
+        return fromBrowser(pageText, url, photoUrls, null);
+    }
+
+    public Draft fromBrowser(String pageText, String url, List<String> photoUrls, Facts facts) {
         String text = pageText == null ? "" : ListingRowParser.westernDigits(pageText.strip());
         if (text.length() < MIN_PASTED) {
             throw ApiException.badRequest("ad_text_short", "لم يصل نص الإعلان من الصفحة. افتح صفحة الإعلان نفسها على عقار ثم اضغط الزر.");
@@ -128,7 +142,50 @@ public class AqarLinkImporter {
             }
         }
         List<String> photos = keepPhotos(photoUrls == null ? List.of() : photoUrls.stream().limit(60).toList());
-        return extract(text, text, photos, source == null ? "MANUAL" : "AQAR_LINK", source);
+        return withFacts(extract(text, text, photos, source == null ? "MANUAL" : "AQAR_LINK", source), facts, text);
+    }
+
+    /**
+     * The ad's record on Aqar beats the model's reading: its license (when the text carries it too, as the bookmark
+     * writes it there), its end date and its map pin replace what was extracted, and fill what was missing.
+     */
+    static Draft withFacts(Draft d, Facts facts, String text) {
+        if (facts == null) return d;
+        ListingInput in = d.listing();
+        List<String> warnings = new ArrayList<>(d.warnings());
+        List<String> missing = new ArrayList<>(d.missing());
+
+        String license = in.adLicense();
+        String fl = facts.license() == null ? "" : facts.license().trim();
+        if (fl.matches("7\\d{9}") && text.contains(fl)) {
+            if (license != null && !license.equals(fl)) {
+                warnings.add("رقم الترخيص من بيانات إعلان عقار يختلف عمّا في النص؛ اعتمدنا رقم الإعلان " + fl + ".");
+            }
+            warnings.remove("رقم الترخيص المستخرج غير موجود في نص الإعلان، فلم يُعتمد.");
+            license = fl;
+            missing.remove("رقم ترخيص الإعلان");
+        }
+
+        LocalDate expiry = in.licenseExpiry();
+        LocalDate fe = facts.licenseEnd() == null ? null : ListingRowParser.date(facts.licenseEnd());
+        if (fe != null) {
+            expiry = fe;
+            missing.remove("تاريخ انتهاء الترخيص");
+        }
+
+        Double lat = in.latitude();
+        Double lng = in.longitude();
+        Double fla = facts.latitude();
+        Double flo = facts.longitude();
+        if (fla != null && flo != null && fla > 15 && fla < 33 && flo > 34 && flo < 56) {
+            lat = fla;
+            lng = flo;
+        }
+
+        ListingInput out = new ListingInput(in.title(), in.district(), in.propertyType(), in.purpose(), in.price(),
+                in.areaSqm(), in.rooms(), license, expiry, in.vacant(), in.marketerId(), lat, lng, in.videoUrl(),
+                in.photoUrls(), in.description(), in.source(), in.sourceUrl());
+        return new Draft(out, warnings, missing);
     }
 
     private Draft extract(String pageText, String raw, List<String> photos, String source, String sourceUrl) {
@@ -198,7 +255,7 @@ public class AqarLinkImporter {
         return keepPhotos(found);
     }
 
-    /** Listing photos from candidate addresses: https, on Aqar's own hosts, no logos or badges, no size duplicates, 10 at most. */
+    /** Listing photos from candidate addresses: https, on Aqar's own hosts, no logos or badges, no size duplicates, 20 at most. */
     static List<String> keepPhotos(List<String> found) {
         Set<String> out = new LinkedHashSet<>();
         Set<String> seen = new java.util.HashSet<>();
@@ -224,7 +281,7 @@ public class AqarLinkImporter {
             String key = path.contains("/props/") ? path.substring(path.indexOf("/props/"))
                     : path.replaceAll("/(\\d{2,4}x\\d{1,4}|w_\\d+|thumb|small|medium|large)/", "/");
             if (seen.add(key)) out.add(u);
-            if (out.size() >= 10) break;
+            if (out.size() >= MAX_PHOTOS) break;
         }
         return new ArrayList<>(out);
     }

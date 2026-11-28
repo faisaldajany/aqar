@@ -24,12 +24,13 @@ import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.PropertyTypes;
 
 /**
- * Turns a public Aqar listing URL into a draft listing for the office to confirm.
- * The page text goes to the model for structured extraction; every value is then checked in code.
- * In particular the ad license is kept only if that exact number appears on the page, so a
+ * Turns an ad into a draft listing for the office to confirm: either a public Aqar listing URL, or the ad's text
+ * pasted by the office (Aqar refuses automated reads of its pages, so pasting is the dependable way in).
+ * The text goes to the model for structured extraction; every value is then checked in code.
+ * In particular the ad license is kept only if that exact number appears in the text, so a
  * model guess can never become a published license.
  *
- * Aqar has no public API; this reads the public listing page and can break if Aqar changes it.
+ * Aqar has no public API; reading a link depends on its public page and can stop working if Aqar changes it.
  */
 @Service
 public class AqarLinkImporter {
@@ -40,6 +41,8 @@ public class AqarLinkImporter {
     static final Set<String> HOSTS = Set.of("sa.aqar.fm", "aqar.fm", "www.aqar.fm");
     private static final Pattern LICENSE = Pattern.compile("(?<!\\d)7\\d{9}(?!\\d)");
     private static final int MAX_TEXT = 30_000;
+    /** Shorter than this, a pasted ad cannot hold the price, area, district and license together. */
+    static final int MIN_PASTED = 40;
     /** Labels that sit next to the ad license on Aqar pages, in visible text or the page's embedded data. */
     private static final Pattern LICENSE_LABEL = Pattern.compile(
             "ترخيص|رخصة الإعلان|رخصة الاعلان|license|advertis|rega", Pattern.CASE_INSENSITIVE);
@@ -50,8 +53,8 @@ public class AqarLinkImporter {
             "https://[^\"'\\s<>()]+?\\.(?:jpe?g|png|webp)(?:\\?[^\"'\\s<>()]*)?", Pattern.CASE_INSENSITIVE);
 
     private static final String INSTRUCTION = """
-            You extract one Saudi real-estate listing from the text of its web page.
-            Return only values written on the page; use null for anything not stated. Do not guess.
+            You extract one Saudi real-estate listing from the text of its ad (a web page or text the office pasted).
+            Return only values written in the text; use null for anything not stated. Do not guess.
             purpose is SALE or RENT. price is a number in SAR (annual rent for RENT).
             ad_license is the advertising license number (رقم ترخيص الإعلان) exactly as written.
             license_expiry is the license end date exactly as written (Hijri or Gregorian).
@@ -88,12 +91,29 @@ public class AqarLinkImporter {
         for (String snippet : around(raw, EXPIRY_LABEL, 120)) near.append(snippet).append('\n');
         String pageText = ListingRowParser.westernDigits(near + "\n" + text);
         if (pageText.length() > MAX_TEXT) pageText = pageText.substring(0, MAX_TEXT);
+        return extract(pageText, raw, photos(doc, raw), "AQAR_LINK", uri.toString());
+    }
 
+    /**
+     * The ad's text as the office copied it from Aqar (or any listing site). Photos are added in the form after,
+     * and the draft is the office's own entry (source MANUAL).
+     */
+    public Draft fromText(String pasted) {
+        String text = pasted == null ? "" : ListingRowParser.westernDigits(pasted.strip());
+        if (text.length() < MIN_PASTED) {
+            throw ApiException.badRequest("ad_text_short",
+                    "الصق نص الإعلان كاملاً: النوع والحي والسعر والمساحة ورقم ترخيص الإعلان.");
+        }
+        if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
+        return extract(text, text, List.of(), "MANUAL", null);
+    }
+
+    private Draft extract(String pageText, String raw, List<String> photos, String source, String sourceUrl) {
         JsonNode x;
         try {
             x = llm.extractJson(INSTRUCTION, pageText, schema());
         } catch (Llm.LlmException e) {
-            throw ApiException.badGateway("extract_failed", "تعذّر قراءة بيانات الإعلان. أدخل العقار يدوياً أو حاول لاحقاً.");
+            throw ApiException.badGateway("extract_failed", "تعذّر قراءة بيانات الإعلان. حاول بعد قليل، أو أدخل العقار يدوياً.");
         }
 
         List<String> warnings = new ArrayList<>();
@@ -104,7 +124,7 @@ public class AqarLinkImporter {
 
         String license = ListingRowParser.digits(text(x, "ad_license"));
         if (!license.isEmpty() && !licensesOnPage.contains(license)) {
-            warnings.add("رقم الترخيص المستخرج غير موجود في الصفحة، فلم يُعتمد.");
+            warnings.add("رقم الترخيص المستخرج غير موجود في نص الإعلان، فلم يُعتمد.");
             license = "";
         }
         if (license.isEmpty() && labelled.size() == 1) {
@@ -129,14 +149,12 @@ public class AqarLinkImporter {
             lng = null;
         }
 
-        List<String> photos = photos(doc, raw);
-
         ListingInput in = new ListingInput(
                 emptyToNull(text(x, "title")),
                 emptyToNull(text(x, "district").replaceFirst("^حي\\s+", "")),
                 emptyToNull(PropertyTypes.canonical(text(x, "property_type"))),
                 purpose, price, area, rooms, emptyToNull(license), expiry, Boolean.TRUE, null, lat, lng, null,
-                photos, emptyToNull(text(x, "description")), "AQAR_LINK", uri.toString());
+                photos, emptyToNull(text(x, "description")), source, sourceUrl);
 
         List<String> missing = new ArrayList<>();
         if (in.district() == null) missing.add("الحي");

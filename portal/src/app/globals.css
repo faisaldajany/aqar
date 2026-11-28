@@ -72,6 +72,8 @@ div.f > label { font-size: .85rem; font-weight: 600; }
 .note-warn { background: var(--warn-bg); color: var(--ink); } .note-warn > svg { color: var(--warn); }
 .note-bad { background: var(--bad-bg); color: var(--ink); border-inline-start: 4px solid var(--bad); } .note-bad > svg { color: var(--bad); }
 .note-ok { background: var(--ok-bg); color: var(--ink); } .note-ok > svg { color: var(--ok); }
+.stack-form { display: flex; flex-direction: column; gap: 12px; }
+.stack-form .btn.primary { align-self: flex-start; }
 .reportbtn { align-self: flex-start; background: var(--surface); border-color: var(--bad); color: var(--bad); }
 .reportbox { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
 .reportbox textarea { min-height: 64px; }

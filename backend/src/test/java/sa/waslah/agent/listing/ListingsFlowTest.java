@@ -210,6 +210,55 @@ class ListingsFlowTest extends IntegrationTest {
     }
 
     @Test
+    void pastedAdTextBecomesADraftWithItsLicense() {
+        String pasted = """
+                شقة للإيجار في حي النرجس
+                السعر ٦٠٬٠٠٠ ريال سنوياً · المساحة 150 م² · 3 غرف
+                رقم ترخيص الإعلان 7200511122
+                تاريخ انتهاء الترخيص 2027-03-01""";
+        ((ScriptedLlmClient) llm).thenExtract("""
+                {"title":"شقة للإيجار في النرجس","district":"حي النرجس","property_type":"شقة","purpose":"RENT","price":60000,
+                 "area_sqm":150,"rooms":3,"ad_license":"7200511122","license_expiry":"2027-03-01"}""");
+        AqarLinkImporter.Draft d = TenantContext.call(office, () -> aqar.fromText(pasted));
+        assertThat(d.listing().adLicense()).isEqualTo("7200511122");
+        assertThat(d.listing().district()).isEqualTo("النرجس");
+        assertThat(d.listing().licenseExpiry()).isEqualTo(LocalDate.of(2027, 3, 1));
+        assertThat(d.listing().source()).isEqualTo("MANUAL");
+        assertThat(d.listing().sourceUrl()).isNull();
+        assertThat(d.listing().photoUrls()).isEmpty();
+        assertThat(d.missing()).isEmpty();
+
+        // Over HTTP too, as the listings page calls it.
+        ((ScriptedLlmClient) llm).thenExtract("{\"district\":\"النرجس\",\"purpose\":\"RENT\",\"price\":60000}");
+        HttpHeaders h = new HttpHeaders();
+        h.add(HttpHeaders.COOKIE, cookie);
+        ResponseEntity<Map> r = http.exchange("/api/imports/ad-text", org.springframework.http.HttpMethod.POST,
+                new org.springframework.http.HttpEntity<>(Map.of("text", pasted), h), Map.class);
+        assertThat(r.getStatusCode().value()).isEqualTo(200);
+        assertThat(((Map) r.getBody().get("listing")).get("adLicense")).isEqualTo("7200511122");
+    }
+
+    @Test
+    void aPastedLicenseTheModelInventedIsDropped() {
+        ((ScriptedLlmClient) llm).thenExtract("{\"ad_license\":\"7299999999\",\"district\":\"الملقا\",\"price\":900000}");
+        AqarLinkImporter.Draft d = TenantContext.call(office, () -> aqar.fromText(
+                "فيلا للبيع في الملقا بسعر 900 ألف ريال، المساحة 400 متر، اتصل للتفاصيل والمعاينة"));
+        assertThat(d.listing().adLicense()).isNull();
+        assertThat(d.warnings()).isNotEmpty();
+        assertThat(d.missing()).contains("رقم ترخيص الإعلان");
+    }
+
+    @Test
+    void tooLittlePastedTextIsTurnedBack() {
+        try {
+            aqar.fromText("شقة للإيجار");
+            throw new AssertionError("expected rejection");
+        } catch (ApiException e) {
+            assertThat(e.code()).isEqualTo("ad_text_short");
+        }
+    }
+
+    @Test
     void aqarRejectsOtherSites() {
         try {
             aqar.draft("https://example.com/ad/1");

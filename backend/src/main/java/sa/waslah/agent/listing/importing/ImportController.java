@@ -32,6 +32,9 @@ public class ImportController {
     public record AqarLink(String url) {
     }
 
+    public record AdText(String text) {
+    }
+
     public record FeedRequest(String aqarProfile) {
     }
 
@@ -49,6 +52,12 @@ public class ImportController {
     @PostMapping("/aqar-link")
     AqarLinkImporter.Draft aqarLink(@RequestBody AqarLink r) {
         return aqar.draft(r.url());
+    }
+
+    /** The ad's text pasted by the office, into a draft it reviews and saves via POST /api/listings. */
+    @PostMapping("/ad-text")
+    AqarLinkImporter.Draft adText(@RequestBody AdText r) {
+        return aqar.fromText(r == null ? null : r.text());
     }
 
     /** Records interest in an official Aqar feed (not available yet). */

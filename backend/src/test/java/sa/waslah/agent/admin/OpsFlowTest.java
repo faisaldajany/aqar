@@ -215,7 +215,7 @@ class OpsFlowTest extends IntegrationTest {
         assertThat(opsPost("/api/ops/offices/" + office + "/delete", Map.of("confirm", "اسم آخر")).getStatusCode().value()).isEqualTo(400);
         assertThat(opsPost("/api/ops/offices/" + office + "/delete", null).getStatusCode().value()).isEqualTo(400);
         assertThat(call(HttpMethod.POST, "/api/ops/offices/" + office + "/delete", Map.of("confirm", name), officeCookie).getStatusCode().value())
-                .as("an office user is not an operator").isIn(401, 403);
+                .as("an office user is not an operator: the console hides itself").isEqualTo(404);
         assertThat(login("password123")).isEqualTo(200);
 
         ResponseEntity<Map> deleted = opsPost("/api/ops/offices/" + office + "/delete", Map.of("confirm", name));

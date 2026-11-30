@@ -205,6 +205,54 @@ class OpsFlowTest extends IntegrationTest {
     }
 
     @Test
+    void deletingAnOfficeNeedsItsNameAndRemovesEverythingItOwns() {
+        String name = TenantContext.call(office, () -> jdbc.sql("select name from offices").query(String.class).single());
+        // Things the office owns across tables: a test chat (contact, conversation, message) and an unpaid invoice.
+        assertThat(call(HttpMethod.POST, "/api/sandbox/messages", Map.of("text", "السلام عليكم"), officeCookie).getStatusCode().value()).isEqualTo(200);
+        assertThat(call(HttpMethod.POST, "/api/billing/checkout", Map.of("plan", "BASIC", "cycle", "MONTHLY"), officeCookie).getStatusCode().value()).isEqualTo(200);
+        assertThat(call(HttpMethod.GET, "/api/ops/offices/" + office, null, ops).getBody().get("deleteBlocker")).isNull();
+
+        assertThat(opsPost("/api/ops/offices/" + office + "/delete", Map.of("confirm", "اسم آخر")).getStatusCode().value()).isEqualTo(400);
+        assertThat(opsPost("/api/ops/offices/" + office + "/delete", null).getStatusCode().value()).isEqualTo(400);
+        assertThat(call(HttpMethod.POST, "/api/ops/offices/" + office + "/delete", Map.of("confirm", name), officeCookie).getStatusCode().value())
+                .as("an office user is not an operator: the console hides itself").isEqualTo(404);
+        assertThat(login("password123")).isEqualTo(200);
+
+        ResponseEntity<Map> deleted = opsPost("/api/ops/offices/" + office + "/delete", Map.of("confirm", name));
+        assertThat(deleted.getStatusCode().value()).isEqualTo(200);
+
+        assertThat(call(HttpMethod.GET, "/api/ops/offices/" + office, null, ops).getStatusCode().value()).isEqualTo(404);
+        assertThat(call(HttpMethod.GET, "/api/me", null, officeCookie).getStatusCode().value()).isEqualTo(401);
+        assertThat(login("password123")).isEqualTo(401);
+        assertThat(jdbc.sql("select count(*) from users where email = ?").param(email).query(Integer.class).single()).isZero();
+        for (String table : List.of("offices", "contacts", "conversations", "messages", "invoices", "users")) {
+            String col = table.equals("offices") ? "id" : "office_id";
+            int left = TenantContext.call(office, () -> jdbc.sql("select count(*) from " + table + " where " + col + " = ?")
+                    .param(office).query(Integer.class).single());
+            assertThat(left).as(table).isZero();
+        }
+        assertThat(jdbc.sql("select count(*) from ops_audit where action = 'OFFICE_DELETED' and office_id = ?").param(office)
+                .query(Integer.class).single()).as("the deletion itself stays on record").isEqualTo(1);
+        // The same email can sign up again.
+        assertThat(http.postForEntity("/api/auth/signup", Map.of("officeName", name, "falLicense", "12345678", "fullName", "مالك",
+                "email", email, "password", "password123"), Map.class).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void anOfficeThatHasPaidCannotBeDeleted() {
+        String name = TenantContext.call(office, () -> jdbc.sql("select name from offices").query(String.class).single());
+        ResponseEntity<Map> checkout = call(HttpMethod.POST, "/api/billing/checkout", Map.of("plan", "BASIC", "cycle", "MONTHLY"), officeCookie);
+        UUID invoice = UUID.fromString(String.valueOf(checkout.getBody().get("id")));
+        TenantContext.run(office, () -> jdbc.sql("update invoices set status = 'PAID', paid_at = now() where id = ?").param(invoice).update());
+
+        ResponseEntity<Map> res = opsPost("/api/ops/offices/" + office + "/delete", Map.of("confirm", name));
+        assertThat(res.getStatusCode().value()).isEqualTo(409);
+        assertThat(res.getBody()).containsEntry("error", "office_has_payments");
+        assertThat(String.valueOf(call(HttpMethod.GET, "/api/ops/offices/" + office, null, ops).getBody().get("deleteBlocker"))).contains("مدفوعة");
+        assertThat(login("password123")).isEqualTo(200);
+    }
+
+    @Test
     void suspensionStopsTheAgentSignsEveryoneOutAndBlocksSignIn() {
         assertThat(call(HttpMethod.GET, "/api/me", null, officeCookie).getStatusCode().value()).isEqualTo(200);
         opsPost("/api/ops/offices/" + office + "/suspend", Map.of("reason", "عدم سداد"));

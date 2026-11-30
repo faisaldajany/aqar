@@ -82,10 +82,12 @@ public class OpsController {
     private final PaymentGateways gateways;
     private final WhatsAppSetup waSetup;
     private final EmbeddedSignupService signup;
+    private final OfficeDeletion deletion;
 
-    public OpsController(JdbcClient jdbc, OpsAuth ops, PlanLimits plans, OfficeAlerts alerts, BillingService billing,
+    public OpsController(OfficeDeletion deletion, JdbcClient jdbc, OpsAuth ops, PlanLimits plans, OfficeAlerts alerts, BillingService billing,
                          PromoService promos, PasswordResetService resets, SessionGuard sessions, Mailer mailer,
                          WaTemplates templates, PaymentGateways gateways, WhatsAppSetup waSetup, EmbeddedSignupService signup) {
+        this.deletion = deletion;
         this.waSetup = waSetup;
         this.signup = signup;
         this.gateways = gateways;
@@ -212,7 +214,30 @@ public class OpsController {
                     }).list());
         });
         o.put("audit", auditRows(id, 50));
+        // Why the office cannot be deleted (it has paid invoices), or null.
+        o.put("deleteBlocker", deletion.blocker(id));
         return o;
+    }
+
+    public record DeleteOffice(String confirm) {
+    }
+
+    /**
+     * Deletes the office and everything it owns, for good. The body repeats the office's name, so a slip or a
+     * replayed request cannot delete one. Refused for an office with paid invoices.
+     */
+    @PostMapping("/api/ops/offices/{id}/delete")
+    Map<String, Object> delete(HttpServletRequest http, @PathVariable UUID id, @RequestBody(required = false) DeleteOffice d) {
+        ops.require(http);
+        Map<String, Object> o = summary(id).orElseThrow(() -> ApiException.notFound("no_office", "المكتب غير موجود."));
+        String name = String.valueOf(o.get("name"));
+        if (d == null || d.confirm() == null || !d.confirm().trim().equals(name.trim())) {
+            throw ApiException.badRequest("confirm_name", "اكتب اسم المكتب كما هو لتأكيد الحذف.");
+        }
+        Map<String, Integer> counts = deletion.delete(id);
+        sessions.evictAll();
+        audit(http, "OFFICE_DELETED", id, name, o.get("ownerEmail") + " · " + counts);
+        return Map.of("deleted", true, "name", name);
     }
 
     record ManualNumber(String wabaId, String phoneNumberId, String accessToken) {

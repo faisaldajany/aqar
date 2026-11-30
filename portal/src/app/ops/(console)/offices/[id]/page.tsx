@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api, ApiError, fmt, sar, SUB_LABELS } from "@/lib/api";
 import { ACTION_LABELS, day, FAL_LABELS, PLAN_NAMES, when, type OpsDetail, type OpsOffice } from "@/lib/ops";
@@ -21,6 +21,8 @@ export default function OpsOfficePage() {
   const [noticeFor, setNoticeFor] = useState("");
   const [linkOpen, setLinkOpen] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [deleteName, setDeleteName] = useState("");
+  const router = useRouter();
   const [resetLinks, setResetLinks] = useState<Record<string, { url: string; expiresAt: string; emailed: boolean }>>({});
 
   const load = useCallback(async () => {
@@ -301,6 +303,37 @@ export default function OpsOfficePage() {
               ))}
             </tbody>
           </table></div>
+        )}
+      </div>
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8, alignSelf: "stretch", borderColor: "var(--bad, #b42318)" }}>
+        <h2>حذف المكتب نهائياً</h2>
+        {o.deleteBlocker ? <p className="small err">{o.deleteBlocker}</p> : (
+          <>
+            <p className="small">
+              يحذف المكتب وكل ما يخصه: المستخدمين وربط واتساب والعملاء والمحادثات والعقارات وصورها والمواعيد والفواتير غير المدفوعة.
+              <b> لا يمكن التراجع عنه.</b> إن كان الهدف منع الدخول فقط فاستخدم «إيقاف المكتب».
+              {(o.waAccounts ?? []).length > 0 && " رقم واتساب المربوط يبقى مسجّلاً عند Meta؛ افصله من WhatsApp Manager إن لزم."}
+            </p>
+            <form className="row" onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy("delete"); setNotice(null); setNoticeFor("delete");
+              try {
+                await api(`/ops/offices/${o.id}/delete`, { method: "POST", json: { confirm: deleteName } });
+                router.replace("/ops");
+              } catch (err) {
+                setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذّر حذف المكتب." });
+                setBusy("");
+              }
+            }}>
+              <input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} autoComplete="off"
+                placeholder={`اكتب اسم المكتب للتأكيد: ${o.name}`} aria-label="اسم المكتب لتأكيد الحذف" style={{ flex: "2 1 260px" }} />
+              <button className="btn reply" disabled={busy === "delete" || deleteName.trim() !== o.name.trim()}>
+                {busy === "delete" ? "جارٍ الحذف…" : "احذف المكتب نهائياً"}
+              </button>
+            </form>
+            {notice && noticeFor === "delete" && <p className={notice.ok ? "small" : "small err"} role="alert">{notice.text}</p>}
+          </>
         )}
       </div>
 

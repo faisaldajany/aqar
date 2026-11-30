@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { rememberLang } from "@/lib/i18n";
 
 const TEXT = {
   ar: {
@@ -30,6 +31,10 @@ export function HomeInteractions({ lang = "ar" }: { lang?: "ar" | "en" }) {
     const cleanups: (() => void)[] = [];
 
     // FAQ: first answer open, the rest closed; one open at a time.
+    // The language link in the footer also remembers the choice, so the office app opens in that language.
+    root.querySelectorAll<HTMLAnchorElement>("a[data-lang]").forEach((l) => {
+      l.addEventListener("click", () => rememberLang(l.dataset.lang === "en" ? "en" : "ar"));
+    });
     const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>("button[data-faq]"));
     const setOpen = (open: number) => {
       buttons.forEach((b) => {

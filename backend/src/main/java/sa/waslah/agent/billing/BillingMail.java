@@ -85,7 +85,7 @@ public class BillingMail {
         if (inv == null || inv.totalHalalas() <= 0) return;
         Office o = office();
         UUID office = o.id();
-        thread.execute(() -> TenantContext.run(office, () -> {
+        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> TenantContext.run(office, () -> {
             try {
                 if (!"MANUAL".equals(inv.provider()) && inv.providerRef() != null) {
                     PaymentGateway g = gateways.byProvider(inv.provider());
@@ -111,7 +111,7 @@ public class BillingMail {
             } catch (RuntimeException e) {
                 log.warn("Receipt for invoice {} not sent: {}", inv.number(), e.getMessage());
             }
-        }));
+        })));
     }
 
     /** A refund from Moyasar: how much, and what it changed. */
@@ -184,7 +184,7 @@ public class BillingMail {
 
     private void send(Office o, String subject, java.util.function.Function<Office, Email> build) {
         Email e = build.apply(o);
-        thread.execute(() -> deliver(o, subject, e));
+        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> deliver(o, subject, e)));
     }
 
     private void deliver(Office o, String subject, Email e) {

@@ -125,3 +125,23 @@ Existing resources are kept; only the images are rebuilt and redeployed. Databas
   (it only sends the timed HTTP calls; no data is stored there).
 - **If a build fails with a permission error**: grant the Cloud Build service account
   `roles/artifactregistry.writer` and `roles/logging.logWriter` in IAM, then re-run.
+
+## Paying only while the API works
+
+The API is deployed with its CPU always allocated (`--no-cpu-throttling`), so agent replies finish after a webhook
+is acknowledged. Cloud Scheduler calls it every 5 minutes, so it never goes idle and is billed around the clock.
+
+To be billed per request instead, the API can hold a request to itself open while background work runs
+(`BackgroundWork`, `/internal/jobs/hold`). Turn both on together:
+
+```
+gcloud run services update hidaa-api --region <region> --cpu-throttling \
+  --update-env-vars WORK_HOLD_URL=https://app.hidaaco.com
+```
+
+Check after it: send the office's WhatsApp number a message and see the reply arrive, and look for
+"Hold request failed" in the logs. To go back:
+
+```
+gcloud run services update hidaa-api --region <region> --no-cpu-throttling --remove-env-vars WORK_HOLD_URL
+```

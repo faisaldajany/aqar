@@ -151,6 +151,9 @@ waslah:
     # internal = timers inside the app (single server); external = Cloud Scheduler calls /internal/jobs/* (Cloud Run).
     scheduler: ${JOBS_SCHEDULER:internal}
     token: ${JOBS_TOKEN:}
+    # The API's own public address, set when Cloud Run bills per request: background work then holds a request
+    # open (/internal/jobs/hold) so it keeps its CPU. Empty = off.
+    hold-url: ${WORK_HOLD_URL:}
 
 logging:
   pattern:

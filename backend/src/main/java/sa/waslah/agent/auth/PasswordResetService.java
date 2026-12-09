@@ -88,7 +88,7 @@ public class PasswordResetService {
                 List.of("طلبت إعادة تعيين كلمة المرور لحسابك في حداء. اضغط الزر لتعيين كلمة مرور جديدة. الرابط صالح لمدة ساعة ويُستخدم مرة واحدة."),
                 new Email.Button("تعيين كلمة مرور جديدة", link.url()),
                 "إذا لم تطلب ذلك فتجاهل هذه الرسالة، ولن يتغير شيء في حسابك.");
-        mailThread.execute(() -> mailer.send(e, SUBJECT, message));
+        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(e, SUBJECT, message)));
     }
 
     /** Sets the new password if the link is valid, unused and not expired; returns the user's email. */

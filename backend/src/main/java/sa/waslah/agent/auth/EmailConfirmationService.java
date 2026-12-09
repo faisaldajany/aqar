@@ -86,7 +86,7 @@ public class EmailConfirmationService {
                 "الرمز صالح لمدة 30 دقيقة والزر لمدة 48 ساعة. إذا لم تنشئ حساباً في حداء فتجاهل هذه الرسالة.");
         String to = u.get().email();
         String subject = "رمز التحقق من بريدك في حداء: " + issued.code();
-        mailThread.execute(() -> mailer.send(to, subject, message));
+        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(to, subject, message)));
         return true;
     }
 

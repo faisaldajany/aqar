@@ -174,7 +174,7 @@ public class AffiliateService {
     /** "Forgot password": emails a 1-hour link if the address is an active marketer's. Says nothing either way. */
     public void forgot(String email) {
         String e = PartnerAuth.normalizeEmail(email);
-        thread.execute(() -> {
+        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> {
             try {
                 jdbc.sql("select id, full_name from affiliates where email = ? and active").param(e)
                         .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2)}).optional()
@@ -189,7 +189,7 @@ public class AffiliateService {
             } catch (RuntimeException ex) {
                 log.warn("Partner reset email not sent: {}", ex.getMessage());
             }
-        });
+        }));
     }
 
     // ---- The marketer's page (and the team's view of it) ----

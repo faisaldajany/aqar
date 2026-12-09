@@ -44,6 +44,8 @@ public class AgentConfig {
         ex.setMaxPoolSize(16);
         ex.setQueueCapacity(500);
         ex.setThreadNamePrefix("agent-");
+        // Counted from the moment a reply is queued, so the instance keeps its CPU until it is sent.
+        ex.setTaskDecorator(sa.waslah.agent.ops.BackgroundWork::track);
         ex.initialize();
         return ex;
     }

@@ -8,12 +8,16 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -24,6 +28,7 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.MessagingWindowPolicy;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
@@ -107,21 +112,28 @@ public class CustomerOutreach {
     public List<Match> matches(UUID listingId) {
         ListingStore.Listing l = listings.find(listingId)
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود."));
+        return matches(l, new Waiting(candidates()));
+    }
+
+    private List<Match> matches(ListingStore.Listing l, Waiting waiting) {
+        List<Candidate> asked = waiting.wanting(l).customers();
+        if (asked.isEmpty()) return List.of();
         Set<UUID> sent = Set.copyOf(jdbc.sql("select conversation_id from listing_alerts where listing_id = ? and status = 'SENT'")
-                .param(listingId).query(UUID.class).list());
+                .param(l.id()).query(UUID.class).list());
         Instant now = Instant.now();
-        List<Match> out = new ArrayList<>();
-        for (Candidate c : candidates()) {
-            List<String> why = fits(c, l);
+        // Only a dozen ranks exist, so putting each customer with their rank takes the place of a sort.
+        Map<Integer, List<Match>> byRank = new TreeMap<>();
+        for (Candidate c : asked) {
+            List<String> why = why(c, l);
             if (why == null) continue;
             boolean already = sent.contains(c.conversationId());
             boolean recent = c.lastAlertAt() != null && c.lastAlertAt().isAfter(now.minus(RECENT_ALERT));
-            out.add(new Match(c.conversationId(), c.name(), CustomersController.phone(c.waId()), need(c), c.budgetMax(),
+            Match m = new Match(c.conversationId(), c.name(), CustomersController.phone(c.waId()), need(c), c.budgetMax(),
                     WorkspaceController.temperature(c.purpose(), c.budgetMax(), c.payment(), c.timeline()), why, already,
-                    c.lastAlertAt(), window.isOpen(c.lastInboundAt(), now), !already && !recent));
+                    c.lastAlertAt(), window.isOpen(c.lastInboundAt(), now), !already && !recent);
+            byRank.computeIfAbsent(rank(m), k -> new ArrayList<>()).add(m);
         }
-        out.sort((a, b) -> Integer.compare(rank(a), rank(b)));
-        return out;
+        return byRank.values().stream().flatMap(List::stream).toList();
     }
 
     private static int rank(Match m) {
@@ -132,18 +144,19 @@ public class CustomerOutreach {
 
     /** For the listings page: how many customers each active listing fits and have not been told yet. */
     public Map<UUID, Integer> counts() {
-        List<Candidate> all = candidates();
         Map<UUID, Integer> out = new LinkedHashMap<>();
+        List<Candidate> all = candidates();
         if (all.isEmpty()) return out;
-        List<Map<String, Object>> sent = jdbc.sql("select listing_id, conversation_id from listing_alerts where status = 'SENT'")
-                .query((rs, n) -> Map.<String, Object>of("l", rs.getObject(1, UUID.class), "c", rs.getObject(2, UUID.class))).list();
+        Waiting waiting = new Waiting(all);
+        Map<UUID, Set<UUID>> told = new HashMap<>();
+        jdbc.sql("select listing_id, conversation_id from listing_alerts where status = 'SENT'").query((rs, n) ->
+                told.computeIfAbsent(rs.getObject(1, UUID.class), k -> new HashSet<>()).add(rs.getObject(2, UUID.class))).list();
         for (ListingStore.Listing l : listings.all()) {
             if (!"ACTIVE".equals(l.status())) continue;
+            Set<UUID> heard = told.getOrDefault(l.id(), Set.of());
             int n = 0;
-            for (Candidate c : all) {
-                if (fits(c, l) == null) continue;
-                boolean told = sent.stream().anyMatch(s -> l.id().equals(s.get("l")) && c.conversationId().equals(s.get("c")));
-                if (!told) n++;
+            for (Candidate c : waiting.wanting(l).customers()) {
+                if (affords(c, l) && !heard.contains(c.conversationId())) n++;
             }
             if (n > 0) out.put(l.id(), n);
         }
@@ -158,8 +171,12 @@ public class CustomerOutreach {
         ListingStore.Listing l = listings.find(listingId)
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود."));
         if (!"ACTIVE".equals(l.status())) throw ApiException.conflict("not_active", "العقار غير معروض الآن.");
-        Map<UUID, Match> fit = new LinkedHashMap<>();
-        for (Match m : matches(listingId)) fit.put(m.conversationId(), m);
+        return send(l, matches(l, new Waiting(candidates())), conversationIds);
+    }
+
+    private List<Result> send(ListingStore.Listing l, List<Match> matches, List<UUID> conversationIds) {
+        Map<UUID, Match> fit = new HashMap<>();
+        for (Match m : matches) fit.put(m.conversationId(), m);
         List<Result> out = new ArrayList<>();
         for (UUID id : conversationIds) {
             Match m = fit.get(id);
@@ -177,7 +194,7 @@ public class CustomerOutreach {
                             values (?, ?, ?, ?, ?, ?)
                             on conflict (listing_id, conversation_id, kind) do update set status = excluded.status, via = excluded.via,
                                 error = excluded.error, created_at = now()""")
-                    .params(TenantContext.require(), listingId, id, r.sent() ? "SENT" : "FAILED", r.via(), r.error()).update();
+                    .params(TenantContext.require(), l.id(), id, r.sent() ? "SENT" : "FAILED", r.via(), r.error()).update();
             out.add(r);
         }
         return out;
@@ -185,11 +202,11 @@ public class CustomerOutreach {
 
     private Result deliverListing(ListingStore.Listing l, Match m) {
         String name = m.name() == null ? null : m.name().split("\\s+")[0];
-        String price = money(l.price());
+        PriceType type = PriceType.of(l.priceType());
         if (m.windowOpen()) {
             StringBuilder text = new StringBuilder("أهلاً").append(name == null ? "" : " " + name)
                     .append("، وصلنا عقار قد يناسب طلبك: ").append(l.title()).append(" في ").append(l.district())
-                    .append(" بسعر ").append(price);
+                    .append(" ").append(type.phrase(money(l.price())));
             if (l.areaSqm() != null) text.append("، المساحة ").append(l.areaSqm().stripTrailingZeros().toPlainString()).append(" م²");
             if (l.rooms() != null) text.append("، ").append(l.rooms()).append(" غرف");
             text.append(". تحب أرسل لك الصور والموقع، أو أحجز لك موعد معاينة؟");
@@ -200,6 +217,7 @@ public class CustomerOutreach {
                 return new Result(m.conversationId(), false, "TEXT", e.getMessage());
             }
         }
+        String price = type.amount(money(l.price())); // the template Meta approved says «بسعر» itself
         String text = "أهلاً " + (name == null ? "عميلنا العزيز" : name) + "، وصلنا عقار قد يناسب طلبك: " + l.title()
                 + " في " + l.district() + " بسعر " + price + ".";
         return template(m.conversationId(), WaTemplates.Kind.NEW_LISTING,
@@ -294,44 +312,53 @@ public class CustomerOutreach {
     }
 
     /**
-     * Customers to tell that this listing is cheaper: they saw it (the agent showed it or it was sent to them) before the
-     * price dropped, it still fits what they asked for, and they have not been told since.
+     * Customers to tell that a listing is cheaper: they saw it (the agent showed it or it was sent to them) before the
+     * price dropped and have not been told since, and no one from the office is handling their chat. By listing.
      */
-    private List<Match> waitingForPrice(UUID listing) {
-        Set<UUID> saw = Set.copyOf(jdbc.sql("""
-                        with d as (select id, price_dropped_at as at from listings where id = :l and price_dropped_at is not null)
-                        select r.conversation_id from d, agent_runs r, jsonb_array_elements(r.tool_calls) t,
-                               jsonb_array_elements(coalesce(t.value->'result'->'listings', '[]')) x
-                        where t.value->>'name' = 'search_listings' and x.value->>'id' = d.id::text
-                          and r.created_at < d.at and r.created_at > d.at - interval '180 days'
-                        union
-                        select a.conversation_id from d, listing_alerts a
-                        where a.listing_id = d.id and a.status = 'SENT' and a.created_at < d.at""")
-                .param("l", listing).query(UUID.class).list());
-        if (saw.isEmpty()) return List.of();
-        Set<UUID> told = Set.copyOf(jdbc.sql("""
-                        select a.conversation_id from listing_alerts a join listings l on l.id = a.listing_id
-                        where a.listing_id = ? and a.kind = 'PRICE' and a.status = 'SENT' and a.created_at >= l.price_dropped_at""")
-                .param(listing).query(UUID.class).list());
-        Set<UUID> withPerson = withPerson();
-        return matches(listing).stream()
-                .filter(m -> saw.contains(m.conversationId()) && !told.contains(m.conversationId()) && !withPerson.contains(m.conversationId()))
-                .toList();
+    private Map<UUID, Set<UUID>> sawOldPrice(Collection<UUID> dropped) {
+        Map<UUID, Set<UUID>> out = new HashMap<>();
+        if (dropped.isEmpty()) return out;
+        jdbc.sql("""
+                        with d as (select id, price_dropped_at as at from listings where id = any(:ids::uuid[]) and price_dropped_at is not null),
+                        saw as (
+                            select d.id, d.at, v.conversation_id from d join listing_views v on v.listing_id = d.id
+                            where v.first_shown_at < d.at and v.last_shown_at > d.at - interval '180 days'
+                            union
+                            select d.id, d.at, a.conversation_id from d join listing_alerts a on a.listing_id = d.id
+                            where a.status = 'SENT' and a.created_at < d.at)
+                        select s.id, s.conversation_id from saw s join conversations c on c.id = s.conversation_id
+                        where (c.agent_paused_until is null or c.agent_paused_until <= now())
+                          and not exists (select 1 from listing_alerts a where a.listing_id = s.id and a.conversation_id = s.conversation_id
+                                          and a.kind = 'PRICE' and a.status = 'SENT' and a.created_at >= s.at)""")
+                .param("ids", "{" + String.join(",", dropped.stream().map(UUID::toString).toList()) + "}")
+                .query((rs, n) -> out.computeIfAbsent(rs.getObject(1, UUID.class), k -> new HashSet<>()).add(rs.getObject(2, UUID.class))).list();
+        return out;
     }
 
-    private Set<UUID> withPerson() {
-        return Set.copyOf(jdbc.sql("select id from conversations where agent_paused_until > now()").query(UUID.class).list());
+    /** Of those who saw the old price, the ones it still fits, best first. */
+    private List<Match> waitingForPrice(ListingStore.Listing l, Set<UUID> saw, Waiting waiting) {
+        return saw == null ? List.of() : matches(l, waiting).stream().filter(m -> saw.contains(m.conversationId())).toList();
     }
 
     /** For the listings page: listing id → its old price and how many customers who saw it do not know yet. */
     public Map<UUID, Map<String, Object>> priceDropCounts() {
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
-        for (Drop d : jdbc.sql("""
+        List<Drop> drops = jdbc.sql("""
                         select id, previous_price from listings
                         where status = 'ACTIVE' and license_expiry >= current_date and previous_price is not null
                           and price_dropped_at > now() - interval '30 days'""")
-                .query((rs, n) -> new Drop(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).list()) {
-            out.put(d.id(), Map.of("was", d.was(), "waiting", waitingForPrice(d.id()).size()));
+                .query((rs, n) -> new Drop(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).list();
+        if (drops.isEmpty()) return out;
+        Map<UUID, Set<UUID>> saw = sawOldPrice(drops.stream().map(Drop::id).toList());
+        Waiting waiting = saw.isEmpty() ? null : new Waiting(candidates());
+        Map<UUID, ListingStore.Listing> byId = new HashMap<>();
+        if (waiting != null) for (ListingStore.Listing l : listings.all()) byId.put(l.id(), l);
+        for (Drop d : drops) {
+            Set<UUID> who = saw.getOrDefault(d.id(), Set.of());
+            ListingStore.Listing l = byId.get(d.id());
+            long n = who.isEmpty() || l == null ? 0
+                    : waiting.wanting(l).customers().stream().filter(c -> who.contains(c.conversationId()) && affords(c, l)).count();
+            out.put(d.id(), Map.of("was", d.was(), "waiting", (int) n));
         }
         return out;
     }
@@ -339,7 +366,9 @@ public class CustomerOutreach {
     /** Tells the customers who saw it. Returns how many messages went out, and why the others did not. */
     public Map<String, Object> sendPriceDrop(UUID listing) {
         plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
-        List<Result> results = sendPriceDrop(listing, waitingForPrice(listing).stream().limit(MAX_SEND).toList());
+        ListingStore.Listing l = listings.find(listing).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
+        List<Result> results = sendPriceDrop(l, waitingForPrice(l, sawOldPrice(List.of(listing)).get(listing), new Waiting(candidates()))
+                .stream().limit(MAX_SEND).toList());
         Map<String, Object> out = new LinkedHashMap<>();
         long sent = results.stream().filter(Result::sent).count();
         out.put("sent", sent);
@@ -348,8 +377,8 @@ public class CustomerOutreach {
         return out;
     }
 
-    private List<Result> sendPriceDrop(UUID listing, List<Match> to) {
-        ListingStore.Listing l = listings.find(listing).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
+    private List<Result> sendPriceDrop(ListingStore.Listing l, List<Match> to) {
+        UUID listing = l.id();
         BigDecimal was = jdbc.sql("select previous_price from listings where id = ? and previous_price is not null").param(listing)
                 .query(BigDecimal.class).optional().orElseThrow(() -> ApiException.conflict("no_drop", "سعر العقار ما نزل"));
         List<Result> out = new ArrayList<>();
@@ -389,13 +418,20 @@ public class CustomerOutreach {
                           and price_dropped_at >= ? and price_dropped_at > now() - interval '3 days' and price_dropped_at < now() - interval '30 minutes'
                         order by price_dropped_at limit 20""")
                 .param(since).query((rs, n) -> new Fresh(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        if (dropped.isEmpty()) return 0;
         int total = 0, left = leftToday();
         Instant recent = Instant.now().minus(RECENT_ALERT);
+        Map<UUID, Set<UUID>> saw = sawOldPrice(dropped.stream().map(Fresh::id).toList());
+        Waiting waiting = new Waiting(candidates());
+        Set<UUID> toldNow = new HashSet<>(); // one message a customer, also within this run
         for (Fresh l : dropped) {
             if (left <= 0) break;
-            List<Match> to = waitingForPrice(l.id()).stream().filter(m -> m.lastAlertAt() == null || m.lastAlertAt().isBefore(recent))
+            ListingStore.Listing full = listings.find(l.id()).orElse(null);
+            if (full == null) continue;
+            List<Match> to = waitingForPrice(full, saw.get(l.id()), waiting).stream()
+                    .filter(m -> !toldNow.contains(m.conversationId()) && (m.lastAlertAt() == null || m.lastAlertAt().isBefore(recent)))
                     .limit(Math.min(AUTO_PER_LISTING, left)).toList();
-            int sent = to.isEmpty() ? 0 : (int) sendPriceDrop(l.id(), to).stream().filter(Result::sent).count();
+            int sent = to.isEmpty() ? 0 : delivered(sendPriceDrop(full, to), toldNow);
             if (!to.isEmpty() && sent == 0) break; // usually the template is not approved yet: try again next hour
             jdbc.sql("update listings set price_alerted_at = now() where id = ?").param(l.id()).update();
             if (sent > 0) {
@@ -412,6 +448,16 @@ public class CustomerOutreach {
         if (on) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         jdbc.sql("update offices set auto_price_drop_since = case when ? then coalesce(auto_price_drop_since, now()) end").param(on).update();
         return followUpSettings();
+    }
+
+    private static int delivered(List<Result> results, Set<UUID> told) {
+        int n = 0;
+        for (Result x : results) {
+            if (!x.sent()) continue;
+            told.add(x.conversationId());
+            n++;
+        }
+        return n;
     }
 
     private int leftToday() {
@@ -443,12 +489,17 @@ public class CustomerOutreach {
         if (fresh.isEmpty()) return 0;
         int left = leftToday();
         int total = 0;
+        Set<UUID> withPerson = withPerson();
+        Waiting waiting = new Waiting(candidates());
+        Set<UUID> toldNow = new HashSet<>(); // one listing a customer, also within this run
         for (Fresh l : fresh) {
             if (left <= 0) break;
-            Set<UUID> withPerson = withPerson();
-            List<UUID> to = matches(l.id()).stream().filter(Match::suggested).map(Match::conversationId)
-                    .filter(id -> !withPerson.contains(id)).limit(Math.min(AUTO_PER_LISTING, left)).toList();
-            int sent = to.isEmpty() ? 0 : (int) send(l.id(), to).stream().filter(Result::sent).count();
+            ListingStore.Listing full = listings.find(l.id()).orElse(null);
+            if (full == null) continue;
+            List<Match> fit = matches(full, waiting);
+            List<UUID> to = fit.stream().filter(Match::suggested).map(Match::conversationId)
+                    .filter(id -> !withPerson.contains(id) && !toldNow.contains(id)).limit(Math.min(AUTO_PER_LISTING, left)).toList();
+            int sent = to.isEmpty() ? 0 : delivered(send(full, fit, to), toldNow);
             if (!to.isEmpty() && sent == 0) {
                 // Usually the template is not approved yet: the same for every listing, so try again next hour.
                 log.info("New-listing messages for office {} paused", TenantContext.require());
@@ -549,11 +600,12 @@ public class CustomerOutreach {
     /** For every active listing at least {@link #ENOUGH} customers gave a budget for. Without the plan, only how many asked. */
     public Map<UUID, Map<String, Object>> priceAdvice() {
         boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.PRICE_ADVICE);
-        List<Candidate> all = candidates();
+        Waiting waiting = new Waiting(candidates());
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
         for (ListingStore.Listing l : listings.all()) {
-            if (!"ACTIVE".equals(l.status()) || l.price() == null) continue;
-            Advice a = advice(l, all);
+            // A bid (سوم) is not what the owner asks, so budgets say nothing about it.
+            if (!"ACTIVE".equals(l.status()) || l.price() == null || "BID".equals(l.priceType())) continue;
+            Advice a = advice(l, waiting);
             if (a.withBudget() < ENOUGH) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("asked", a.asked());
@@ -565,53 +617,116 @@ public class CustomerOutreach {
         return out;
     }
 
-    static Advice advice(ListingStore.Listing l, List<Candidate> all) {
+    static Advice advice(ListingStore.Listing l, Waiting waiting) {
         // The same customers as for matching, whatever their budget.
-        List<Candidate> want = all.stream().filter(c -> wants(c, l)).toList();
-        List<BigDecimal> budgets = want.stream().map(Candidate::budgetMax).filter(b -> b != null && b.signum() > 0).sorted().toList();
-        int below = (int) budgets.stream().filter(b -> b.compareTo(l.price()) < 0).count();
-        return new Advice(want.size(), budgets.size(), below, budgets.isEmpty() ? null : budgets.get(budgets.size() / 2));
+        Waiting.Group g = waiting.wanting(l);
+        BigDecimal[] budgets = g.budgets();
+        int lo = 0, hi = budgets.length; // how many are under the price
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (budgets[mid].compareTo(l.price()) < 0) lo = mid + 1;
+            else hi = mid;
+        }
+        return new Advice(g.customers().size(), budgets.length, lo, budgets.length == 0 ? null : budgets[budgets.length / 2]);
     }
 
-    /** Same purpose, type and district as the listing. */
-    static boolean wants(Candidate c, ListingStore.Listing l) {
-        return fits(new Candidate(c.conversationId(), c.name(), c.waId(), c.purpose(), c.type(), c.districts(), null, null, null, null,
-                null, null, null), l) != null;
-    }
+    /**
+     * Customers by what they asked for. A listing is held against the few different (purpose, type, district) asked for,
+     * not against every customer, and listings of the same kind in the same district share the answer.
+     */
+    static final class Waiting {
 
-    /** Why the listing fits this customer, or null if it does not. */
-    static List<String> fits(Candidate c, ListingStore.Listing l) {
-        if (l.purpose() == null || !l.purpose().equals(c.purpose())) return null;
-        String want = key(c.type()), have = key(l.propertyType());
-        if (want.isEmpty() || have.isEmpty() || !(want.equals(have) || want.contains(have) || have.contains(want))) return null;
-        String district = key(l.district());
-        boolean inDistrict = false;
-        for (String d : c.districts().split("[،,;/]")) {
-            String k = key(d);
-            if (!k.isEmpty() && !district.isEmpty() && (k.equals(district) || k.contains(district) || district.contains(k))) {
-                inDistrict = true;
-                break;
+        /** @param budgets the budgets they gave, smallest first; worked out once, when first needed */
+        static final class Group {
+            private final List<Candidate> customers;
+            private BigDecimal[] budgets;
+
+            Group(List<Candidate> customers) {
+                this.customers = customers;
+            }
+
+            List<Candidate> customers() {
+                return customers;
+            }
+
+            BigDecimal[] budgets() {
+                if (budgets == null) {
+                    budgets = customers.stream().map(Candidate::budgetMax).filter(b -> b != null && b.signum() > 0).sorted().toArray(BigDecimal[]::new);
+                }
+                return budgets;
             }
         }
-        if (!inDistrict) return null;
-        List<String> why = new ArrayList<>();
+
+        record Kind(String purpose, String type, String district) {
+        }
+
+        /** purpose → type → district → customers, in the words' {@link #key} form. */
+        private final Map<String, Map<String, Map<String, List<Candidate>>>> asked = new HashMap<>();
+        private final Map<Kind, Group> found = new HashMap<>();
+
+        Waiting(List<Candidate> all) {
+            for (Candidate c : all) {
+                String type = key(c.type());
+                if (type.isEmpty()) continue;
+                Map<String, List<Candidate>> places = asked.computeIfAbsent(c.purpose(), k -> new HashMap<>()).computeIfAbsent(type, k -> new HashMap<>());
+                for (String d : PLACES.split(c.districts())) {
+                    String place = key(d);
+                    if (!place.isEmpty()) places.computeIfAbsent(place, k -> new ArrayList<>()).add(c);
+                }
+            }
+        }
+
+        /** Customers who want a property of this purpose and type in this district, whatever their budget. */
+        Group wanting(ListingStore.Listing l) {
+            if (l.purpose() == null) return new Group(List.of());
+            return found.computeIfAbsent(new Kind(l.purpose(), key(l.propertyType()), key(l.district())), k -> {
+                if (k.type().isEmpty() || k.district().isEmpty()) return new Group(List.of());
+                Map<UUID, Candidate> in = new LinkedHashMap<>(); // someone who named two places near it counts once
+                asked.getOrDefault(k.purpose(), Map.of()).forEach((type, places) -> {
+                    if (!same(type, k.type())) return;
+                    places.forEach((place, customers) -> {
+                        if (same(place, k.district())) for (Candidate c : customers) in.put(c.conversationId(), c);
+                    });
+                });
+                return new Group(List.copyOf(in.values()));
+            });
+        }
+
+        private static boolean same(String a, String b) {
+            return a.contains(b) || b.contains(a);
+        }
+    }
+
+    private static final Pattern PLACES = Pattern.compile("[،,;/]");
+    private static final BigDecimal UNDER_BUDGET = new BigDecimal("0.7");
+
+    /** Within the customer's budget or a little over, and not far under what they are after. */
+    static boolean affords(Candidate c, ListingStore.Listing l) {
+        BigDecimal price = l.price();
+        if (price == null) return true;
+        if (c.budgetMax() != null && c.budgetMax().signum() > 0 && price.compareTo(c.budgetMax().multiply(OVER_BUDGET)) > 0) return false;
+        // A bid still goes up, so a low one rules nobody out.
+        return c.budgetMin() == null || "BID".equals(l.priceType()) || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
+    }
+
+    /** Why the listing fits a customer who wants one like it, or null if their budget rules it out. */
+    private static List<String> why(Candidate c, ListingStore.Listing l) {
+        if (!affords(c, l)) return null;
+        List<String> why = new ArrayList<>(2);
         why.add("يريد " + c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + " في " + l.district());
         BigDecimal price = l.price();
-        if (price != null && c.budgetMax() != null && c.budgetMax().signum() > 0) {
-            if (price.compareTo(c.budgetMax().multiply(OVER_BUDGET)) > 0) return null;
-            if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + money(c.budgetMax()) + ")");
-            else why.add("أعلى من ميزانيته بـ" + price.subtract(c.budgetMax()).multiply(BigDecimal.valueOf(100))
+        if (price == null || c.budgetMax() == null || c.budgetMax().signum() <= 0) why.add("لم يذكر ميزانيته");
+        else if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + money(c.budgetMax()) + ")");
+        else why.add("أعلى من ميزانيته بـ" + price.subtract(c.budgetMax()).multiply(BigDecimal.valueOf(100))
                     .divide(c.budgetMax(), 0, RoundingMode.CEILING) + "٪");
-        } else {
-            why.add("لم يذكر ميزانيته");
-        }
-        if (price != null && c.budgetMin() != null && price.compareTo(c.budgetMin().multiply(new BigDecimal("0.7"))) < 0) return null;
         return why;
     }
 
+    private static final Pattern AL = Pattern.compile("^ال"), SPACE_AL = Pattern.compile("\\s+ال");
+
     /** For comparing places and types: spelling variants, «حي», and a leading «ال» do not matter. */
     static String key(String s) {
-        return CustomersController.norm(s).replaceFirst("^ال", "").replaceAll("\\s+ال", " ").trim();
+        return SPACE_AL.matcher(AL.matcher(CustomersController.norm(s)).replaceFirst("")).replaceAll(" ").trim();
     }
 
     private static String need(Candidate c) {

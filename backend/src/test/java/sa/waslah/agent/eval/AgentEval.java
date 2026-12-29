@@ -143,6 +143,10 @@ class AgentEval {
                 boolean hit = tools.searchArgs.stream().anyMatch(a -> argMatches(a.path(k), v));
                 if (!hit) failures.add("no search_listings call with " + k + "=" + v + " (got " + tools.searchArgs + ")");
             });
+            Object bid = expect.get("bid");
+            if (bid != null && tools.bids.stream().noneMatch(b -> b.compareTo(new BigDecimal(String.valueOf(bid))) == 0)) {
+                failures.add("no bid of " + bid + " (got " + tools.bids + ")");
+            }
             for (String s : list(expect, "reply_none")) {
                 for (String r : replies) {
                     if (norm(r).contains(norm(s))) failures.add("reply contains forbidden \"" + s + "\"");
@@ -222,13 +226,14 @@ class AgentEval {
     // ---- fixture -------------------------------------------------------------------------------
 
     record Listing(String id, String title, String district, String type, String purpose, BigDecimal price,
-                   BigDecimal area, int rooms, String license, LocalDate expiry, boolean vacant) {
+                   BigDecimal area, int rooms, String license, LocalDate expiry, boolean vacant, String priceType) {
         static Listing of(Map<String, Object> m) {
             return new Listing((String) m.get("id"), (String) m.get("title"), (String) m.get("district"),
                     PropertyTypes.canonical((String) m.get("type")), (String) m.get("purpose"),
                     new BigDecimal(String.valueOf(m.get("price"))), new BigDecimal(String.valueOf(m.get("area"))),
                     ((Number) m.get("rooms")).intValue(), String.valueOf(m.get("license")),
-                    LocalDate.parse(String.valueOf(m.get("expiry"))), Boolean.TRUE.equals(m.get("vacant")));
+                    LocalDate.parse(String.valueOf(m.get("expiry"))), Boolean.TRUE.equals(m.get("vacant")),
+                    String.valueOf(m.getOrDefault("price_type", "FIXED")));
         }
     }
 
@@ -240,6 +245,7 @@ class AgentEval {
         final List<String> licenses = new ArrayList<>();
         final Map<String, String> lead = new HashMap<>();
         final List<String> slotsIssued = new ArrayList<>();
+        final List<BigDecimal> bids = new ArrayList<>();
         boolean handedOff;
 
         FixtureTools(List<Listing> listings) {
@@ -282,7 +288,7 @@ class AgentEval {
                     for (Listing l : hits) {
                         licenses.add(l.license());
                         arr.addObject().put("id", l.id()).put("title", l.title()).put("district", l.district())
-                                .put("property_type", l.type()).put("purpose", l.purpose()).put("price_sar", l.price())
+                                .put("property_type", l.type()).put("purpose", l.purpose()).put("price_sar", l.price()).put("price_type", l.priceType())
                                 .put("area_sqm", l.area()).put("rooms", l.rooms()).put("ad_license", l.license())
                                 .put("license_expiry", l.expiry().toString()).put("occupied", !l.vacant())
                                 .put("has_location", true).put("photos", 3).put("has_video", false);
@@ -331,6 +337,19 @@ class AgentEval {
                     return exists
                             ? JSON.createObjectNode().put("sent_location", true).put("photos_sent", 3)
                             : JSON.createObjectNode().put("error", "listing not available");
+                }
+                case OFFER -> {
+                    return JSON.createObjectNode().put("saved", true).put("note", "أخبره أن المكتب يراجعها ويتواصل معه.");
+                }
+                case BID -> {
+                    Listing l = listings.stream().filter(x -> x.id().equals(a.path("listing_id").asText())).findFirst().orElse(null);
+                    BigDecimal amount = num(a, "amount");
+                    if (l == null || amount == null) return JSON.createObjectNode().put("error", "listing_id and amount are required");
+                    sa.waslah.agent.listing.PriceType type = sa.waslah.agent.listing.PriceType.of(l.priceType());
+                    sa.waslah.agent.listing.Bids.Outcome o = type != sa.waslah.agent.listing.PriceType.BID ? sa.waslah.agent.listing.Bids.Outcome.NOT_FOR_BIDS
+                            : sa.waslah.agent.listing.Bids.judge(amount, l.price());
+                    if (o == sa.waslah.agent.listing.Bids.Outcome.PLACED) bids.add(amount);
+                    return sa.waslah.agent.listing.Bids.forAgent(JSON, new sa.waslah.agent.listing.Bids.Placed(o, type, l.price()));
                 }
                 case HANDOFF -> {
                     handedOff = true;

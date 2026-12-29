@@ -23,7 +23,8 @@ public class ListingStore {
                           LocalDate licenseExpiry, boolean vacant, String status, UUID marketerId,
                           Double latitude, Double longitude, String videoUrl, List<String> photoUrls,
                           int uploadedPhotos, String description, String source, String sourceUrl,
-                          List<String> selfVisitAccess, String accessLockNote, String accessGuard, String accessKeyPoint) {
+                          List<String> selfVisitAccess, String accessLockNote, String accessGuard, String accessKeyPoint,
+                          String priceType, BigDecimal limitPrice) {
 
         public boolean hasLocation() {
             return latitude != null && longitude != null;
@@ -60,7 +61,7 @@ public class ListingStore {
             l.license_expiry, l.vacant, l.status, l.marketer_id, l.latitude, l.longitude, l.video_url, l.photo_urls,
             (select count(*) from listing_photos p where p.listing_id = l.id) as uploaded_photos,
             l.description, l.source, l.source_url, l.self_visit_access, l.access_lock_note, l.access_guard,
-            l.access_key_point""";
+            l.access_key_point, l.price_type, l.limit_price""";
 
     private final JdbcClient jdbc;
 
@@ -114,21 +115,27 @@ public class ListingStore {
         return jdbc.sql("""
                 insert into listings (office_id, title, district, property_type, purpose, price, area_sqm, rooms,
                                       ad_license, license_expiry, vacant, marketer_id, latitude, longitude, video_url,
-                                      photo_urls, description, source, source_url)
+                                      photo_urls, description, source, source_url, price_type, limit_price)
                 values (:office, :title, :district, :ptype, :purpose, :price, :area, :rooms, :license, :expiry,
-                        :vacant, :marketer, :lat, :lng, :video, cast(:photos as text[]), :descr, :source, :surl)
+                        :vacant, :marketer, :lat, :lng, :video, cast(:photos as text[]), :descr, :source, :surl,
+                        coalesce(cast(:pricetype as text), 'FIXED'), :limitprice)
                 on conflict (office_id, ad_license) do update set
                     title          = excluded.title,
                     district       = excluded.district,
                     property_type  = excluded.property_type,
                     purpose        = excluded.purpose,
                     price          = excluded.price,
-                    -- A drop of 1% or more. Two drops before anyone was told count from the first price.
-                    previous_price = case when excluded.purpose <> listings.purpose or excluded.price > listings.price then null
+                    price_type     = case when excluded.purpose <> 'SALE' and coalesce(cast(:pricetype as text), listings.price_type) = 'BID' then 'FIXED'
+                                          else coalesce(cast(:pricetype as text), listings.price_type) end,
+                    limit_price    = case when cast(:pricetype as text) is null then listings.limit_price else excluded.limit_price end,
+                    -- A drop of 1% or more. Two drops before anyone was told count from the first price. A bid (سوم) is not a price that drops.
+                    previous_price = case when excluded.purpose <> listings.purpose or excluded.price > listings.price
+                                               or 'BID' in (listings.price_type, cast(:pricetype as text)) then null
                                           when excluded.price <= listings.price * 0.99
                                               then coalesce(case when listings.price_alerted_at is null then listings.previous_price end, listings.price)
                                           else listings.previous_price end,
-                    price_dropped_at = case when excluded.purpose <> listings.purpose or excluded.price > listings.price then null
+                    price_dropped_at = case when excluded.purpose <> listings.purpose or excluded.price > listings.price
+                                                 or 'BID' in (listings.price_type, cast(:pricetype as text)) then null
                                             when excluded.price <= listings.price * 0.99 then now() else listings.price_dropped_at end,
                     price_alerted_at = case when excluded.price <= listings.price * 0.99 then null else listings.price_alerted_at end,
                     area_sqm       = coalesce(excluded.area_sqm, listings.area_sqm),
@@ -163,6 +170,8 @@ public class ListingStore {
                 .param("descr", blankToNull(in.description()))
                 .param("source", in.source())
                 .param("surl", blankToNull(in.sourceUrl()))
+                .param("pricetype", in.priceType())
+                .param("limitprice", in.limitPrice())
                 .query((rs, n) -> new Saved(rs.getObject("id", UUID.class), rs.getBoolean("created")))
                 .single();
     }
@@ -206,6 +215,11 @@ public class ListingStore {
                 .params(listingId, limit)
                 .query((rs, n) -> new Photo(rs.getObject("id", UUID.class), rs.getString("content_type"), rs.getBytes("bytes")))
                 .list();
+    }
+
+    /** Their ids only: a photo is up to 5 MB, and a page that lists twenty needs none of them in memory. */
+    public List<UUID> photoIds(UUID listingId, int limit) {
+        return jdbc.sql("select id from listing_photos where listing_id = ? order by position limit ?").params(listingId, limit).query(UUID.class).list();
     }
 
     public Optional<Photo> photo(UUID listingId, UUID photoId) {
@@ -252,7 +266,9 @@ public class ListingStore {
                 strings(rs.getArray("self_visit_access")),
                 rs.getString("access_lock_note"),
                 rs.getString("access_guard"),
-                rs.getString("access_key_point"));
+                rs.getString("access_key_point"),
+                rs.getString("price_type"),
+                rs.getBigDecimal("limit_price"));
     }
 
     private static List<String> strings(Array a) throws SQLException {

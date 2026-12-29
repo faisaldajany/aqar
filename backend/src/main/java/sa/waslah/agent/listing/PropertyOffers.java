@@ -36,7 +36,7 @@ public class PropertyOffers {
 
     /** What the agent learned; null means not said yet. */
     public record Details(String ownerName, String purpose, String propertyType, String district, BigDecimal price,
-                          BigDecimal areaSqm, Integer rooms, String details) {
+                          BigDecimal areaSqm, Integer rooms, String details, String priceType) {
     }
 
     public record Accept(UUID listingId) {
@@ -69,8 +69,8 @@ public class PropertyOffers {
         record Row(UUID id, boolean created, String purpose, String type, String district, BigDecimal price, BigDecimal area) {
         }
         Row r = jdbc.sql("""
-                        insert into property_offers (office_id, conversation_id, owner_name, purpose, property_type, district, price, area_sqm, rooms, details)
-                        values (:o, :c, :name, :purpose, :type, :district, :price, :area, :rooms, :details)
+                        insert into property_offers (office_id, conversation_id, owner_name, purpose, property_type, district, price, area_sqm, rooms, details, price_type)
+                        values (:o, :c, :name, :purpose, :type, :district, :price, :area, :rooms, :details, :pricetype)
                         on conflict (conversation_id) where status = 'OPEN' do update set
                             owner_name    = coalesce(excluded.owner_name, property_offers.owner_name),
                             purpose       = coalesce(excluded.purpose, property_offers.purpose),
@@ -80,11 +80,13 @@ public class PropertyOffers {
                             area_sqm      = coalesce(excluded.area_sqm, property_offers.area_sqm),
                             rooms         = coalesce(excluded.rooms, property_offers.rooms),
                             details       = coalesce(excluded.details, property_offers.details),
+                            price_type    = coalesce(excluded.price_type, property_offers.price_type),
                             updated_at    = now()
                         returning id, (xmax = 0), purpose, property_type, district, price, area_sqm""")
                 .param("o", office).param("c", conversation).param("name", cut(d.ownerName(), 80)).param("purpose", purpose)
                 .param("type", cut(d.propertyType(), 60)).param("district", cut(d.district(), 80)).param("price", d.price())
                 .param("area", d.areaSqm()).param("rooms", d.rooms()).param("details", cut(d.details(), 1500))
+                .param("pricetype", d.priceType() == null ? null : PriceType.of(d.priceType()).name())
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getBoolean(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getBigDecimal(6), rs.getBigDecimal(7))).single();
         if (r.created()) {
@@ -166,7 +168,7 @@ public class PropertyOffers {
         return jdbc.sql("""
                         select o.id, o.conversation_id, coalesce(o.owner_name, nullif(trim(k.profile_name), '')), k.wa_id, o.purpose, o.property_type,
                                o.district, o.price, o.area_sqm, o.rooms, o.details, o.status, o.listing_id, o.created_at,
-                               (select string_agg(p.id::text, ',' order by p.created_at) from offer_photos p where p.offer_id = o.id and p.bytes is not null)
+                               (select string_agg(p.id::text, ',' order by p.created_at) from offer_photos p where p.offer_id = o.id and p.bytes is not null), o.price_type
                         from property_offers o join conversations c on c.id = o.conversation_id join contacts k on k.id = c.contact_id
                         where k.erased_at is null and (o.status = 'OPEN' or o.updated_at > now() - interval '30 days')
                         order by (o.status = 'OPEN') desc, o.created_at desc limit 200""")
@@ -180,6 +182,7 @@ public class PropertyOffers {
                     m.put("propertyType", rs.getString(6));
                     m.put("district", rs.getString(7));
                     m.put("price", rs.getBigDecimal(8));
+                    m.put("priceType", rs.getString(16));
                     m.put("areaSqm", rs.getBigDecimal(9));
                     m.put("rooms", rs.getObject(10));
                     m.put("details", rs.getString(11));

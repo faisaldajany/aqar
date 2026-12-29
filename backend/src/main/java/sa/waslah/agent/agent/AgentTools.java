@@ -20,6 +20,7 @@ public interface AgentTools {
     String HANDOFF = "handoff_to_marketer";
     String SEND_CARD = "send_listing_card";
     String OFFER = "save_property_offer";
+    String BID = "place_bid";
 
     /** Executes one tool call and returns a JSON object for the model. Never throws for bad input. */
     JsonNode call(String name, JsonNode args);
@@ -36,6 +37,7 @@ public interface AgentTools {
                         "Search this office's available listings. Returns at most 3 with their ad license number and expiry. "
                                 + "If nothing matches exactly it returns nearby districts or slightly-over-budget listings instead; "
                                 + "the 'match' field says which (EXACT, NEARBY, ABOVE_BUDGET, NONE) and 'note' says how to present them. "
+                                + "price_type says what price_sar is: FIXED an asking price, BID the bid reached so far (على السوم), FINAL the owner's last price (الحد). "
                                 + "Only listings returned here may be mentioned to the customer.",
                         """
                         {"type":"object","properties":{
@@ -103,12 +105,22 @@ public interface AgentTools {
                           "property_type":{"type":"string"},
                           "district":{"type":"string"},
                           "price":{"type":"number","description":"What they ask for, in SAR as a full number; for RENT, a year"},
+                          "price_type":{"type":"string","enum":["FIXED","BID","FINAL"],"description":"BID when they say it is على السوم (price is then the bid reached, if they said it). FINAL when they say it is the الحد. FIXED for an ordinary asking price. Omit when they did not say."},
                           "area_sqm":{"type":"number"},
                           "rooms":{"type":"integer"},
                           "owner_name":{"type":"string"},
                           "details":{"type":"string","description":"Anything else they said about it, in Arabic"}}}"""),
+                tool(json, BID,
+                        "Write down the customer's bid (سومة) on a listing whose price_type is BID. The office decides on it and the customer "
+                                + "hears here; until then it is not accepted. Call it only when the customer named an amount they offer "
+                                + "(أسومها بمليون وتسعمية), not when they only ask what the bid is. It refuses a bid that is not above the current one.",
+                        """
+                        {"type":"object","properties":{
+                          "listing_id":{"type":"string","description":"An id returned by search_listings"},
+                          "amount":{"type":"number","description":"The bid in SAR as a full number: مليون وتسعمية = 1900000"}},
+                         "required":["listing_id","amount"]}"""),
                 tool(json, HANDOFF,
-                        "Hand the conversation to a human marketer. Use for price negotiation, discounts, payment plans, contracts, "
+                        "Hand the conversation to a human marketer. Use for price negotiation (a bid on a BID listing is not one: use place_bid), discounts, payment plans, contracts, "
                                 + "legal or financing questions, complaints, anything you cannot answer from the tools, "
                                 + "or when the customer asks for a person.",
                         """

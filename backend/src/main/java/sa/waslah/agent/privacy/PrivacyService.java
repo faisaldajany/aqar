@@ -52,6 +52,8 @@ public class PrivacyService {
                 jdbc.sql("delete from messages where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from leads where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from agent_reviews where conversation_id = ?").param(c).update();
+                jdbc.sql("delete from listing_bids where conversation_id = ?").param(c).update();
+                jdbc.sql("delete from listing_views where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from property_offers where conversation_id = ?").param(c).update(); // and its photos
                 jdbc.sql("update agent_runs set tool_calls = '[]'::jsonb, error = null where conversation_id = ?").param(c).update();
                 // Nobody can follow up an erased customer: close what was open so it leaves the office's list.
@@ -89,6 +91,7 @@ public class PrivacyService {
         Timestamp cutoff = Timestamp.from(now.minus(Duration.ofDays(messageDays)));
         int n = jdbc.sql("delete from messages where created_at < ?").param(cutoff).update();
         jdbc.sql("update agent_runs set tool_calls = '[]'::jsonb where created_at < ? and tool_calls <> '[]'::jsonb").param(cutoff).update();
+        jdbc.sql("delete from listing_views where greatest(last_shown_at, last_card_at) < ?").param(cutoff).update();
         jdbc.sql("delete from daily_reports where report_date < cast(? as date)").param(cutoff).update();
         jdbc.sql("delete from agent_reviews where created_at < ?").param(cutoff).update();
         return n;

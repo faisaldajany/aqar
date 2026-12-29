@@ -24,10 +24,24 @@ public record ListingInput(
         List<String> photoUrls,
         String description,
         String source,
-        String sourceUrl) {
+        String sourceUrl,
+        /* Null: not said by this source; an update keeps what the listing has. */
+        String priceType,
+        BigDecimal limitPrice) {
+
+    /** Without a price type. */
+    public ListingInput(String title, String district, String propertyType, String purpose, BigDecimal price, BigDecimal areaSqm, Integer rooms,
+            String adLicense, LocalDate licenseExpiry, Boolean vacant, UUID marketerId, Double latitude, Double longitude, String videoUrl,
+            List<String> photoUrls, String description, String source, String sourceUrl) {
+        this(title, district, propertyType, purpose, price, areaSqm, rooms, adLicense, licenseExpiry, vacant, marketerId, latitude, longitude,
+                videoUrl, photoUrls, description, source, sourceUrl, null, null);
+    }
 
     public ListingInput {
         photoUrls = photoUrls == null ? List.of() : List.copyOf(photoUrls);
         if (source == null) source = "MANUAL";
+        // Rents are not bid on.
+        if ("BID".equals(priceType) && !"SALE".equals(purpose)) priceType = "FIXED";
+        if (!"BID".equals(priceType)) limitPrice = null;
     }
 }

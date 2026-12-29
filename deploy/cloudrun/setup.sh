@@ -111,30 +111,50 @@ fi
 CONN="$(gcloud sql instances describe "$DB_INSTANCE" --format='value(connectionName)')"
 JDBC="jdbc:postgresql:///waslah?cloudSqlInstance=$CONN&socketFactory=com.google.cloud.sql.postgres.SocketFactory"
 
-step "5/9 Build images (Cloud Build, ~8 minutes)"
+step "5/9 Build images (Cloud Build; a part that did not change is not built again)"
 exists gcloud artifacts repositories describe "$REPO" --location="$REGION" || \
   gcloud artifacts repositories create "$REPO" --repository-format=docker --location="$REGION"
-TAG="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
-gcloud builds submit backend --tag "$IMG/api:$TAG"
-gcloud builds submit portal --tag "$IMG/portal:$TAG"
+# An image is named after the content of its folder, so the same content is the same image. Uncommitted changes always build.
+tag_of() {
+  local tree
+  if tree="$(git rev-parse "HEAD:$1" 2>/dev/null)" && [ -z "$(git status --porcelain -- "$1" ':!*.tsbuildinfo')" ]; then
+    echo "${tree:0:12}"
+  else
+    date +%s
+  fi
+}
+build() { # folder, image
+  if exists gcloud artifacts docker images describe "$2"; then echo "$1: unchanged, using the image already built"; return; fi
+  echo "$1: building"
+  if gcloud builds submit "$1" --tag "$2" >"$LOGS/$1.log" 2>&1; then echo "$1: built"; else echo "$1: FAILED"; tail -40 "$LOGS/$1.log"; return 1; fi
+}
+API_IMG="$IMG/api:$(tag_of backend)"
+PORTAL_IMG="$IMG/portal:$(tag_of portal)"
+LOGS="$(mktemp -d)"
+build backend "$API_IMG" & api_build=$!
+build portal "$PORTAL_IMG" & portal_build=$!
+failed=0
+wait "$api_build" || failed=1
+wait "$portal_build" || failed=1
+[ "$failed" = 0 ] || { echo "Nothing was deployed."; exit 1; }
 
 step "6/9 Deploy API and portal (min instances 0 = scale to zero)"
 # CPU stays allocated while an instance is up so agent replies finish after the webhook is acknowledged;
 # the instance still shuts down after ~15 idle minutes. One instance until locks move out of memory.
 if exists gcloud run services describe "$API" --region "$REGION"; then
   # Already configured: only roll out the new image, so settings changed later (Meta, Moyasar, mail) are kept.
-  gcloud run services update "$API" --region "$REGION" --image "$IMG/api:$TAG"
+  gcloud run services update "$API" --region "$REGION" --image "$API_IMG"
 else
-gcloud run deploy "$API" --image "$IMG/api:$TAG" --region "$REGION" --service-account "$SA_EMAIL" \
+gcloud run deploy "$API" --image "$API_IMG" --region "$REGION" --service-account "$SA_EMAIL" \
   --add-cloudsql-instances "$CONN" --allow-unauthenticated --ingress internal-and-cloud-load-balancing \
   --min-instances 0 --max-instances 1 --no-cpu-throttling --cpu-boost --cpu 1 --memory 1Gi --timeout 300 \
   --set-env-vars "^|^DB_URL=$JDBC|DB_APP_USER=waslah_app|DB_OWNER_USER=waslah|COOKIE_SECURE=true|DEV_TOOLS=false|JOBS_SCHEDULER=external|WA_MODE=${WA_MODE:-mock}|BILLING_PROVIDER=${BILLING_PROVIDER:-mock}|PORTAL_BASE_URL=https://$DOMAIN|API_BASE_URL=https://$DOMAIN|SUPPORT_FORWARD_TO=support@hidaaco.com|SUPPORT_FROM=no-reply@hidaaco.com|SENTRY_ENVIRONMENT=production" \
   --set-secrets "DB_APP_PASSWORD=db-app-password:latest,DB_OWNER_PASSWORD=db-owner-password:latest,JWT_SECRET=jwt-secret:latest,TOKEN_ENC_KEY=token-enc-key:latest,JOBS_TOKEN=jobs-token:latest,ADMIN_TOKEN=admin-token:latest,GEMINI_API_KEY=gemini-api-key:latest"
 fi
 if exists gcloud run services describe "$PORTAL" --region "$REGION"; then
-  gcloud run services update "$PORTAL" --region "$REGION" --image "$IMG/portal:$TAG" --update-env-vars "API_ORIGIN=https://$DOMAIN"
+  gcloud run services update "$PORTAL" --region "$REGION" --image "$PORTAL_IMG" --update-env-vars "API_ORIGIN=https://$DOMAIN"
 else
-  gcloud run deploy "$PORTAL" --image "$IMG/portal:$TAG" --region "$REGION" --service-account "$SA_EMAIL" \
+  gcloud run deploy "$PORTAL" --image "$PORTAL_IMG" --region "$REGION" --service-account "$SA_EMAIL" \
   --allow-unauthenticated --ingress internal-and-cloud-load-balancing --port 3000 \
   --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --set-env-vars "API_ORIGIN=https://$DOMAIN"
 fi

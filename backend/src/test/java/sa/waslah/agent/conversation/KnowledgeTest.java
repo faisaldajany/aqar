@@ -106,7 +106,7 @@ class KnowledgeTest extends IntegrationTest {
                 .param(office).query(UUID.class).single());
         String calls = """
                 [{"name":"search_listings","args":{},"result":{"listings":[{"id":"%s"}]}},
-                 {"name":"send_listing_card","args":{"listing_id":"%s"},"result":{"sent":true}}]""".formatted(shown, shown);
+                 {"name":"send_listing_card","args":{"listing_id":"%s"},"result":{"sent_location":true,"photos_sent":0}}]""".formatted(shown, shown);
         TenantContext.run(office, () -> jdbc.sql("""
                 insert into agent_runs (office_id, conversation_id, model, tool_calls, outcome) values (?, ?, 'test', ?::jsonb, 'replied')""")
                 .params(office, c, calls).update());

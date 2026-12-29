@@ -9,6 +9,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/waslah}
     username: ${DB_APP_USER:waslah_app}
     password: ${DB_APP_PASSWORD:waslah_app}
+    hikari:
+      # Queries here take a few milliseconds; compiling one (JIT) took over 200 ms each time PostgreSQL thought it large.
+      connection-init-sql: set jit = off
   flyway:
     # Migrations run as the schema owner.
     url: ${DB_URL:jdbc:postgresql://localhost:5432/waslah}

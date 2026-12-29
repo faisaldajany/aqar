@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import sa.waslah.agent.listing.ListingInput;
+import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
 
 /**
@@ -26,6 +27,7 @@ public final class ListingRowParser {
         TYPE(true, "نوع العقار", "النوع", "نوع", "type", "category", "property type"),
         PURPOSE(true, "الغرض", "نوع العرض", "بيع/إيجار", "purpose", "offer", "deal"),
         PRICE(true, "السعر", "سعر", "القيمة", "price", "amount"),
+        PRICE_TYPE(false, "نوع السعر", "price type"),
         AREA(false, "المساحة", "مساحة", "area", "size", "sqm", "م2", "م²"),
         ROOMS(false, "الغرف", "غرف", "عدد الغرف", "rooms", "bedrooms"),
         LICENSE(true, "رقم ترخيص الإعلان", "ترخيص الإعلان", "رقم الترخيص", "الترخيص", "ad license", "license"),
@@ -109,6 +111,8 @@ public final class ListingRowParser {
         String type = PropertyTypes.canonical(cell(row, map, Field.TYPE));
         String purpose = purpose(cell(row, map, Field.PURPOSE));
         BigDecimal price = money(cell(row, map, Field.PRICE));
+        // «على السوم 1.8 مليون» or «الحد 2,000,000» in the price itself, or a column of its own.
+        PriceType priceType = PriceType.read(cell(row, map, Field.PRICE_TYPE) + " " + cell(row, map, Field.PRICE));
         String license = digits(cell(row, map, Field.LICENSE));
         LocalDate expiry = date(cell(row, map, Field.EXPIRY));
 
@@ -137,7 +141,8 @@ public final class ListingRowParser {
 
         ListingInput in = new ListingInput(title, district, type, purpose, price, area, rooms, license, expiry,
                 vacant(cell(row, map, Field.VACANT)), null, lat, lng, url(cell(row, map, Field.VIDEO)),
-                urls(cell(row, map, Field.PHOTOS)), emptyToNull(cell(row, map, Field.DESCRIPTION)), "FILE", null);
+                urls(cell(row, map, Field.PHOTOS)), emptyToNull(cell(row, map, Field.DESCRIPTION)), "FILE", null,
+                priceType == null ? null : priceType.name(), null);
         return new Parsed(in, errors, warnings);
     }
 

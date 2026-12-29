@@ -6,11 +6,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +30,7 @@ public class AnalyticsController {
     /** A listing up to 10% over a customer's budget still counts as one for them, as in {@link CustomerOutreach}. */
     static final BigDecimal STRETCH = new BigDecimal("1.10");
     static final int GAPS = 10, REASONS = 6;
+    private static final java.util.regex.Pattern BETWEEN = java.util.regex.Pattern.compile("[,،/]|\\s+و\\s+|\\s+و(?=ال)");
 
     private final JdbcClient jdbc;
 
@@ -124,12 +123,13 @@ public class AnalyticsController {
     /** The same steps for each number, counting a customer for the number they first wrote to. */
     private List<Map<String, Object>> numbers(List<Row> rows) {
         List<Map<String, Object>> out = new ArrayList<>();
+        Map<UUID, List<Row>> byNumber = rows.stream().filter(r -> r.number() != null).collect(java.util.stream.Collectors.groupingBy(Row::number));
         jdbc.sql("""
                         select id, coalesce(label, display_phone, 'واتساب'), display_phone, disconnected_at is null from wa_accounts
                         order by is_main desc, connected_at""")
                 .query((rs, i) -> {
                     UUID id = rs.getObject(1, UUID.class);
-                    List<Row> mine = rows.stream().filter(r -> id.equals(r.number())).toList();
+                    List<Row> mine = byNumber.getOrDefault(id, List.of());
                     boolean connected = rs.getBoolean(4);
                     if (!connected && mine.isEmpty()) return null;
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -183,18 +183,22 @@ public class AnalyticsController {
     static List<Map<String, Object>> gaps(List<Row> rows, List<Listed> listed) {
         record Key(String district, String type, String purpose) {
         }
+        // The cheapest there answers both questions: is anything within a budget, and how far off is the nearest.
+        Map<Key, BigDecimal> cheapest = new HashMap<>();
+        for (Listed l : listed) cheapest.merge(new Key(l.district(), l.type(), l.purpose()), l.price(), BigDecimal::min);
         Map<Key, List<BigDecimal>> budgets = new HashMap<>();
         Map<Key, Integer> asked = new HashMap<>();
         Map<Key, String[]> names = new HashMap<>();
         for (Row r : rows) {
             if (r.won() || r.districts() == null || r.type() == null || r.purpose() == null) continue;
-            Set<String> seen = new LinkedHashSet<>();
-            for (String raw : r.districts().split("[,،/]|\\s+و\\s+|\\s+و(?=ال)")) {
+            Set<String> seen = new HashSet<>();
+            String type = InsightsController.norm(r.type());
+            for (String raw : BETWEEN.split(r.districts())) {
                 String shown = raw.trim().replaceFirst("^حي\\s+", "");
-                Key k = new Key(InsightsController.norm(shown), InsightsController.norm(r.type()), r.purpose());
+                Key k = new Key(InsightsController.norm(shown), type, r.purpose());
                 if (k.district().length() < 2 || k.type().length() < 2 || !seen.add(k.district())) continue;
-                boolean served = listed.stream().anyMatch(l -> l.district().equals(k.district()) && l.type().equals(k.type())
-                        && l.purpose().equals(k.purpose()) && (r.budget() == null || l.price().compareTo(r.budget().multiply(STRETCH)) <= 0));
+                BigDecimal least = cheapest.get(k);
+                boolean served = least != null && (r.budget() == null || least.compareTo(r.budget().multiply(STRETCH)) <= 0);
                 if (served) continue;
                 asked.merge(k, 1, Integer::sum);
                 names.putIfAbsent(k, new String[] {shown, r.type().trim()});
@@ -214,19 +218,44 @@ public class AnalyticsController {
                     m.put("customers", e.getValue());
                     m.put("budget", median(budgets.getOrDefault(k, List.of())));
                     // Set when the office has some there, all too expensive for these customers.
-                    m.put("cheapest", listed.stream().filter(l -> l.district().equals(k.district()) && l.type().equals(k.type())
-                            && l.purpose().equals(k.purpose())).map(Listed::price).min(Comparator.naturalOrder()).orElse(null));
+                    m.put("cheapest", cheapest.get(k));
                     return m;
                 }).toList();
     }
 
     static BigDecimal median(List<BigDecimal> values) {
         if (values.isEmpty()) return null;
-        List<BigDecimal> v = new ArrayList<>(values);
-        Collections.sort(v);
-        int mid = v.size() / 2;
-        BigDecimal m = v.size() % 2 == 1 ? v.get(mid) : v.get(mid - 1).add(v.get(mid)).divide(BigDecimal.valueOf(2));
+        BigDecimal[] v = values.toArray(BigDecimal[]::new);
+        BigDecimal m = nth(v, v.length / 2);
+        // After nth, everything before the middle is no larger than it: the other middle is the largest of those.
+        if (v.length % 2 == 0) {
+            BigDecimal under = v[0];
+            for (int i = 1; i < v.length / 2; i++) under = under.max(v[i]);
+            m = under.add(m).divide(BigDecimal.valueOf(2));
+        }
         return m.setScale(1, java.math.RoundingMode.HALF_UP);
+    }
+
+    /** The k-th smallest, moving only what it has to (quickselect): O(n) on average, against O(n log n) for a sort. */
+    private static BigDecimal nth(BigDecimal[] v, int k) {
+        int lo = 0, hi = v.length - 1;
+        while (lo < hi) {
+            BigDecimal pivot = v[(lo + hi) >>> 1];
+            int i = lo, j = hi;
+            while (i <= j) {
+                while (v[i].compareTo(pivot) < 0) i++;
+                while (v[j].compareTo(pivot) > 0) j--;
+                if (i <= j) {
+                    BigDecimal t = v[i];
+                    v[i++] = v[j];
+                    v[j--] = t;
+                }
+            }
+            if (k <= j) hi = j;
+            else if (k >= i) lo = i;
+            else break;
+        }
+        return v[k];
     }
 
     private static Instant instant(Timestamp t) {

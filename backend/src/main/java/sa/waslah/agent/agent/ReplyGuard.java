@@ -56,7 +56,7 @@ public final class ReplyGuard {
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
     private static final Pattern LEAKED_TOOL_SYNTAX = Pattern.compile(
-            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|handoff_to_marketer",
+            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|save_property_offer|place_bid|price_type|handoff_to_marketer",
             Pattern.CASE_INSENSITIVE);
     /** The model's own notes about the conversation ("المستخدم طلب… الرد:") must never reach a customer. */
     private static final Pattern LEAKED_REASONING = Pattern.compile(
@@ -75,6 +75,13 @@ public final class ReplyGuard {
     private static final Pattern CANCEL_CLAIM = Pattern.compile(
             "ألغيت|الغيت|ألغينا|الغينا|تم إلغاء|تم الغاء|جاري إلغاء|جاري الغاء|cancelled|canceled", Pattern.CASE_INSENSITIVE);
 
+    /** Claims a bid was written down. "تبي أسجل سومتك؟" is a question, and "سومتك مسجلة" may be about an earlier one. */
+    private static final Pattern BID_CLAIM = Pattern.compile(
+            "(سجلت|سجلنا|رفعت|رفعنا|وصلت|قدمت|أرسلت|ارسلت|تم تسجيل|تم رفع)\\s+(لك\\s+)?(ال)?سوم|(recorded|placed|registered|submitted) your bid|your bid (has been|was|is) (recorded|placed|registered|submitted)",
+            Pattern.CASE_INSENSITIVE);
+
+    static final String MUST_BID = "تنبيه داخلي لا يراه العميل: قلت إن سومة العميل سُجلت لكنك لم تستدعِ place_bid. "
+            + "استدعها الآن بمعرّف العقار والمبلغ ثم أعد كتابة ردك حسب نتيجتها.";
     static final String OFFER_HANDOFF = "تنبيه داخلي لا يراه العميل: سألت العميل إن كان يريد التحويل للمسوّق. "
             + "إن كان طلبه تفاوضاً أو خصماً أو دفعات أو تمويلاً أو شكوى أو طلب التحدث مع شخص، فاستدعِ handoff_to_marketer الآن "
             + "ثم أعد كتابة ردك دون سؤال. وإلا فأعد كتابة ردك دون عرض التحويل وأكمل خدمته بنفسك بالأدوات.";
@@ -119,10 +126,14 @@ public final class ReplyGuard {
         if (CANCEL_CLAIM.matcher(reply).find() && !toolsCalled.contains(AgentTools.CANCEL)) {
             return MUST_CANCEL;
         }
+        if (BID_CLAIM.matcher(withoutMarks(reply)).find() && !toolsCalled.contains(AgentTools.BID)) {
+            return MUST_BID;
+        }
         if (!handedOff && hasQuestionOffer(reply)) {
             return OFFER_HANDOFF;
         }
-        if (!handedOff) {
+        // A bid or an owner's property already alerted the office, so "المكتب يتواصل معك" is true without a handoff.
+        if (!handedOff && !toolsCalled.contains(AgentTools.BID) && !toolsCalled.contains(AgentTools.OFFER)) {
             for (String sentence : reply.split("(?<=[.!؟?\\n])")) {
                 String s = sentence.trim();
                 if (!s.endsWith("؟") && !s.endsWith("?") && HANDOFF_PROMISE.matcher(s).find()) {
@@ -131,6 +142,10 @@ public final class ReplyGuard {
             }
         }
         return null;
+    }
+
+    private static String withoutMarks(String s) {
+        return s.replaceAll("[\\u064b-\\u0652]", "");
     }
 
     private static boolean hasQuestionOffer(String reply) {

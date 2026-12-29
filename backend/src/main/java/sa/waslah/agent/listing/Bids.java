@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Money;
-import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.whatsapp.OutboundMessageService;

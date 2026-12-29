@@ -1,5 +1,6 @@
 package sa.waslah.agent.billing;
 
+import sa.waslah.agent.common.Money;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

@@ -26,7 +26,6 @@ import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.RateLimiter;
-import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
 

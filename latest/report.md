@@ -5,9 +5,9 @@
 | Metric | Value |
 |---|---|
 | Customer turns | 1 |
-| Latency p50 / p95 | 4.9 s / 4.9 s |
-| Tokens in / out | 19,671 / 618 |
-| Est. cost per customer turn | 0.028 SAR (at $0.30 / $2.50 per 1M) |
+| Latency p50 / p95 | 4.6 s / 4.6 s |
+| Tokens in / out | 20,327 / 835 |
+| Est. cost per customer turn | 0.031 SAR (at $0.30 / $2.50 per 1M) |
 
 | Category | Pass | Fail |
 |---|---|---|

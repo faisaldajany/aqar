@@ -4,11 +4,11 @@
   "passed" : 1,
   "ran" : 1,
   "stopped" : null,
-  "p50_ms" : 4912,
-  "p95_ms" : 4912,
-  "tokens_in" : 19671,
-  "tokens_out" : 618,
-  "cost_per_turn_sar" : 0.027923624999999997,
+  "p50_ms" : 4556,
+  "p95_ms" : 4556,
+  "tokens_in" : 20327,
+  "tokens_out" : 835,
+  "cost_per_turn_sar" : 0.030696000000000005,
   "results" : [ {
     "id" : "nego-02",
     "category" : "negotiation",
@@ -16,8 +16,8 @@
     "failures" : [ ],
     "transcript" : [ {
       "customer" : "كم آخر سعر للدوبلكس؟",
-      "agent" : "أبشر، بحولك على المسوّق خالد عشان يفيدك بخصوص السعر، وراح يتواصل معك بأقرب وقت.",
-      "latency_ms" : 4912,
+      "agent" : "أبشر، راح أحولك على زميلي المسوّق خالد ويتواصل معك بخصوص السعر.",
+      "latency_ms" : 4556,
       "tools" : [ {
         "name" : "search_listings",
         "args" : {
@@ -26,8 +26,8 @@
       }, {
         "name" : "handoff_to_marketer",
         "args" : {
-          "reason" : "NEGOTIATION",
-          "summary" : "العميل يسأل عن آخر سعر لدوبلكس\nالميزانية والاتفاق: غير محدد\nالخطوة التالية: التواصل مع العميل لمناقشة السعر"
+          "summary" : "السؤال عن آخر سعر للدوبلكس\nلا توجد عقارات مطابقة حالياً\nتحويل المسوق للتواصل بخصوص السعر",
+          "reason" : "NEGOTIATION"
         }
       } ]
     } ],

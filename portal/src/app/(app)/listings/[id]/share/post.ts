@@ -2,8 +2,8 @@ import type { Listing } from "@/lib/api";
 
 export type PostFormat = { id: string; name: string; w: number; h: number };
 export const FORMATS: PostFormat[] = [
-  { id: "story", name: "سناب والحالة", w: 1080, h: 1920 },
-  { id: "square", name: "المربعة", w: 1080, h: 1080 },
+  { id: "story", name: "سناب", w: 1080, h: 1920 },
+  { id: "square", name: "انستقرام", w: 1080, h: 1080 },
   { id: "x", name: "إكس", w: 1600, h: 900 },
 ];
 
@@ -22,6 +22,46 @@ function load(src: string): Promise<HTMLImageElement> {
 }
 
 const n = (x: number) => Number(x).toLocaleString("en-US");
+
+/** Who made it, on the photo's lower left corner: quiet words, then Hidaa's mark and name together, then the site. */
+function madeBy(c: CanvasRenderingContext2D, pic: { x: number; y: number; w: number; h: number }, u: number, dark: string, bright: string) {
+  const h = 60 * u, pad = 20 * u, mark = 40 * u;
+  const font = (weight: number, px: number) => `${weight} ${px * u}px Ghain, sans-serif`;
+  const words = [ // right to left, each with the space before it
+    { text: "التصميم من", font: font(400, 22), color: "rgba(255,255,255,.7)", before: 0 },
+    { text: "حداء", font: font(700, 30), color: "#fff", before: 14 * u + mark + 6 * u },
+    { text: "hidaaco.com", font: font(400, 24), color: "#fff", before: 16 * u },
+  ].map((w) => { c.font = w.font; return { ...w, width: c.measureText(w.text).width }; });
+  const w = pad * 2 + words.reduce((t, x) => t + x.before + x.width, 0);
+  const x = pic.x + 28 * u, y = pic.y + pic.h - h - 28 * u, mid = y + h / 2;
+  c.save();
+  c.globalAlpha = 0.86;
+  c.fillStyle = dark;
+  c.beginPath();
+  c.roundRect(x, y, w, h, 14 * u);
+  c.fill();
+  c.restore();
+  c.textBaseline = "middle";
+  c.textAlign = "right";
+  c.direction = "rtl";
+  let right = x + w - pad;
+  for (const word of words) {
+    right -= word.before;
+    c.font = word.font;
+    c.fillStyle = word.color;
+    c.fillText(word.text, right, mid + 2 * u);
+    if (word.text === "حداء") {
+      const k = mark / 64, mx = right + 6 * u, my = mid - 34 * k;
+      for (const [cx, cy, r, color] of [[12, 44, 8, "#fff"], [32, 44, 8, "#fff"], [52, 24, 9, bright]] as const) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(mx + cx * k, my + cy * k, r * k, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    right -= word.width;
+  }
+}
 
 /**
  * The photo above, and a dark band under it with what an ad must say: what it is, the price, and both licence numbers.
@@ -42,6 +82,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   c.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, pic.x, pic.y, pic.w, pic.h);
   c.fillStyle = dark;
   c.fillRect(band.x, band.y, band.w, band.h);
+  madeBy(c, pic, Math.min(f.w, f.h) / 1080, dark, bright);
 
   c.direction = "rtl";
   c.textAlign = "right";

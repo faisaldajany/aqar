@@ -189,7 +189,7 @@ public class PropertyOffers {
 
     ListingStore.Photo photo(UUID id, UUID photo) {
         return jdbc.sql("select content_type, bytes from offer_photos where id = ? and offer_id = ? and bytes is not null").params(photo, id)
-                .query((rs, n) -> new ListingStore.Photo(rs.getString(1), rs.getBytes(2)))
+                .query((rs, n) -> new ListingStore.Photo(photo, rs.getString(1), rs.getBytes(2)))
                 .optional().orElseThrow(() -> ApiException.notFound("no_photo", "الصورة غير موجودة"));
     }
 

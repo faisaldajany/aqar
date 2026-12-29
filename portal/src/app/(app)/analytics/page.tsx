@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { BarList, Delta, num } from "@/components/Charts";
 import { api, customersAr, fmt, type Analytics, type Funnel } from "@/lib/api";
+import { Status } from "@/components/Status";
 
 const STEPS: { key: keyof Omit<Funnel, "value">; name: string; of: string }[] = [
   { key: "customers", name: "راسلوا المكتب", of: "" },
@@ -101,7 +102,7 @@ export default function AnalyticsPage() {
                       <td><b>{g.type} {g.purpose === "RENT" ? "للإيجار" : "للشراء"}</b> في {g.district}</td>
                       <td className="num">{num(g.customers)}</td>
                       <td className="num">{g.budget == null ? "ما ذكروها" : `${fmt(Math.round(g.budget))} ريال`}</td>
-                      <td>{g.cheapest == null ? <span className="pill p-warn">ولا عقار</span> : <span className="small">أرخص شي {fmt(g.cheapest)} ريال</span>}</td>
+                      <td>{g.cheapest == null ? <Status tone="warn">ولا عقار</Status> : <span className="small">أرخص شي {fmt(g.cheapest)} ريال</span>}</td>
                     </tr>
                   ))}
                 </tbody>

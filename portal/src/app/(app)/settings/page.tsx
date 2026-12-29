@@ -2,9 +2,10 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, type DailyReportRow, type OfficeSettings } from "@/lib/api";
+import { Status, type Tone } from "@/components/Status";
 
-const FAL: Record<OfficeSettings["falStatus"], [string, string]> = {
-  PENDING_REVIEW: ["قيد التحقق", "p-warn"], VERIFIED: ["موثّقة", "p-ok"], REJECTED: ["لم نتمكن من التحقق", "p-bad"],
+const FAL: Record<OfficeSettings["falStatus"], [string, Tone]> = {
+  PENDING_REVIEW: ["قيد التحقق", "warn"], VERIFIED: ["موثقة", "ok"], REJECTED: ["لم نتمكن من التحقق", "bad"],
 };
 
 export default function SettingsPage() {
@@ -16,13 +17,13 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<OfficeSettings>("/office").then(setS).catch(() => setError("تعذّر التحميل."));
+    api<OfficeSettings>("/office").then(setS).catch(() => setError("تعذر التحميل."));
     api<{ enabled: boolean }>("/recap").then((r) => setRecap(r.enabled)).catch(() => undefined);
     api<DailyReportRow[]>("/reports").then(setReports).catch(() => undefined);
     api<{ body: string }>("/reports/today").then((r) => setToday(r.body)).catch(() => undefined);
   }, []);
 
-  if (!s) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!s) return <p className="muted">{error || "جار التحميل…"}</p>;
   const set = <K extends keyof OfficeSettings>(k: K, v: OfficeSettings[K]) => setS({ ...s, [k]: v });
 
   async function save(e: FormEvent) {
@@ -31,9 +32,9 @@ export default function SettingsPage() {
     setError("");
     try {
       setS(await api<OfficeSettings>("/office", { method: "PUT", json: s }));
-      setMsg("حُفظت الإعدادات.");
+      setMsg("حفظت الإعدادات.");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
     }
   }
 
@@ -50,7 +51,7 @@ export default function SettingsPage() {
         <h2>المكتب</h2>
         <div className="grid2">
           <label className="f" htmlFor="name">اسم المكتب كما يظهر للعملاء<input id="name" type="text" required value={s.name} onChange={(e) => set("name", e.target.value)} /></label>
-          <label className="f" htmlFor="fal"><span className="lbl">رقم رخصة فال <span className={`pill ${FAL[s.falStatus][1]}`}>{FAL[s.falStatus][0]}</span></span>
+          <label className="f" htmlFor="fal"><span className="lbl">رقم رخصة فال <Status tone={FAL[s.falStatus][1]}>{FAL[s.falStatus][0]}</Status></span>
             <input id="fal" type="text" inputMode="numeric" className="mono" required value={s.falLicense} onChange={(e) => set("falLicense", e.target.value)} /></label>
         </div>
         {s.falStatus === "REJECTED" && s.falNote && <p className="err small">{s.falNote}</p>}
@@ -61,11 +62,11 @@ export default function SettingsPage() {
             <select id="hour" value={s.reportHour} onChange={(e) => set("reportHour", Number(e.target.value))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>)}
             </select></label>
-          <label className="check"><input type="checkbox" checked={s.reportEnabled} onChange={(e) => set("reportEnabled", e.target.checked)} />أرسل التقرير يومياً</label>
+          <label className="check"><input type="checkbox" checked={s.reportEnabled} onChange={(e) => set("reportEnabled", e.target.checked)} />أرسل التقرير يوميا</label>
         </div>
         <div className="row">
           <button className="btn primary">حفظ</button>
-          {msg && <span className="pill p-ok">{msg}</span>}
+          {msg && <Status tone="ok">{msg}</Status>}
           {error && <span className="err">{error}</span>}
         </div>
       </form>
@@ -84,7 +85,7 @@ export default function SettingsPage() {
           <h2>التقارير السابقة</h2>
           {reports.length === 0 ? <p className="small muted">لا تقارير بعد.</p> : reports.map((r) => (
             <details key={r.date} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <summary className="small">{r.date} · {r.sentTo ? <span className="pill p-ok">وصل جوالك</span> : <span className="pill p-idle">في البوابة فقط</span>}</summary>
+              <summary className="small">{r.date} · {r.sentTo ? <Status tone="ok">وصل جوالك</Status> : <Status tone="idle">في البوابة فقط</Status>}</summary>
               <div className="small" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{r.body}</div>
             </details>
           ))}

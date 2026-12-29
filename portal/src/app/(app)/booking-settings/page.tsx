@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, DAY_NAMES, type BookingSettings } from "@/lib/api";
+import { Status } from "@/components/Status";
 
 const VARS = "{العميل} {العقار} {الحي} {اليوم} {الوقت} {من} {إلى} {الموقع} {طريقة_الدخول} {المسوق} {جوال_المسوق} {الرمز}";
 
@@ -14,7 +15,7 @@ export default function BookingSettingsPage() {
 
   useEffect(() => {
     api<BookingSettings>("/booking-settings").then((x) => setS({ ...x, startTime: hhmm(x.startTime), endTime: hhmm(x.endTime), selfStartTime: hhmm(x.selfStartTime), selfEndTime: hhmm(x.selfEndTime) }))
-      .catch(() => setError("تعذّر التحميل."));
+      .catch(() => setError("تعذر التحميل."));
   }, []);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function BookingSettingsPage() {
     }, 400);
   }, [s]);
 
-  if (!s) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!s) return <p className="muted">{error || "جار التحميل…"}</p>;
   const set = <K extends keyof BookingSettings>(k: K, v: BookingSettings[K]) => setS({ ...s, [k]: v });
 
   async function save() {
@@ -41,9 +42,9 @@ export default function BookingSettingsPage() {
     setError("");
     try {
       await api("/booking-settings", { method: "PUT", json: s });
-      setMsg("حُفظت الإعدادات.");
+      setMsg("حفظت الإعدادات.");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
     }
   }
 
@@ -52,7 +53,7 @@ export default function BookingSettingsPage() {
       <h1>إعداد المواعيد</h1>
       <div className="grid2">
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <h2>المعاينة مع مسوّق</h2>
+          <h2>المعاينة مع مسوق</h2>
           <div className="row">
             {DAY_NAMES.map((d, i) => (
               <label key={d} className="check">
@@ -87,13 +88,13 @@ export default function BookingSettingsPage() {
         <h2>صيغة رسالة التأكيد</h2>
         <p className="small muted">{VARS}</p>
         <div className="grid2">
-          <label className="f" htmlFor="trep">معاينة مع مسوّق<textarea id="trep" rows={6} value={s.templateRep} onChange={(e) => set("templateRep", e.target.value)} /></label>
+          <label className="f" htmlFor="trep">معاينة مع مسوق<textarea id="trep" rows={6} value={s.templateRep} onChange={(e) => set("templateRep", e.target.value)} /></label>
           <div><span className="small muted">ما يصل العميل</span><div className="card" style={{ whiteSpace: "pre-wrap", background: "var(--bubble-a)" }}>{preview.rep}</div></div>
           <label className="f" htmlFor="tself">زيارة ذاتية<textarea id="tself" rows={6} value={s.templateSelf} onChange={(e) => set("templateSelf", e.target.value)} /></label>
           <div><span className="small muted">ما يصل العميل</span><div className="card" style={{ whiteSpace: "pre-wrap", background: "var(--bubble-a)" }}>{preview.self}</div></div>
         </div>
       </div>
-      <div className="row"><button className="btn primary" onClick={save}>حفظ</button>{msg && <span className="pill p-ok">{msg}</span>}{error && <span className="err">{error}</span>}</div>
+      <div className="row"><button className="btn primary" onClick={save}>حفظ</button>{msg && <Status tone="ok">{msg}</Status>}{error && <span className="err">{error}</span>}</div>
     </>
   );
 }

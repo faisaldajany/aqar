@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { api, ApiError, fmt, latinDigits, type Bid, type Listing } from "@/lib/api";
+import { Status } from "@/components/Status";
 
 /** The bids customers made on a listing that is على السوم, and one the office got itself. An accepted bid is the listing's price from then on. */
 export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange: () => Promise<void> }) {
@@ -43,7 +44,7 @@ export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange:
     <div className="bids small">
       {bids.map((b) => (
         <div key={b.id} className="bid">
-          <span><Link href={`/inbox?c=${b.conversationId}`}>{b.customer ?? "عميل"}</Link> سامها <b>{fmt(b.amount)}</b>{b.reachesLimit && <>{" "}<span className="pill p-ok">وصلت الحد</span></>}</span>
+          <span><Link href={`/inbox?c=${b.conversationId}`}>{b.customer ?? "عميل"}</Link> سامها <b>{fmt(b.amount)}</b>{b.reachesLimit && <Status tone="ok">، ووصلت الحد</Status>}</span>
           <span className="rowbtns">
             <button type="button" className="btn primary" disabled={busy} onClick={() => void accept(b)}>اعتمد</button>
             <button type="button" className="btn" disabled={busy} onClick={() => void reject(b)}>ارفض</button>

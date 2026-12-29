@@ -6,6 +6,7 @@ import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, fmt, localPhone, timeAgoAr, type Offer } from "@/lib/api";
 import { priceText } from "@/lib/price";
+import { Status } from "@/components/Status";
 
 /** Properties owners offered on WhatsApp, waiting for the office. */
 export default function OffersPage() {
@@ -42,7 +43,7 @@ export default function OffersPage() {
             {done.map((o) => (
               <tr key={o.id}>
                 <td><b>{name(o)}</b></td><td>{o.ownerName ?? "مالك"}</td>
-                <td>{o.status === "ACCEPTED" ? <span className="pill p-ok">صار ضمن عقاراتك</span> : <span className="pill p-idle">ما ناسبك</span>}</td>
+                <td>{o.status === "ACCEPTED" ? <Status tone="ok">صار ضمن عقاراتك</Status> : <Status tone="idle">ما ناسبك</Status>}</td>
                 <td className="small muted">{timeAgoAr(o.createdAt)}</td>
               </tr>
             ))}

@@ -1,5 +1,6 @@
 import type { Billing, Invoice } from "./api";
 import type { TemplateRow } from "@/components/TemplateStatus";
+import { type Tone } from "@/components/Status";
 
 /** Operator console (/ops) data, from /api/ops/*. */
 
@@ -88,7 +89,7 @@ export type OpsFunnel = {
 };
 
 export const FUNNEL_LABELS: Record<FunnelStep, string> = {
-  SIGNED_UP: "سجّل", WHATSAPP: "ربط واتساب حقيقي", LISTINGS: "أضاف عقارات", CONVERSATION: "وصله أول عميل", PAID: "اشترك ودفع",
+  SIGNED_UP: "سجل", WHATSAPP: "ربط واتساب حقيقي", LISTINGS: "أضاف عقارات", CONVERSATION: "وصله أول عميل", PAID: "اشترك ودفع",
 };
 
 /** 1234.5 → "1,234.50" */
@@ -120,32 +121,32 @@ export type OpsConversation = ReviewRow & {
 };
 
 export const FLAG_LABELS: Record<string, string> = {
-  ERROR: "خطأ في الوكيل", FALLBACK: "رد احتياطي (تعذّر النموذج)", SLOW: "رد بطيء", UNANSWERED: "رسالة بلا رد", REPEAT: "رد مكرر",
-  LONG: "رد طويل", ASKED_HUMAN: "طلب موظفاً ولم يُحوَّل", COMPLAINT: "العميل اشتكى",
+  ERROR: "خطأ في الوكيل", FALLBACK: "رد احتياطي (تعذر النموذج)", SLOW: "رد بطيء", UNANSWERED: "رسالة بلا رد", REPEAT: "رد مكرر",
+  LONG: "رد طويل", ASKED_HUMAN: "طلب موظفا ولم يحول", COMPLAINT: "العميل اشتكى",
 };
 
 export const ISSUE_LABELS: Record<string, string> = {
-  INACCURATE: "معلومة غير دقيقة", MADE_UP: "اختلق معلومة", MISSED_QUESTION: "تجاهل سؤالاً", NO_HANDOFF: "لم يحوّل لموظف",
-  BAD_HANDOFF: "حوّل بلا داعٍ", RULE_BROKEN: "خالف تعليماته", TONE: "الأسلوب", REPETITIVE: "تكرار", OTHER: "أخرى",
+  INACCURATE: "معلومة غير دقيقة", MADE_UP: "اختلق معلومة", MISSED_QUESTION: "تجاهل سؤالا", NO_HANDOFF: "لم يحول لموظف",
+  BAD_HANDOFF: "حول بلا داع", RULE_BROKEN: "خالف تعليماته", TONE: "الأسلوب", REPETITIVE: "تكرار", OTHER: "أخرى",
 };
 
-export function scorePill(score: number) {
-  return score >= 4 ? "p-ok" : score === 3 ? "p-warn" : "p-bad";
+export function scoreTone(score: number) {
+  return score >= 4 ? "ok" : score === 3 ? "warn" : "bad";
 }
 
 export const PLAN_NAMES: Record<OpsOffice["plan"], string> = { STARTER: "البداية", BASIC: "الأساسي", GROWTH: "النمو" };
 
-export const FAL_LABELS: Record<OpsOffice["falStatus"], [string, string]> = {
-  PENDING_REVIEW: ["فال قيد التحقق", "p-warn"], VERIFIED: ["فال موثّقة", "p-ok"], REJECTED: ["فال مرفوضة", "p-bad"],
+export const FAL_LABELS: Record<OpsOffice["falStatus"], [string, Tone]> = {
+  PENDING_REVIEW: ["فال قيد التحقق", "warn"], VERIFIED: ["فال موثقة", "ok"], REJECTED: ["فال مرفوضة", "bad"],
 };
 
 export const ACTION_LABELS: Record<string, string> = {
   LOGIN: "دخول للإدارة", FAL_VERIFIED: "توثيق فال", FAL_REJECTED: "رفض فال", TRIAL_EXTENDED: "تمديد التجربة",
   COMP_MONTHS: "أشهر مجانية", PLAN_CHANGED: "تغيير الباقة", SUSPENDED: "إيقاف المكتب", OFFICE_DELETED: "حذف المكتب", REACTIVATED: "إعادة تفعيل المكتب",
   USER_DISABLED: "إيقاف مستخدم", USER_ENABLED: "تفعيل مستخدم", RESET_LINK: "رابط كلمة مرور", PROMO_CREATED: "كود خصم جديد",
-  PROMO_ON: "تفعيل كود", PROMO_OFF: "إيقاف كود", PROMO_UPDATED: "تعديل كود", WA_MANUAL_LINK: "ربط رقم واتساب يدوياً", TEMPLATES_SYNC: "تحديث قوالب واتساب", INVOICE_PAID: "تسجيل دفعة يدوية",
+  PROMO_ON: "تفعيل كود", PROMO_OFF: "إيقاف كود", PROMO_UPDATED: "تعديل كود", WA_MANUAL_LINK: "ربط رقم واتساب يدويا", TEMPLATES_SYNC: "تحديث قوالب واتساب", INVOICE_PAID: "تسجيل دفعة يدوية",
   AI_REVIEW: "مراجعة ردود بالذكاء الاصطناعي", CONVERSATION_VIEWED: "فتح محادثة", EXPORT: "تصدير محادثات",
-  AFFILIATE_CREATED: "مسوّق جديد", AFFILIATE_UPDATED: "تعديل مسوّق", AFFILIATE_INVITE: "رابط دخول لمسوّق", AFFILIATE_PAYOUT: "تحويل لمسوّق",
+  AFFILIATE_CREATED: "مسوق جديد", AFFILIATE_UPDATED: "تعديل مسوق", AFFILIATE_INVITE: "رابط دخول لمسوق", AFFILIATE_PAYOUT: "تحويل لمسوق",
 };
 
 /** "2 نوفمبر 2026، 3:15 م" in Riyadh time, or "—". */

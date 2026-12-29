@@ -80,7 +80,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         let failed = 0;
         let reason = "";
         for (let i = 0; i < queued.length; i++) {
-          setProgress(`جارٍ رفع الصور ${i + 1}/${queued.length}…`);
+          setProgress(`جار رفع الصور ${i + 1}/${queued.length}…`);
           const form = new FormData();
           form.append("file", queued[i].blob, `aqar-${i + 1}.jpg`);
           try {
@@ -92,14 +92,14 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         }
         setProgress("");
         if (failed > 0) {
-          setError(`حُفظ العقار، وتعذّر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل.`);
+          setError(`حفظ العقار، وتعذر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل.`);
           setBusy(false);
           return;
         }
       }
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
     }
@@ -113,7 +113,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       await api(`/listings/${id}/photos`, { method: "POST", body: form });
       setPhotos(await api(`/listings/${id}/photos`));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر رفع الصورة.");
+      setError(err instanceof ApiError ? err.message : "تعذر رفع الصورة.");
     }
   }
 
@@ -135,13 +135,13 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         {f.purpose === "SALE" && <label className="f" htmlFor="pricetype">نوع السعر
           <select id="pricetype" value={type} onChange={(e) => set("priceType", e.target.value as PriceType)}>
             {PRICE_TYPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>}
-        <label className="f" htmlFor="price">{type === "BID" ? "السوم الحالي (ريال)" : type === "FINAL" ? "الحد (ريال)" : `السعر (ريال${f.purpose === "RENT" ? " سنوياً" : ""})`}<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
+        <label className="f" htmlFor="price">{type === "BID" ? "السوم الحالي (ريال)" : type === "FINAL" ? "الحد (ريال)" : `السعر (ريال${f.purpose === "RENT" ? " سنويا" : ""})`}<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
         {type === "BID" && <label className="f" htmlFor="limit">حد المالك، لك أنت فقط (ريال)<input id="limit" type="number" min={1} value={f.limitPrice ?? ""} onChange={(e) => set("limitPrice", e.target.value ? Number(e.target.value) : null)} /></label>}
         <label className="f" htmlFor="area">المساحة (م²)<input id="area" type="number" min={1} value={f.areaSqm ?? ""} onChange={(e) => set("areaSqm", e.target.value ? Number(e.target.value) : null)} /></label>
         <label className="f" htmlFor="rooms">الغرف<input id="rooms" type="number" min={0} value={f.rooms ?? ""} onChange={(e) => set("rooms", e.target.value ? Number(e.target.value) : null)} /></label>
         <label className="f" htmlFor="license">رقم ترخيص الإعلان<input id="license" type="text" className="mono" required pattern="7\d{9}" inputMode="numeric" autoComplete="off" value={f.adLicense} disabled={!!id} onChange={(e) => { set("adLicense", e.target.value.replace(/\D/g, "")); setSameLicense(null); }} /></label>
         <label className="f" htmlFor="expiry">تاريخ انتهاء الترخيص (ميلادي)<input id="expiry" type="date" required value={f.licenseExpiry} onChange={(e) => set("licenseExpiry", e.target.value)} /></label>
-        <label className="f" htmlFor="marketer">المسوّق المسؤول
+        <label className="f" htmlFor="marketer">المسوق المسؤول
           <select id="marketer" value={f.marketerId ?? ""} onChange={(e) => set("marketerId", e.target.value || null)}>
             <option value="">حسب الحي</option>
             {marketers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -213,12 +213,12 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       {error && <p className="err" role="alert">{error}</p>}
       {sameLicense && (
         <p className="note note-warn" role="alert">
-          رقم الترخيص <bdi className="mono">{sameLicense.license}</bdi> مسجّل لعقار عندكم: «{sameLicense.title}». الحفظ يحدّث ذاك العقار بدل إضافة عقار جديد.
+          رقم الترخيص <bdi className="mono">{sameLicense.license}</bdi> مسجل لعقار عندكم: «{sameLicense.title}». الحفظ يحدث ذاك العقار بدل إضافة عقار جديد.
           تأكد من الرقم في إعلانك، أو اضغط «حفظ وتحديث العقار» إن كان هو نفسه.
         </p>
       )}
       <div className="row">
-        <button className="btn primary" disabled={busy}>{busy ? progress || "جارٍ الحفظ…" : sameLicense ? "حفظ وتحديث العقار" : "حفظ"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? progress || "جار الحفظ…" : sameLicense ? "حفظ وتحديث العقار" : "حفظ"}</button>
         <button type="button" className="btn" onClick={onDone}>إلغاء</button>
       </div>
     </form>

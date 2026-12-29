@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, timeAr, type Handoff } from "@/lib/api";
 
-const TABS = [["OPEN", "جديدة"], ["CLAIMED", "مع مسوّق"], ["CLOSED", "مغلقة"]] as const;
+const TABS = [["OPEN", "جديدة"], ["CLAIMED", "مع مسوق"], ["CLOSED", "مغلقة"]] as const;
 
 /** Every customer the agent handed over, with the 3-line summary the marketer got on WhatsApp. */
 export default function HandoffsPage() {
@@ -12,7 +12,7 @@ export default function HandoffsPage() {
   const [list, setList] = useState<Handoff[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then(setList).catch(() => setError("تعذّر التحميل.")), [tab]);
+  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then(setList).catch(() => setError("تعذر التحميل.")), [tab]);
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), 20000);
@@ -26,7 +26,7 @@ export default function HandoffsPage() {
 
   return (
     <>
-      <h1>التحويلات للمسوّقين</h1>
+      <h1>التحويلات للمسوقين</h1>
       <div className="row" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`btn${tab === k ? " primary" : ""}`} onClick={() => setTab(k)}>{label}</button>
@@ -42,7 +42,7 @@ export default function HandoffsPage() {
             </div>
             <span className="row">
               <Link className="btn" href={`/inbox?c=${h.conversationId}`}>المحادثة</Link>
-              {h.status === "OPEN" && <button className="btn" onClick={() => act(h, "claim")}>استلمها مسوّق</button>}
+              {h.status === "OPEN" && <button className="btn" onClick={() => act(h, "claim")}>استلمها مسوق</button>}
               {h.status !== "CLOSED" && <button className="btn" onClick={() => act(h, "close")}>أغلق</button>}
             </span>
           </div>

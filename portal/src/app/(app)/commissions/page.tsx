@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, fmt, latinDigits, type CommissionDeal, type CommissionMonth } from "@/lib/api";
 import { useHas } from "../session";
+import { Status } from "@/components/Status";
 
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }).slice(0, 7);
 const shift = (m: string, by: number) => { const [y, mm] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mm - 1 + by, 1)); return d.toISOString().slice(0, 7); };
@@ -80,7 +81,7 @@ export default function CommissionsPage() {
                     <td className="num">{d.value == null ? <span className="muted">ما انكتبت</span> : money(d.value)}</td>
                     <td>{name(d.marketerId) ?? <span className="muted">بدون مسوق</span>}</td>
                     <td className="num">{money(d.commission)}</td>
-                    <td className="num">{money(d.share)} {d.paid && <span className="pill p-ok">انصرف</span>}</td>
+                    <td className="num">{money(d.share)} {d.paid && <Status tone="ok">انصرف</Status>}</td>
                     {has && <td><div className="rowbtns">
                       {d.share != null && d.marketerId && <button type="button" className="btn" onClick={() => void pay(d, !d.paid)}>{d.paid ? "ما انصرف" : "انصرف له"}</button>}
                       <button type="button" className="btn" onClick={() => setEditing(d.conversationId)}>تعديل</button>

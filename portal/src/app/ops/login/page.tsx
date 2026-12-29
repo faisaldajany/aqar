@@ -21,8 +21,8 @@ export default function OpsLogin() {
       router.replace("/ops");
     } catch (err) {
       setError(err instanceof ApiError
-        ? err.status === 404 ? "لوحة الإدارة غير مفعّلة على هذا الخادم (ADMIN_TOKEN)." : err.message
-        : "تعذّر الاتصال بالخادم.");
+        ? err.status === 404 ? "لوحة الإدارة غير مفعلة على هذا الخادم (ADMIN_TOKEN)." : err.message
+        : "تعذر الاتصال بالخادم.");
     } finally {
       setBusy(false);
     }
@@ -37,7 +37,7 @@ export default function OpsLogin() {
           <input id="key" name="key" type="password" dir="ltr" autoComplete="current-password" required minLength={16} />
         </label>
         {error && <p className="err" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? "جارٍ التحقق…" : "دخول"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? "جار التحقق…" : "دخول"}</button>
         <p className="small muted" dir="ltr" style={{ textAlign: "left" }}>gcloud secrets versions access latest --secret=admin-token</p>
       </form>
     </AuthPage>

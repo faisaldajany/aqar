@@ -3,9 +3,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
-import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage } from "@/lib/api";
+import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage, dateAr } from "@/lib/api";
+import { Status } from "@/components/Status";
 
-const dateAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 const left = (r: Rental) => {
   const n = daysUntil(r.endsOn);
   return n < 0 ? "انتهى" : n === 0 ? "ينتهي اليوم" : n === 1 ? "باقي يوم" : n === 2 ? "باقي يومين" : n <= 10 ? `باقي ${n} أيام` : `باقي ${n} يوم`;
@@ -61,7 +61,7 @@ export default function RentalsPage() {
                   <td><b>{r.title}</b>{r.annualRent != null && <div className="small muted">{fmt(r.annualRent)} ريال بالسنة</div>}</td>
                   <td>{r.tenantName}<div className="small muted"><bdi className="mono">{localPhone(r.tenantPhone)}</bdi></div></td>
                   <td>{r.ownerPhone ? <>{r.ownerName ?? "المالك"}<div className="small muted"><bdi className="mono">{localPhone(r.ownerPhone)}</bdi></div></> : <span className="muted">{r.ownerName ?? "بدون"}</span>}</td>
-                  <td>{dateAr(r.endsOn)}<br /><span className={`pill ${daysUntil(r.endsOn) < 0 ? "p-bad" : daysUntil(r.endsOn) <= r.remindDays ? "p-warn" : "p-ok"}`}>{left(r)}</span></td>
+                  <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status></td>
                   <td className="small">
                     {r.lastError ? <span style={{ color: "var(--bad)" }}>{r.lastError}</span>
                       : r.tenantRemindedAt ? `وصل المستأجر ${timeAgoAr(r.tenantRemindedAt)}${r.ownerRemindedAt ? " والمالك معه" : ""}` : <span className="muted">{daysUntil(r.endsOn) < 0 ? "انتهى قبل التذكير" : daysUntil(r.endsOn) <= r.remindDays ? "يوصلهم خلال ساعات، بين 10 الصباح و8 المساء" : `قبل النهاية بـ ${r.remindDays} يوم`}</span>}

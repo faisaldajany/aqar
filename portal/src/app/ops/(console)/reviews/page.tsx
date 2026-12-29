@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarList } from "@/components/Charts";
 import { api, ApiError, fmt } from "@/lib/api";
-import { FLAG_LABELS, ISSUE_LABELS, scorePill, when, type OpsReviews, type ReviewRow, type ReviewRun } from "@/lib/ops";
+import { FLAG_LABELS, ISSUE_LABELS, scoreTone, when, type OpsReviews, type ReviewRow, type ReviewRun } from "@/lib/ops";
+import { Status } from "@/components/Status";
 
 type Show = "PROBLEMS" | "ALL" | "UNREVIEWED";
 const SHOW: [Show, string][] = [["PROBLEMS", "فيها ملاحظات"], ["UNREVIEWED", "لم يراجعها الذكاء الاصطناعي"], ["ALL", "الكل"]];
@@ -34,7 +35,7 @@ export default function OpsReviewsPage() {
     try {
       setData(await api<OpsReviews>(`/ops/reviews?${query}`));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر تحميل المحادثات.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحميل المحادثات.");
     } finally {
       setLoading(false);
     }
@@ -54,15 +55,15 @@ export default function OpsReviewsPage() {
         failed += r.failed;
         setProgress({ done, target: sample, failed });
         if (r.reviewed.length === 0) {
-          if (r.failed > 0) setRunMsg(`تعذّرت المراجعة: ${r.error ?? "خطأ في النموذج"}`);
+          if (r.failed > 0) setRunMsg(`تعذرت المراجعة: ${r.error ?? "خطأ في النموذج"}`);
           break;
         }
         if (r.remaining === 0) break;
       }
-      if (done > 0) setRunMsg(`راجع الذكاء الاصطناعي ${done} محادثة${failed ? `، وتعذّرت ${failed}` : ""}.`);
+      if (done > 0) setRunMsg(`راجع الذكاء الاصطناعي ${done} محادثة${failed ? `، وتعذرت ${failed}` : ""}.`);
       else if (!failed) setRunMsg("لا محادثات جديدة للمراجعة في هذه الفترة.");
     } catch (e) {
-      setRunMsg(e instanceof ApiError ? e.message : "تعذّرت المراجعة.");
+      setRunMsg(e instanceof ApiError ? e.message : "تعذرت المراجعة.");
     } finally {
       setProgress(null);
       await load();
@@ -79,8 +80,8 @@ export default function OpsReviewsPage() {
     <>
       <h1>مراجعة الردود</h1>
       <p className="small muted" style={{ marginTop: -8 }}>
-        هل يرد الوكيل بشكل صحيح؟ كل محادثة تُفحص بقواعد ثابتة (أخطاء، ردود ناقصة أو بطيئة أو مكررة، عميل طلب موظفاً أو اشتكى)،
-        ويمكنك أن تطلب من الذكاء الاصطناعي مراجعة عيّنة منها مقابل نتائج البحث التي رآها الوكيل. بيانات العملاء مخفية: كل عميل برمز،
+        هل يرد الوكيل بشكل صحيح؟ كل محادثة تفحص بقواعد ثابتة (أخطاء، ردود ناقصة أو بطيئة أو مكررة، عميل طلب موظفا أو اشتكى)،
+        ويمكنك أن تطلب من الذكاء الاصطناعي مراجعة عينة منها مقابل نتائج البحث التي رآها الوكيل. بيانات العملاء مخفية: كل عميل برمز،
         وأرقام الجوال والبريد والهوية داخل الرسائل محذوفة.
       </p>
 
@@ -100,7 +101,7 @@ export default function OpsReviewsPage() {
         </div>
       </div>
 
-      {!data ? <p className="muted">{error || "جارٍ التحميل…"}</p> : (
+      {!data ? <p className="muted">{error || "جار التحميل…"}</p> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, opacity: loading ? 0.6 : 1 }}>
           {error && <p className="small" role="alert">{error}</p>}
           <section className="kpis" aria-label="ملخص المراجعة">
@@ -116,10 +117,10 @@ export default function OpsReviewsPage() {
               {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n} محادثة</option>)}
             </select>
             <button type="button" className="btn primary" disabled={!!progress || data.toReview === 0} onClick={() => void runReview()}>
-              {progress ? `جارٍ المراجعة… ${progress.done} من ${progress.target}` : "ابدأ المراجعة"}
+              {progress ? `جار المراجعة… ${progress.done} من ${progress.target}` : "ابدأ المراجعة"}
             </button>
             <span className="small muted">
-              {data.toReview === 0 ? "كل المحادثات في هذه الفترة مراجَعة." : `${fmt(data.toReview)} محادثة لم تُراجع بعد؛ المحادثات التي عليها ملاحظات أولاً.`}
+              {data.toReview === 0 ? "كل المحادثات في هذه الفترة مراجعة." : `${fmt(data.toReview)} محادثة لم تراجع بعد؛ المحادثات التي عليها ملاحظات أولا.`}
             </span>
             {runMsg && <span className="small" role="status">{runMsg}</span>}
           </section>
@@ -135,7 +136,7 @@ export default function OpsReviewsPage() {
               </section>
               <section className="card" style={{ alignSelf: "stretch" }}>
                 <h2>ما وجده الذكاء الاصطناعي</h2>
-                {Object.keys(data.byIssue).length === 0 ? <p className="small muted">{data.reviewed === 0 ? "لم تُراجع محادثات بعد." : "لا مشكلات."}</p> : (
+                {Object.keys(data.byIssue).length === 0 ? <p className="small muted">{data.reviewed === 0 ? "لم تراجع محادثات بعد." : "لا مشكلات."}</p> : (
                   <BarList label="مشكلات الردود" rows={Object.entries(data.byIssue).sort((a, b) => b[1] - a[1])
                     .map(([k, v]) => ({ name: ISSUE_LABELS[k] ?? k, value: v }))} />
                 )}
@@ -157,14 +158,14 @@ export default function OpsReviewsPage() {
                 <tr key={r.conversationId}>
                   <td><b><bdi dir="rtl">{r.customer}</bdi></b><br /><span className="small muted">{r.office}</span></td>
                   <td className="small">{when(r.lastMessageAt)}</td>
-                  <td className="small">{r.messages} رسالة، {r.agentReplies} رد للوكيل{r.handedOver ? " · حُوّل لمسوّق" : ""}</td>
+                  <td className="small">{r.messages} رسالة، {r.agentReplies} رد للوكيل{r.handedOver ? " · حول لمسوق" : ""}</td>
                   <td>{r.flags.length === 0 ? <span className="small muted">—</span> : (
                     <span className="row" style={{ gap: 4 }}>{r.flags.map((f) => <span key={f} className="pill p-warn">{FLAG_LABELS[f] ?? f}</span>)}</span>
                   )}</td>
                   <td className="small" style={{ maxWidth: 320 }}>
                     {r.review ? (
                       <>
-                        <span className={`pill ${scorePill(r.review.score)}`}>{r.review.score} / 5</span>{r.review.stale && <span className="muted"> (قبل رسائل جديدة)</span>}
+                        <Status tone={scoreTone(r.review.score)}>{r.review.score} / 5</Status>{r.review.stale && <span className="muted"> (قبل رسائل جديدة)</span>}
                         <br />{r.review.summary}
                       </>
                     ) : <span className="muted">—</span>}
@@ -174,7 +175,7 @@ export default function OpsReviewsPage() {
               ))}
             </tbody>
           </table></div>
-          {data.rows.length >= 500 && <p className="small muted">تظهر أول 500 محادثة. ضيّق الفترة أو اختر مكتباً.</p>}
+          {data.rows.length >= 500 && <p className="small muted">تظهر أول 500 محادثة. ضيق الفترة أو اختر مكتبا.</p>}
         </div>
       )}
     </>

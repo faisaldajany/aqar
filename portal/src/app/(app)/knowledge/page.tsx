@@ -20,7 +20,7 @@ export default function KnowledgePage() {
   const answer = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    api<Fact[]>("/agent/facts").then(setFacts).catch(() => setError("تعذّر التحميل."));
+    api<Fact[]>("/agent/facts").then(setFacts).catch(() => setError("تعذر التحميل."));
     api<Gap[]>("/agent/gaps?days=30").then(setGaps).catch(() => setGaps([]));
   }, []);
 
@@ -34,7 +34,7 @@ export default function KnowledgePage() {
       setFacts(await api<Fact[]>("/agent/facts", { method: "POST", json: { question: f.get("question"), answer: f.get("answer") } }));
       form.reset();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
     }
@@ -51,8 +51,8 @@ export default function KnowledgePage() {
       <h1>معلومات للوكيل</h1>
 
       <section className="card" aria-labelledby="gaps-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 id="gaps-h">أسئلة لم يعرف الوكيل جوابها <span className="small muted">(آخر 30 يوماً)</span></h2>
-        {gaps === null ? <p className="muted small">جارٍ التحميل…</p> : gaps.length === 0 ? (
+        <h2 id="gaps-h">أسئلة لم يعرف الوكيل جوابها <span className="small muted">(آخر 30 يوما)</span></h2>
+        {gaps === null ? <p className="muted small">جار التحميل…</p> : gaps.length === 0 ? (
           <p className="small muted">لا شيء الآن</p>
         ) : (
           <ul className="gaplist">
@@ -61,7 +61,7 @@ export default function KnowledgePage() {
                 <div>
                   <b>{g.question ? `«${g.question}»` : <span className="muted">بلا نص (رسالة صوتية أو صورة)</span>}</b>
                   <div className="small muted">
-                    {g.customer} · {when(g.at)} · {g.kind === "FALLBACK" ? "تعذّر على الوكيل الرد فحوّله" : "حوّله الوكيل لأنه لا يعرف الجواب"}
+                    {g.customer} · {when(g.at)} · {g.kind === "FALLBACK" ? "تعذر على الوكيل الرد فحوله" : "حوله الوكيل لأنه لا يعرف الجواب"}
                   </div>
                 </div>
                 <div className="row">
@@ -83,7 +83,7 @@ export default function KnowledgePage() {
           <textarea id="a" ref={answer} name="answer" maxLength={600} required />
         </label>
         <div className="row">
-          <button className="btn primary" disabled={busy}>{busy ? "جارٍ الحفظ…" : "احفظ"}</button>
+          <button className="btn primary" disabled={busy}>{busy ? "جار الحفظ…" : "احفظ"}</button>
           <span className="small muted">{facts ? `${facts.length} من 40` : ""}</span>
         </div>
         {error && <p className="err" role="alert">{error}</p>}

@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "حداء",
-  description: "وكيل آلي على رقم واتساب مكتبك العقاري: يرد خلال ثوانٍ، ويعرض عقاراتك المرخّصة، ويحجز المعاينة.",
+  description: "وكيل آلي على رقم واتساب مكتبك العقاري: يرد خلال ثوان، ويعرض عقاراتك المرخصة، ويحجز المعاينة.",
   metadataBase: new URL("https://hidaaco.com"),
   openGraph: { title: "حداء — وكيل لمكاتب العقار", locale: "ar_SA", type: "website" },
 };

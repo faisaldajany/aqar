@@ -8,18 +8,19 @@ import { RecapCard } from "@/components/RecapCard";
 import { Upgrade } from "@/components/Upgrade";
 import { api, customersAr, type Alert, type Booking, type Demand, type Insights, type Onboarding, type Stats, type UpgradeSignal, type Usage } from "@/lib/api";
 import { useSession } from "../session";
+import { Status, type Tone } from "@/components/Status";
 
 const STEP_HINT: Record<string, string> = {
   whatsapp: "الرقم نفسه والتطبيق نفسه، من نافذة Meta الرسمية.",
   listings: "ملف Excel أو رابط إعلان من عقار. الوكيل لا يعرض إلا ما هنا.",
-  marketers: "لكل مسوّق أحياؤه، ليصل كل عميل جاد للشخص الصحيح.",
+  marketers: "لكل مسوق أحياؤه، ليصل كل عميل جاد للشخص الصحيح.",
   booking: "أيام وساعات المعاينة، وصيغة رسالة التأكيد للعميل.",
   report: "ملخص يومك يصل جوالك كل مساء.",
   test: "حادث وكيلك كأنك عميل، قبل أن يرد على عملائك.",
   subscribe: "اختر باقتك قبل نهاية التجربة ليستمر الوكيل دون توقف.",
 };
 
-const PERIODS: [7 | 30 | 90, string][] = [[7, "7 أيام"], [30, "30 يوماً"], [90, "90 يوماً"]];
+const PERIODS: [7 | 30 | 90, string][] = [[7, "7 أيام"], [30, "30 يوما"], [90, "90 يوما"]];
 const LOCALE = "ar-SA-u-ca-gregory-nu-latn";
 
 function dayLabel(iso: string) {
@@ -40,7 +41,7 @@ const AFTER_HOURS = (h: number) => h >= 22 || h < 8;
 
 /** "3 عقارات" next to a district or type customers ask for, or a warning when the office has none there. */
 function supply(d: Demand) {
-  if (d.listings === 0) return <span className="pill p-warn">لا عقارات</span>;
+  if (d.listings === 0) return <Status tone="warn">لا عقارات</Status>;
   return <span className="muted">{d.listings === 1 ? "عقار واحد" : d.listings === 2 ? "عقاران" : `${d.listings} عقارات`}</span>;
 }
 
@@ -105,30 +106,30 @@ export default function Dashboard() {
   return (
     <>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1 className="greet">أهلاً {me.user.fullName.split(" ")[0]}</h1>
-        {onb?.subscription === "TRIAL" && <Link href="/billing" className="pill p-acc">{`كل المزايا مفتوحة لك، باقي ${onb.trialDaysLeft} يوم من التجربة`}</Link>}
+        <h1 className="greet">أهلا {me.user.fullName.split(" ")[0]}</h1>
+        {onb?.subscription === "TRIAL" && <Link href="/billing">{`كل المزايا مفتوحة لك، باقي ${onb.trialDaysLeft} يوم من التجربة`}</Link>}
       </div>
 
       {onb && !onb.serving && (
         <div className="banner bad" role="alert">
-          <b>الوكيل متوقف عن الرد</b> لأن الاشتراك غير فعّال، ورسائل العملاء تنتظرك في المحادثات.
-          <Link href="/billing" className="btn primary">فعّل الاشتراك</Link>
+          <b>الوكيل متوقف عن الرد</b> لأن الاشتراك غير فعال، ورسائل العملاء تنتظرك في المحادثات.
+          <Link href="/billing" className="btn primary">فعل الاشتراك</Link>
         </div>
       )}
       {mockWa && (
         <div className="banner">
-          <span>الرقم المربوط تجريبي، فلن تصل رسائل عملاء حقيقيين. جرّب الوكيل من البوابة الآن، واربط رقم المكتب الحقيقي حين يتاح.</span>
-          <Link href="/try" className="btn">جرّب الوكيل</Link>
+          <span>الرقم المربوط تجريبي، فلن تصل رسائل عملاء حقيقيين. جرب الوكيل من البوابة الآن، واربط رقم المكتب الحقيقي حين يتاح.</span>
+          <Link href="/try" className="btn">جرب الوكيل</Link>
         </div>
       )}
 
       {next && onb && (
         <section className="card setup" aria-labelledby="setup-h">
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <h2 id="setup-h">جهّز وكيلك</h2>
+            <h2 id="setup-h">جهز وكيلك</h2>
             <span className="small muted">{onb.done} من {onb.total} خطوات</span>
           </div>
-          <div className="dots" role="progressbar" aria-valuenow={onb.done} aria-valuemin={0} aria-valuemax={onb.total} aria-label="تقدّم التجهيز">
+          <div className="dots" role="progressbar" aria-valuenow={onb.done} aria-valuemin={0} aria-valuemax={onb.total} aria-label="تقدم التجهيز">
             {onb.steps.map((st) => <i key={st.key} className={st.done ? "on" : st === next ? "next" : ""} />)}
           </div>
           <div className="nextstep">
@@ -188,8 +189,8 @@ export default function Dashboard() {
         <section className="card" aria-labelledby="attn-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h2 id="attn-h">يستحق نظرة</h2>
           <div className="attn">
-            {gaps > 0 && <Link className="btn" href="/knowledge">{gaps === 1 ? "سؤال" : gaps === 2 ? "سؤالان" : `${gaps} أسئلة`} لم يعرف الوكيل جوابها هذا الأسبوع ← علّمه</Link>}
-            {attention && attention.licenceEnding > 0 && <Link className="btn" href="/listings?tab=issues">{attention.licenceEnding} ترخيص إعلان ينتهي خلال 14 يوماً</Link>}
+            {gaps > 0 && <Link className="btn" href="/knowledge">{gaps === 1 ? "سؤال" : gaps === 2 ? "سؤالان" : `${gaps} أسئلة`} لم يعرف الوكيل جوابها هذا الأسبوع ← علمه</Link>}
+            {attention && attention.licenceEnding > 0 && <Link className="btn" href="/listings?tab=issues">{attention.licenceEnding} ترخيص إعلان ينتهي خلال 14 يوما</Link>}
             {attention && attention.noInterest > 0 && <Link className="btn" href="/listings?tab=quiet">{attention.noInterest} عقار لم يعرضه الوكيل على أحد منذ أسبوعين</Link>}
             {attention && attention.noCard > 0 && <Link className="btn" href="/listings?tab=nocard">{attention.noCard} عقار بلا صور أو موقع</Link>}
           </div>
@@ -213,13 +214,13 @@ export default function Dashboard() {
         <section className="card emptystate">
           <h2>أرقامك تظهر هنا بعد أول عميل</h2>
           <div className="row">
-            <Link href="/try" className="btn">جرّب الوكيل</Link>
+            <Link href="/try" className="btn">جرب الوكيل</Link>
             {!me.whatsapp.connected || mockWa ? <Link href="/whatsapp" className="btn">اربط رقم المكتب</Link> : null}
           </div>
         </section>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, opacity: loadingIns ? 0.6 : 1, transition: "opacity .2s" }}>
-          <section className="kpis" aria-label={`أرقام آخر ${ins.days} يوماً`}>
+          <section className="kpis" aria-label={`أرقام آخر ${ins.days} يوما`}>
             <Link href="/customers" className="kpi">
               <div className="kpi-top"><b>{num(ins.totals.inquiries)}</b><Delta now={ins.totals.inquiries} before={ins.previous.inquiries} /></div>
               <span>استفسار جديد</span>
@@ -230,11 +231,11 @@ export default function Dashboard() {
             </Link>
             <Link href="/bookings" className="kpi">
               <div className="kpi-top"><b>{num(ins.totals.bookings)}</b><Delta now={ins.totals.bookings} before={ins.previous.bookings} /></div>
-              <span>موعد معاينة حُجز{stats.bookingsToday > 0 ? `، ${stats.bookingsToday} اليوم` : ""}</span>
+              <span>موعد معاينة حجز{stats.bookingsToday > 0 ? `، ${stats.bookingsToday} اليوم` : ""}</span>
             </Link>
             <Link href="/handoffs" className="kpi">
               <div className="kpi-top"><b>{num(ins.totals.handoffs)}</b><Delta now={ins.totals.handoffs} before={ins.previous.handoffs} /></div>
-              <span>تحويل لمسوّق{stats.openHandoffs > 0 ? `، ${stats.openHandoffs} بانتظار الرد` : ""}</span>
+              <span>تحويل لمسوق{stats.openHandoffs > 0 ? `، ${stats.openHandoffs} بانتظار الرد` : ""}</span>
             </Link>
             <div className="kpi">
               <b>{ins.hours.messages === 0 ? "—" : `${Math.round((ins.hours.afterHours / ins.hours.messages) * 100)}٪`}</b>
@@ -249,9 +250,9 @@ export default function Dashboard() {
           {deals && <DealsCard d={deals} />}
 
           <section className="card" aria-labelledby="daily-h">
-            <h2 id="daily-h">الاستفسارات يوماً بيوم</h2>
+            <h2 id="daily-h">الاستفسارات يوما بيوم</h2>
             <ColumnChart
-              label="الاستفسارات يومياً"
+              label="الاستفسارات يوميا"
               series={[{ key: "serious", label: "عملاء جادون", color: "var(--viz-1)" }, { key: "other", label: "استفسارات أخرى", color: "var(--viz-1-soft)" }]}
               data={ins.series.map((d): ChartDatum => ({ label: dayLabel(d.date), title: dayTitle(d.date),
                 values: { serious: d.serious, other: Math.max(0, d.inquiries - d.serious) } }))}
@@ -314,9 +315,9 @@ export default function Dashboard() {
         <section className="card">
           <h2>رقم واتساب المكتب</h2>
           {me.whatsapp.connected ? (
-            <p className="row"><span className="mono">{me.whatsapp.displayPhone}</span>{mockWa ? <span className="pill p-warn">تجريبي</span> : <span className="pill p-ok">مربوط</span>}</p>
+            <p className="row"><span className="mono">{me.whatsapp.displayPhone}</span>{mockWa ? <Status tone="warn">تجريبي</Status> : <Status tone="ok">مربوط</Status>}</p>
           ) : (
-            <p className="muted">لم يُربط بعد. <Link href="/whatsapp">اربط الرقم</Link></p>
+            <p className="muted">لم يربط بعد. <Link href="/whatsapp">اربط الرقم</Link></p>
           )}
         </section>
         {usage && (
@@ -365,15 +366,15 @@ function DealsCard({ d }: { d: Deals }) {
       </Link>
       <Link href="/customers" className="kpi">
         <b>{num(open)}</b>
-        <span>عميل لم يُحسم بعد ({d.stages.VIEWING} عاينوا)</span>
+        <span>عميل لم يحسم بعد ({d.stages.VIEWING} عاينوا)</span>
       </Link>
     </section>
   );
 }
 
-const BOOKING_STATUS: Record<Booking["status"], [string, string]> = {
-  PENDING_APPROVAL: ["بانتظار موافقتك", "p-warn"], CONFIRMED: ["مؤكد", "p-acc"], DONE: ["تمت", "p-ok"],
-  NO_SHOW: ["لم يحضر", "p-bad"], CANCELLED: ["أُلغي", "p-idle"], REJECTED: ["مرفوض", "p-idle"],
+const BOOKING_STATUS: Record<Booking["status"], [string, Tone]> = {
+  PENDING_APPROVAL: ["بانتظار موافقتك", "warn"], CONFIRMED: ["مؤكد", "plain"], DONE: ["تمت", "ok"],
+  NO_SHOW: ["لم يحضر", "bad"], CANCELLED: ["ألغي", "idle"], REJECTED: ["مرفوض", "idle"],
 };
 
 /** Today's viewings, in order, with who shows them. */
@@ -393,9 +394,9 @@ function TodayViewings({ list }: { list: Booking[] }) {
               <span className="t">{new Date(b.startsAt).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" })}</span>
               <span className="small">
                 <b>{b.listingTitle}</b> · {b.listingDistrict}
-                <br /><span className="muted">{b.customerName ?? b.customerWaId.replace(/^9665/, "05")} · {b.mode === "SELF_VISIT" ? "زيارة ذاتية" : b.marketerName ?? "مع مسوّق"}</span>
+                <br /><span className="muted">{b.customerName ?? b.customerWaId.replace(/^9665/, "05")} · {b.mode === "SELF_VISIT" ? "زيارة ذاتية" : b.marketerName ?? "مع مسوق"}</span>
               </span>
-              <span className={`pill ${cls}`}>{label}</span>
+              <Status tone={cls}>{label}</Status>
             </li>
           );
         })}

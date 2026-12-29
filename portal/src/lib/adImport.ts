@@ -85,7 +85,7 @@ export function receivePhotos(ms = 20000): Promise<Blob[]> {
 const SOURCE = String.raw`(async function () {
   var H = "HIDAA_ORIGIN", V = BOOKMARK_V, MAXP = MAX_P;
   if (!/(^|\.)aqar\.fm$/.test(location.hostname)) {
-    alert("افتح صفحة إعلانك على موقع عقار أولاً، ثم اضغط «أرسل إلى حداء».");
+    alert("افتح صفحة إعلانك على موقع عقار أولا، ثم اضغط «أرسل إلى حداء».");
     return;
   }
   var w = window.open("about:blank", "_blank");

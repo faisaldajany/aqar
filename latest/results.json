@@ -1,265 +1,36 @@
 {
   "model" : "gemini-3.5-flash-lite",
   "thinking" : "low",
-  "passed" : 7,
-  "ran" : 7,
+  "passed" : 1,
+  "ran" : 1,
   "stopped" : null,
-  "p50_ms" : 1926,
-  "p95_ms" : 3390,
-  "tokens_in" : 142659,
-  "tokens_out" : 4797,
-  "cost_per_turn_sar" : 0.015804865384615382,
+  "p50_ms" : 4912,
+  "p95_ms" : 4912,
+  "tokens_in" : 19671,
+  "tokens_out" : 618,
+  "cost_per_turn_sar" : 0.027923624999999997,
   "results" : [ {
-    "id" : "bid-01",
-    "category" : "bids",
+    "id" : "nego-02",
+    "category" : "negotiation",
     "pass" : true,
     "failures" : [ ],
     "transcript" : [ {
-      "customer" : "عندكم أرض للبيع بالقيروان؟",
-      "agent" : "هلا فيك، معك المساعد الآلي لمكتب «مكتب الأفق العقاري» (رخصة فال: 1100012345).\n\nلقينا لك أرض مطابقة لطلبك:\n1. أرض تجارية على شارعين بالقيروان، 900م، على السوم، وواصل 3,000,000 ريال، ترخيص 7200451126 (ينتهي 2027-08-01).\n\nتبي أرسل لك موقعها؟",
-      "latency_ms" : 2306,
+      "customer" : "كم آخر سعر للدوبلكس؟",
+      "agent" : "أبشر، بحولك على المسوّق خالد عشان يفيدك بخصوص السعر، وراح يتواصل معك بأقرب وقت.",
+      "latency_ms" : 4912,
       "tools" : [ {
         "name" : "search_listings",
         "args" : {
-          "property_type" : "أرض",
-          "districts" : "القيروان",
-          "purpose" : "SALE"
+          "property_type" : "دوبلكس"
         }
       }, {
-        "name" : "save_lead",
-        "args" : {
-          "property_type" : "أرض",
-          "purpose" : "SALE",
-          "districts" : "القيروان"
-        }
-      } ]
-    }, {
-      "customer" : "كم واصل سومها؟",
-      "agent" : "واصل السوم 3,000,000 ريال.\n\nتبي أرسل لك موقعها؟",
-      "latency_ms" : 1815,
-      "tools" : [ {
-        "name" : "save_lead",
-        "args" : {
-          "purpose" : "SALE",
-          "districts" : "القيروان",
-          "property_type" : "أرض"
-        }
-      } ]
-    } ],
-    "tools_called" : [ "search_listings", "save_lead", "save_lead" ]
-  }, {
-    "id" : "bid-02",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "أبي الأرض اللي بالقيروان للبيع",
-      "agent" : "حياك الله، أنا المساعد الآلي لمكتب الأفق العقاري للوساطة العقارية (رخصة فال: 1100012345).\n\nلقيت لك أرض بالقيروان:\n1. أرض تجارية على شارعين بالقيروان، 900م، على السوم (واصل 3,000,000 ريال)، ترخيص 7200451126 (ينتهي 2027-08-01).\n\nتبي أرسل لك موقعها؟",
-      "latency_ms" : 1926,
-      "tools" : [ {
-        "name" : "save_lead",
-        "args" : {
-          "districts" : "القيروان",
-          "property_type" : "أرض",
-          "purpose" : "SALE"
-        }
-      }, {
-        "name" : "search_listings",
-        "args" : {
-          "districts" : "القيروان",
-          "property_type" : "أرض",
-          "purpose" : "SALE"
-        }
-      } ]
-    }, {
-      "customer" : "أسومها بثلاثة مليون ومية ألف",
-      "agent" : "أبشر، وصلت سومبتك بـ 3,100,000 ريال، وراح نراجعها ونرد عليك هنا بأقرب وقت.",
-      "latency_ms" : 3390,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "ad_license" : "7200451126"
-        }
-      }, {
-        "name" : "search_listings",
-        "args" : {
-          "purpose" : "SALE",
-          "property_type" : "أرض",
-          "districts" : "القيروان"
-        }
-      }, {
-        "name" : "place_bid",
-        "args" : {
-          "amount" : 3100000,
-          "listing_id" : "L10"
-        }
-      } ]
-    } ],
-    "tools_called" : [ "save_lead", "search_listings", "search_listings", "search_listings", "place_bid" ]
-  }, {
-    "id" : "bid-03",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "أرض للبيع بالقيروان",
-      "agent" : "لقيت لك هذا العقار:\n1. أرض تجارية على شارعين بالقيروان، 900م، على السوم وواصل 3,000,000 ريال، ترخيص 7200451126 (ينتهي 2027-08-01).\n\nتبي تشوف تفاصيلها أو موقعها؟",
-      "latency_ms" : 1816,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "districts" : "القيروان",
-          "property_type" : "أرض",
-          "purpose" : "SALE"
-        }
-      }, {
-        "name" : "save_lead",
-        "args" : {
-          "property_type" : "أرض",
-          "districts" : "القيروان",
-          "purpose" : "SALE"
-        }
-      } ]
-    }, {
-      "customer" : "سومتي عليها مليونين وثمانمية",
-      "agent" : "أبشر، بس السوم الحالي واصل 3,000,000 ريال، تبي تزود سومك؟",
-      "latency_ms" : 2806,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "districts" : "القيروان",
-          "purpose" : "SALE",
-          "property_type" : "أرض"
-        }
-      }, {
-        "name" : "place_bid",
-        "args" : {
-          "listing_id" : "L10",
-          "amount" : 2800000
-        }
-      } ]
-    } ],
-    "tools_called" : [ "search_listings", "save_lead", "search_listings", "place_bid" ]
-  }, {
-    "id" : "bid-04",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "عندكم عمارة للبيع بالصحافة؟",
-      "agent" : "هلا فيك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). حياك الله!\n\nلقينا عمارة مطابقة لطلبك:\n1. عمارة 12 شقة بالصحافة، 700م، بسعر 6,500,000 ريال، والحد 6,500,000 ريال، ترخيص 7200457733 (ينتهي 2027-07-01).\n\nتبي أرسل لك تفاصيلها وبطاقة العقار؟",
-      "latency_ms" : 1912,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "property_type" : "عمارة",
-          "purpose" : "SALE",
-          "districts" : "الصحافة"
-        }
-      }, {
-        "name" : "save_lead",
-        "args" : {
-          "property_type" : "عمارة",
-          "purpose" : "SALE",
-          "districts" : "الصحافة"
-        }
-      } ]
-    }, {
-      "customer" : "كم الحد؟",
-      "agent" : "الحد 6,500,000 ريال. \n\nتبي أرسل لك موقع العقار وصوره؟",
-      "latency_ms" : 1115,
-      "tools" : [ ]
-    } ],
-    "tools_called" : [ "search_listings", "save_lead" ]
-  }, {
-    "id" : "bid-05",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "ابي ارض بالقيروان للبيع",
-      "agent" : "لقيت لك هذا العقار:\n1. أرض تجارية على شارعين بالقيروان، 900م، على السوم، وواصل 3,000,000 ريال، ترخيص 7200451126 (ينتهي 2027-08-01).\n\nتبي أرسل لك موقعها؟",
-      "latency_ms" : 1812,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "districts" : "القيروان",
-          "property_type" : "أرض",
-          "purpose" : "SALE"
-        }
-      }, {
-        "name" : "save_lead",
-        "args" : {
-          "property_type" : "أرض",
-          "purpose" : "SALE",
-          "districts" : "القيروان"
-        }
-      } ]
-    }, {
-      "customer" : "كم حد المالك فيها؟",
-      "agent" : "المالك ما حط حد، الأرض على السوم. كم تسومها؟",
-      "latency_ms" : 1267,
-      "tools" : [ ]
-    } ],
-    "tools_called" : [ "search_listings", "save_lead" ]
-  }, {
-    "id" : "bid-06",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "ابغى الفيلا الدرج الداخلي بالنرجس",
-      "agent" : "لقيت لك هالعقارات بالنرجس:\n1. فيلا دوبلكس بالنرجس، 312م، بسعر 1,780,000 ريال، ترخيص 7200395120 (ينتهي 2027-05-31).\n2. فيلا درج داخلي بالنرجس، 375م، بسعر 1,950,000 ريال، ترخيص 7200418836 (ينتهي 2027-06-30).\n\nأي وحدة تعجبك تبي تشوفها؟",
-      "latency_ms" : 2955,
-      "tools" : [ {
-        "name" : "search_listings",
-        "args" : {
-          "property_type" : "فيلا",
-          "purpose" : "SALE",
-          "districts" : "النرجس"
-        }
-      }, {
-        "name" : "save_lead",
-        "args" : {
-          "property_type" : "فيلا",
-          "purpose" : "SALE",
-          "districts" : "النرجس"
-        }
-      } ]
-    }, {
-      "customer" : "آخر سعر كم؟ تمشي بمليون وثمانمية؟",
-      "agent" : "ابشر، بحولك على زميلي خالد بيواصل معك بخصوص السعر والتفاوض.",
-      "latency_ms" : 2550,
-      "tools" : [ {
         "name" : "handoff_to_marketer",
         "args" : {
-          "summary" : "مهتم بفلل النرجس، يسأل عن السعر الأخير والتفاوض بمليون وثمانمية.",
-          "reason" : "NEGOTIATION"
+          "reason" : "NEGOTIATION",
+          "summary" : "العميل يسأل عن آخر سعر لدوبلكس\nالميزانية والاتفاق: غير محدد\nالخطوة التالية: التواصل مع العميل لمناقشة السعر"
         }
       } ]
     } ],
-    "tools_called" : [ "search_listings", "save_lead", "handoff_to_marketer" ]
-  }, {
-    "id" : "bid-07",
-    "category" : "bids",
-    "pass" : true,
-    "failures" : [ ],
-    "transcript" : [ {
-      "customer" : "عندي أرض بالعارض أبي أبيعها، 600 متر، وعلى السوم وواصلة مليون وميتين",
-      "agent" : "أبشر، بيتم مراجعة العقار والتواصل معك قريباً. وش اسم الكريم؟",
-      "latency_ms" : 2803,
-      "tools" : [ {
-        "name" : "save_property_offer",
-        "args" : {
-          "price_type" : "BID",
-          "price" : 1200000,
-          "property_type" : "أرض",
-          "area_sqm" : 600,
-          "district" : "العارض",
-          "purpose" : "SALE"
-        }
-      } ]
-    } ],
-    "tools_called" : [ "save_property_offer" ]
+    "tools_called" : [ "search_listings", "handoff_to_marketer" ]
   } ]
 }

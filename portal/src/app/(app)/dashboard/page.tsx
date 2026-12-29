@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BarList, ColumnChart, Delta, num, SplitBar, type ChartDatum } from "@/components/Charts";
 import { Icon } from "@/components/Icon";
-import { api, type Alert, type Booking, type Demand, type Insights, type Onboarding, type Stats, type Usage } from "@/lib/api";
+import { RecapCard } from "@/components/RecapCard";
+import { Upgrade } from "@/components/Upgrade";
+import { api, customersAr, type Alert, type Booking, type Demand, type Insights, type Onboarding, type Stats, type UpgradeSignal, type Usage } from "@/lib/api";
 import { useSession } from "../session";
 
 const STEP_HINT: Record<string, string> = {
@@ -42,6 +44,15 @@ function supply(d: Demand) {
   return <span className="muted">{d.listings === 1 ? "عقار واحد" : d.listings === 2 ? "عقاران" : `${d.listings} عقارات`}</span>;
 }
 
+function signalText(kind: NonNullable<UpgradeSignal["kind"]>, n: number): string {
+  switch (kind) {
+    case "PRICE_WAITING": return `${customersAr(n)} شافوا عقار عندك قبل ما ينزل سعره، وما دروا`;
+    case "LISTINGS_WAITING": return `${customersAr(n)} سألوا عن عقار مثل اللي عندك، وما وصلهم`;
+    case "NEAR_LIMIT": return `رد حداء على ${n} محادثة هذا الشهر، وقربت من حد باقتك`;
+    case "SLOW_REPLIES": return `${customersAr(n)} انتظروا رد المسوق أكثر من ساعة هذا الأسبوع`;
+  }
+}
+
 export default function Dashboard() {
   const { me } = useSession();
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -56,6 +67,7 @@ export default function Dashboard() {
   const [todayBookings, setTodayBookings] = useState<Booking[]>([]);
   const [attention, setAttention] = useState<{ noInterest: number; licenceEnding: number; noCard: number } | null>(null);
   const [gaps, setGaps] = useState(0);
+  const [signal, setSignal] = useState<UpgradeSignal>({});
 
   useEffect(() => {
     setLoadingIns(true);
@@ -75,6 +87,7 @@ export default function Dashboard() {
       .catch(() => undefined);
     api<{ attention: { noInterest: number; licenceEnding: number; noCard: number } }>("/listings/interest?days=30")
       .then((r) => setAttention(r.attention)).catch(() => undefined);
+    api<UpgradeSignal>("/upgrade-signal").then(setSignal).catch(() => undefined);
     api<unknown[]>("/agent/gaps?days=7").then((g) => setGaps(g.length)).catch(() => undefined);
   }, []);
 
@@ -93,7 +106,7 @@ export default function Dashboard() {
     <>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1 className="greet">أهلاً {me.user.fullName.split(" ")[0]}</h1>
-        {onb?.subscription === "TRIAL" && <Link href="/billing" className="pill p-acc">باقي {onb.trialDaysLeft} يوماً من التجربة</Link>}
+        {onb?.subscription === "TRIAL" && <Link href="/billing" className="pill p-acc">{`كل المزايا مفتوحة لك، باقي ${onb.trialDaysLeft} يوم من التجربة`}</Link>}
       </div>
 
       {onb && !onb.serving && (
@@ -181,6 +194,10 @@ export default function Dashboard() {
           </div>
         </section>
       )}
+
+      <RecapCard days={7} title="وش سوى لك حداء في آخر 7 أيام" />
+      {signal.kind && signal.count != null && <Upgrade feature={signal.kind === "SLOW_REPLIES" ? "ROUTING" : "REACH_OUT"} fact={signalText(signal.kind, signal.count)}
+        note={signal.kind === "NEAR_LIMIT" ? "الأساسي فيه 500 محادثة، ويكمل حداء الرد بعدها" : undefined} />}
 
       {ins && stats && (
         <div className="row" style={{ justifyContent: "space-between" }}>

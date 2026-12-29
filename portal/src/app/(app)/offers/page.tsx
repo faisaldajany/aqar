@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../session";
 import { api, ApiError, fmt, localPhone, timeAgoAr, type Offer } from "@/lib/api";
 
 /** Properties owners offered on WhatsApp, waiting for the office. */
 export default function OffersPage() {
+  const has = useHas("OFFERS");
   const [list, setList] = useState<Offer[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => api<Offer[]>("/offers").then(setList).catch(() => setError("تعذر تحميل العروض")), []);
@@ -25,7 +28,8 @@ export default function OffersPage() {
     <>
       <h1>عروض الملاك</h1>
       {error && <p className="err" role="alert">{error}</p>}
-      {!list ? !error && <p className="muted">جار التحميل…</p> : open.length === 0 ? (
+      {!has && <Upgrade feature="OFFERS" />}
+      {!list ? !error && <p className="muted">جار التحميل…</p> : open.length === 0 ? has && (
         <section className="card emptystate">
           <h2>ما فيه عروض تنتظرك</h2>
           <p className="muted">إذا راسلك مالك يبي يبيع أو يأجر عقاره، يسأله حداء عن التفاصيل والصور ويحطها هنا</p>

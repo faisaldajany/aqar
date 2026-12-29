@@ -88,7 +88,13 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
+/** What a plan adds (PlanLimits.Feature on the server). */
+export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS";
+
 export type Me = {
+  /** What the office may use now; during the trial, everything. */
+  plan: { id: Plan["id"]; name: string; trial: boolean; features: Feature[] };
   user: { id: string; email: string; fullName: string; role: string; emailVerified?: boolean };
   office: { id: string; name: string; falLicense: string; status: string };
   whatsapp: { connected: boolean; displayPhone?: string; verifiedName?: string; coexistence?: boolean; status?: string; numbers?: number };
@@ -120,6 +126,8 @@ export type Funnel = { customers: number; serious: number; viewings: number; dea
 export type Analytics = {
   days: 7 | 30 | 90; funnel: Funnel; previous: Funnel; numbers: (Funnel & { id: string; name: string; phone: string | null; connected: boolean })[];
   lostReasons: { reason: string | null; count: number }[]; hoursToViewing: number | null; daysToDeal: number | null;
+  /** False: only the funnel, and how many customers asked for something the office does not have. */
+  full?: boolean; gapCustomers?: number;
   gaps: { district: string; type: string; purpose: "SALE" | "RENT"; customers: number; budget: number | null; cheapest: number | null }[];
 };
 
@@ -199,7 +207,20 @@ export type Marketer = { id: string; name: string; waPhone: string; districts: s
 /** A marketer's own login; active once they have chosen a password. */
 export type MarketerLogin = { marketerId: string; email: string; active: boolean; lastLoginAt: string | null };
 /** A listing's public page. */
-export type ListingLink = { url: string; views: number; clicks: number };
+export type ListingLink = { url: string; views: number; clicks: number; scans: number };
+/** The listing's price against what customers wanting one like it said they can pay. Without the plan, only how many asked. */
+export type PriceAdvice = { asked: number; withBudget?: number | null; below?: number | null; median?: number | null };
+export type Recap = {
+  days: number; answered: number; afterHours: number; viewings: number; voiceNotes: number; reachedOut: number; cameBack: number; missedCalls: number; offers: number;
+};
+export type UpgradeSignal = { kind?: "PRICE_WAITING" | "LISTINGS_WAITING" | "NEAR_LIMIT" | "SLOW_REPLIES" | null; count?: number };
+export type CommissionDeal = {
+  conversationId: string; customer?: string | null; value?: number | null; at: string; marketerId?: string | null; commission?: number | null; share?: number | null;
+  written: boolean; paid: boolean;
+};
+export type CommissionMonth = {
+  month: string; officePercent: number; marketers: { id: string; name: string; percent?: number | null; active: boolean }[]; deals: CommissionDeal[];
+};
 /** A property its owner offered the office on WhatsApp. */
 export type Offer = {
   id: string; conversationId: string; ownerName: string | null; ownerPhone: string; purpose: "SALE" | "RENT" | null; propertyType: string | null;

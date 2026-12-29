@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import type { Feature } from "@/lib/api";
+
+const WHERE: Record<Feature, ["BASIC" | "GROWTH", string]> = {
+  REACH_OUT: ["BASIC", "يراسل حداء العملاء اللي سألوا قبل: بالعقار الجديد، وبنزول السعر، ولمن توقف عن الرد"],
+  MISSED_CALLS: ["BASIC", "اللي يتصل وما ترد عليه توصله رسالة على واتساب، ويكمل معه حداء"],
+  OFFERS: ["BASIC", "إذا راسلك مالك يعرض عقاره، يجمع حداء التفاصيل والصور ويحطها هنا جاهزة"],
+  POSTS: ["BASIC", "صور جاهزة لسناب وإكس من صور العقار، فيها السعر ورقم الترخيص والرمز"],
+  WAITLIST: ["BASIC", "زر «بلغني إذا توفر مثله» على صفحة العقار بعد ما ينباع"],
+  MARKETER_LOGINS: ["GROWTH", "كل مسوق يدخل من جواله ويشوف عملاءه هو فقط"],
+  ROUTING: ["GROWTH", "إذا تأخر المسوق، ينتقل العميل لمسوق ثاني قبل ما يروح لمكتب غيرك"],
+  OWNER_REPORTS: ["GROWTH", "كل مالك له تقرير أسبوعي وصفحة خاصة يشوف فيها وش صار على عقاره"],
+  RENTALS: ["GROWTH", "يسأل حداء المستأجر والمالك عن التجديد قبل نهاية العقد"],
+  ANALYTICS: ["GROWTH", "وش يطلب عملاؤك وما عندك، وأي رقم يجيب لك صفقات، وليش ما تمت الباقي"],
+  PRICE_ADVICE: ["GROWTH", "سعر كل عقار مقابل ميزانيات العملاء اللي طلبوا مثله"],
+  COMMISSIONS: ["GROWTH", "عمولة كل صفقة ونصيب المسوق منها، ومين باقي له"],
+};
+const NAME = { BASIC: "الأساسي", GROWTH: "النمو" };
+
+/** What the next plan would do here. {@code fact} is the office's own number, when there is one: never an example. */
+export function Upgrade({ feature, fact, note }: { feature: Feature; fact?: string; note?: string }) {
+  const [plan, what] = WHERE[feature];
+  return (
+    <aside className="upgrade">
+      <div>
+        {fact && <b>{fact}</b>}
+        <p>{note ?? what}</p>
+      </div>
+      <Link className="btn" href={`/billing?plan=${plan}`}>{`في باقة ${NAME[plan]}`}</Link>
+    </aside>
+  );
+}

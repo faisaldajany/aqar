@@ -11,11 +11,13 @@ export default function SettingsPage() {
   const [s, setS] = useState<OfficeSettings | null>(null);
   const [reports, setReports] = useState<DailyReportRow[]>([]);
   const [today, setToday] = useState("");
+  const [recap, setRecap] = useState<boolean | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     api<OfficeSettings>("/office").then(setS).catch(() => setError("تعذّر التحميل."));
+    api<{ enabled: boolean }>("/recap").then((r) => setRecap(r.enabled)).catch(() => undefined);
     api<DailyReportRow[]>("/reports").then(setReports).catch(() => undefined);
     api<{ body: string }>("/reports/today").then((r) => setToday(r.body)).catch(() => undefined);
   }, []);
@@ -68,6 +70,12 @@ export default function SettingsPage() {
           {error && <span className="err">{error}</span>}
         </div>
       </form>
+      {recap !== null && (
+        <div className="card">
+          <label className="check"><input type="checkbox" checked={recap}
+            onChange={(e) => { const on = e.target.checked; setRecap(on); api("/recap", { method: "PUT", json: { enabled: on } }).catch(() => setRecap(!on)); }} />أرسل لبريدي كل أحد وش سوى حداء للمكتب</label>
+        </div>
+      )}
       <div className="grid2">
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}><h2>تقرير اليوم حتى الآن</h2><button className="btn" onClick={sendNow}>أرسله الآن</button></div>

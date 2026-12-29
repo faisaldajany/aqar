@@ -408,6 +408,40 @@ details > summary { cursor: pointer; }
 .small.ok { color: var(--ok); }
 .followups { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .followups select { width: auto; min-width: 180px; }
+.upgrade { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 16px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.upgrade > div { flex: 1 1 320px; }
+.upgrade p { margin: 0; color: var(--muted); }
+.upgrade b + p { margin-top: 2px; }
+.share { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.share .wide { grid-column: 1 / -1; }
+.shots { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.shots figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.shots canvas { display: block; height: 300px; width: auto; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.pickphoto { display: flex; gap: 8px; overflow-x: auto; }
+.pickphoto button { flex: none; padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; }
+.pickphoto button[aria-pressed="true"] { border-color: var(--accent); }
+.pickphoto img { display: block; width: 84px; height: 60px; object-fit: cover; border-radius: 8px; }
+.signpaper { display: none; }
+@media (max-width: 760px) { .recap { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .share { grid-template-columns: minmax(0, 1fr); } .shots canvas { height: auto; max-height: 300px; } }
+@media print {
+  body:has(.signpaper) { background: #fff; }
+  body:has(.signpaper) .shell > :not(.sheet), body:has(.signpaper) .view > :not(.signpaper), body:has(.signpaper) .site-foot { display: none !important; }
+  body:has(.signpaper) :is(.shell, .sheet, .view) { display: block; position: static; margin: 0; padding: 0; height: auto; overflow: visible; background: #fff; box-shadow: none; }
+  html, body { height: auto !important; min-height: 0 !important; margin: 0; padding: 0; }
+  body:has(.signpaper) * { min-height: 0 !important; }
+  .signpaper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6mm; height: 255mm; break-inside: avoid; text-align: center; color: #000; font-family: Alexandria, sans-serif; }
+  .signpaper b { font-size: 84pt; line-height: 1.2; } .signpaper p { margin: 0; font-size: 26pt; } .signpaper small { font-size: 13pt; }
+  .signpaper img { width: 105mm; height: 105mm; }
+  @page { size: A4; margin: 12mm; }
+}
+.recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; margin: 0; }
+.recap div { display: flex; flex-direction: column; }
+.recap dt { order: 2; color: var(--muted); font-size: .85rem; }
+.recap dd { margin: 0; font-family: Alexandria, sans-serif; font-weight: 600; font-size: 1.5rem; }
+.plancard { display: flex; flex-direction: column; gap: 8px; }
+.plancard.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.plancard ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+.plancard .btn { margin-top: auto; }
 .rowbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .pagelink { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
 .pricedrop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }

@@ -148,7 +148,9 @@ class PlansTest extends IntegrationTest {
         assertThat(new BigDecimal(a.get("median").toString())).isEqualByComparingTo("1800000");
         plan("BASIC");
         a = (Map<String, Object>) call(HttpMethod.GET, "/api/listings/price-advice", null).getBody().get(villa.toString());
-        assertThat(a).containsEntry("asked", 6).containsEntry("median", null);
+        assertThat(a).containsEntry("asked", 6);
+        assertThat(a.get("median")).isNull();
+        assertThat(a.get("below")).isNull();
     }
 
     @Test

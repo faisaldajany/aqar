@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import { RecapCard } from "@/components/RecapCard";
 import { api, ApiError, fmt, riyadhDay, sar, SUB_LABELS, type Billing, type Invoice } from "@/lib/api";
+
+/** What each plan is for, and what it adds to the one before it. */
+const PLAN_TEXT: Record<string, { promise: string; before?: string; adds: string[] }> = {
+  STARTER: { promise: "ما يضيع عليك عميل", adds: ["يرد ليل ونهار، ويسمع الصوتيات", "يرسل الصور والموقع ويحجز المعاينة", "صفحة ورمز لوحة لكل عقار", "تقييم العملاء بعد المعاينة", "تقرير يومي وملخص أسبوعي"] },
+  BASIC: { promise: "يرجع لك العملاء القدام", before: "كل اللي في البداية، ومعه", adds: ["يراسل اللي سألوا قبل: بالعقار الجديد ونزول السعر", "يتابع اللي توقف عن الرد", "يرد على المكالمات الفائتة", "يجمع عروض الملاك بصورها", "صور جاهزة لسناب وإكس", "زر «بلغني إذا توفر مثله»"] },
+  GROWTH: { promise: "المكتب يمشي وأنت مشغول", before: "كل اللي في الأساسي، ومعه", adds: ["دخول لكل مسوق على عملائه", "ينقل العميل إذا تأخر المسوق", "تقرير أسبوعي وصفحة خاصة لكل مالك", "سعرك مقابل ميزانيات العملاء", "تذكير بتجديد عقود الإيجار", "العمولات والتحليلات الكاملة"] },
+};
 
 export default function BillingPage() {
   return <Suspense fallback={null}><BillingView /></Suspense>;
@@ -11,6 +19,7 @@ export default function BillingPage() {
 
 function BillingView() {
   const params = useSearchParams();
+  const wanted = params.get("plan") ?? "BASIC";
   const [b, setB] = useState<Billing | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [cycle, setCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
@@ -109,13 +118,15 @@ function BillingView() {
       <h1>الاشتراك</h1>
       <div className="card">
         <p><span className={`pill ${cls}`}>{label}</span>{" "}
-          {b.status === "TRIAL" && <>باقي {b.trialDaysLeft} يوم من التجربة المجانية (تنتهي {riyadhDay(b.trialEndsAt)}). اشترك الآن ولن تخسر أيام التجربة المتبقية.</>}
+          {b.status === "TRIAL" && <>باقي {b.trialDaysLeft} يوم من التجربة المجانية (تنتهي {riyadhDay(b.trialEndsAt)}). وكل مزايا النمو مفتوحة لك فيها. اشترك الآن ولن تخسر الأيام المتبقية.</>}
           {b.status === "ACTIVE" && b.paidUntil && <>باقة {b.plans.find((p) => p.id === b.plan)?.name} · يتجدد في {riyadhDay(b.paidUntil)}</>}
           {b.status === "PAST_DUE" && <>فاتورة التجديد بانتظار الدفع. يتوقف الوكيل إن لم تُدفع خلال أيام.</>}
           {b.status === "EXPIRED" && <>الوكيل متوقف ولا يرد على العملاء. اختر باقة ليعود فوراً.</>}
         </p>
         {b.suspended && <p className="err" role="alert">حساب المكتب موقوف من فريق حداء والوكيل لا يرد. تواصل معنا على support@hidaaco.com.</p>}
       </div>
+
+      {(b.status === "TRIAL" || b.status === "EXPIRED") && <RecapCard days={14} title="وش سوى لك حداء في آخر 14 يوم" />}
 
       {declined && (
         <div className="banner bad" role="alert">
@@ -173,22 +184,20 @@ function BillingView() {
           const discounted = cycle === "ANNUAL" ? p.discountedAnnualSar : p.discountedMonthlySar;
           const current = b.plan === p.id && b.status === "ACTIVE" && b.cycle === cycle;
           return (
-            <div key={p.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <h2>{p.name}</h2>
+            <div key={p.id} className={`card plancard${b.status !== "ACTIVE" && p.id === wanted || b.status === "ACTIVE" && params.get("plan") === p.id ? " picked" : ""}`}>
+              <div className="row" style={{ justifyContent: "space-between" }}><h2>{p.name}</h2>{p.id === "BASIC" && !current && <span className="pill p-acc">نقترحها لك</span>}</div>
+              <p style={{ margin: 0 }}>{PLAN_TEXT[p.id].promise}</p>
               <p>
                 {discounted != null && <><s className="muted">{fmt(price)}</s>{" "}</>}
                 <b style={{ fontSize: 28 }}>{fmt(discounted != null ? Number(discounted) : price)}</b> ريال {cycle === "ANNUAL" ? "سنوياً" : "شهرياً"}{" "}
                 {b.vatPercent > 0 && <span className="small muted">+ ضريبة {b.vatPercent}٪</span>}
               </p>
               {discounted != null && b.promo && <p className="small" style={{ margin: 0 }}>بعد خصم {b.promo.code}{b.promo.durationPeriods ? ` (لأول ${b.promo.durationPeriods === 1 ? "دفعة" : b.promo.durationPeriods + " دفعات"})` : ""}</p>}
-              <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
-                <li>{fmt(p.includedConversations)} محادثة بالشهر</li>
-                <li>بعد الحد: {p.overageSar == null ? "يحول لك المحادثات الجديدة" : `${p.overageSar} ريال للمحادثة`}</li>
-                <li>{p.marketers === 1 ? "موظف واحد يستلم العملاء" : `حتى ${p.marketers} موظفين يستلمون العملاء`}</li>
-                <li>{p.whatsappNumbers === 1 ? "رقم واتساب واحد" : `حتى ${p.whatsappNumbers} أرقام واتساب`}</li>
-                <li>حجز المعاينة والتذكير، وتقرير يومي على جوالك</li>
-                <li>بلا رسوم تأسيس وبلا عقد</li>
-              </ul>
+              {PLAN_TEXT[p.id].before && <b className="small">{PLAN_TEXT[p.id].before}</b>}
+              <ul className="small">{PLAN_TEXT[p.id].adds.map((x) => <li key={x}>{x}</li>)}</ul>
+              <p className="small muted" style={{ margin: 0 }}>
+                {`${fmt(p.includedConversations)} محادثة بالشهر، وبعدها ${p.overageSar == null ? "يحول لك المحادثات الجديدة" : `${p.overageSar} ريال للمحادثة`}. ${p.marketers === 1 ? "مسوق واحد" : `حتى ${p.marketers} مسوقين`}، و${p.whatsappNumbers === 1 ? "رقم واتساب واحد" : `حتى ${p.whatsappNumbers} أرقام واتساب`}`}
+              </p>
               <button className="btn primary" disabled={!!busy || current} onClick={() => choose(p.id)}>
                 {current ? "باقتك الحالية" : busy === p.id ? "جارٍ فتح صفحة الدفع…" : "اشترك"}
               </button>
@@ -196,6 +205,7 @@ function BillingView() {
           );
         })}
       </div>
+      <p className="small muted">بلا رسوم تأسيس وبلا عقد، وتغير باقتك متى ما تبي. الرسائل اللي يبدأها حداء (عقار جديد، نزول سعر) لها رسوم من ميتا تدفعها لها مباشرة</p>
       <p className="small muted">المحادثة: كل عميل يرد عليه حداء خلال 24 ساعة تُحسب محادثة واحدة مهما كان عدد الرسائل.</p>
       <p className="small muted">الدفع عبر صفحة ميسّر الآمنة (مدى، فيزا، ماستركارد، Apple Pay). لا نحفظ بيانات بطاقتك.</p>
 

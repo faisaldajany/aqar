@@ -2,6 +2,7 @@
 .ground { min-height: 100vh; background: var(--surface); }
 .page, .gone { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px) 40px; color: var(--ink); }
 .gone { min-height: 80vh; display: grid; align-content: center; gap: 8px; text-align: center; }
+.gone .cta { justify-self: center; padding-inline: 32px; }
 .office { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 18px 0; }
 .office b { font-family: Alexandria, sans-serif; font-weight: 600; font-size: 1.05rem; }
 .office span { color: var(--muted); font-size: .85rem; }

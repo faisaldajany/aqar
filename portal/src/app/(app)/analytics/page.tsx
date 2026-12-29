@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
 import { BarList, Delta, num } from "@/components/Charts";
-import { api, fmt, type Analytics, type Funnel } from "@/lib/api";
+import { api, customersAr, fmt, type Analytics, type Funnel } from "@/lib/api";
 
 const STEPS: { key: keyof Omit<Funnel, "value">; name: string; of: string }[] = [
   { key: "customers", name: "راسلوا المكتب", of: "" },
@@ -57,7 +58,8 @@ export default function AnalyticsPage() {
     return <>{head}<section className="card emptystate"><h2>ما راسلك أحد في هالفترة</h2><p className="muted">اختر فترة أطول، أو جرب الوكيل بنفسك</p><Link className="btn" href="/try">جرب الوكيل</Link></section></>;
   }
   const f = a.funnel;
-  const lost = a.lostReasons.reduce((t, r) => t + r.count, 0);
+  const full = a.full !== false;
+  const lost = !full ? 0 : a.lostReasons.reduce((t, r) => t + r.count, 0);
 
   return (
     <>
@@ -81,7 +83,8 @@ export default function AnalyticsPage() {
           </ol>
         </section>
 
-        <div className="kpis">
+        {!full && <Upgrade feature="ANALYTICS" fact={a.gapCustomers ? `${customersAr(a.gapCustomers)} طلبوا شي ما عندك له عقار في هالفترة` : undefined} />}
+        {full && <><div className="kpis">
           <div className="kpi"><b>{f.value ? money(f.value) : "0"}</b><span>ريال قيمة الصفقات اللي تمت</span></div>
           <div className="kpi"><b>{hours(a.hoursToViewing)}</b><span>من أول رسالة إلى حجز المعاينة، في الغالب</span></div>
           <div className="kpi"><b>{a.daysToDeal == null ? "—" : `${Math.max(1, Math.round(a.daysToDeal))} يوم`}</b><span>من أول رسالة إلى الصفقة، في الغالب</span></div>
@@ -135,7 +138,7 @@ export default function AnalyticsPage() {
           <h2 id="lost-h">ليش ما تمت الصفقة {lost > 0 && <span className="small muted">({num(lost)})</span>}</h2>
           {lost === 0 ? <p className="small muted">لما تعلم على عميل «لم تتم» وتكتب السبب في قائمة العملاء، يطلع هنا</p>
             : <BarList label="أسباب عدم إتمام الصفقة" rows={a.lostReasons.map((r) => ({ name: r.reason ?? "بدون سبب مكتوب", value: r.count }))} />}
-        </section>
+        </section></>}
       </div>
     </>
   );

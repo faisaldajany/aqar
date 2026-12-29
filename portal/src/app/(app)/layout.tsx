@@ -22,6 +22,7 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
   { href: "/offers", label: "عروض الملاك", icon: "key", group: "work" },
   { href: "/rentals", label: "عقود الإيجار", icon: "contract", group: "work" },
+  { href: "/commissions", label: "العمولات", icon: "percent", group: "work" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
   { href: "/whatsapp", label: "أرقام واتساب", icon: "phone", group: "setup" },
   { href: "/billing", label: "الاشتراك", icon: "card", group: "setup" },
@@ -66,7 +67,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const marketer = me?.user.role === "MARKETER";
-  const outside = marketer && !MARKETER_PAGES.includes(path);
+  const outside = marketer && !MARKETER_PAGES.includes(path) && !/^\/listings\/[^/]+\/share$/.test(path);
   useEffect(() => { if (outside) router.replace("/inbox"); }, [outside, router]);
 
   if (!me || outside) {

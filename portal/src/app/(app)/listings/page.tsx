@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useOwner } from "../session";
-import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type FollowUpState, type Listing, type ListingForm, type ListingLink, type Offer } from "@/lib/api";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas, useOwner } from "../session";
+import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
@@ -31,7 +32,7 @@ export default function ListingsPage() {
 }
 
 function Listings() {
-  const owner = useOwner();
+  const owner = useOwner(), reach = useHas("REACH_OUT"), advises = useHas("PRICE_ADVICE");
   const params = useSearchParams();
   const tab = params.get("tab"), offerId = params.get("offer");
   const [listings, setListings] = useState<Listing[]>([]);
@@ -41,6 +42,7 @@ function Listings() {
   const [interest, setInterest] = useState<Interest | null>(null);
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<Record<string, number>>({});
+  const [advice, setAdvice] = useState<Record<string, PriceAdvice>>({});
   const [drops, setDrops] = useState<Record<string, { was: number; waiting: number }>>({});
 
   const load = useCallback(async () => {
@@ -53,6 +55,7 @@ function Listings() {
     // Customers each listing fits who have not been told about it yet.
     api<Record<string, number>>("/listings/matches").then(setWaiting).catch(() => undefined);
     api<Record<string, { was: number; waiting: number }>>("/listings/price-drops").then(setDrops).catch(() => undefined);
+    api<Record<string, PriceAdvice>>("/listings/price-advice").then(setAdvice).catch(() => undefined);
     api<Interest>("/listings/interest?days=30").then(setInterest).catch(() => undefined);
   }, [owner]);
 
@@ -107,6 +110,7 @@ function Listings() {
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
+  const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
   const shown = listings.filter((l) =>
     filter === "issues" ? daysUntil(l.licenseExpiry) <= 14
@@ -127,8 +131,10 @@ function Listings() {
         </div>}
       </div>
       {error && <p className="err">{error}</p>}
-      {owner && <AutoListings />}
-      {totalWaiting > 0 && (
+      {owner && (!reach ? <Upgrade feature="REACH_OUT" fact={totalWaiting > 0 ? `${customersAr(totalWaiting)} ينتظرون عقار مثل اللي عندك` : undefined} />
+        : <AutoListings />)}
+      {owner && reach && !advises && mostAsked > 0 && <Upgrade feature="PRICE_ADVICE" fact={`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />}
+      {reach && totalWaiting > 0 && (
         <div className="banner" role="status">
           <span><b>{customersAr(totalWaiting)}</b> {totalWaiting === 1 ? "سأل" : "سألوا"} عن عقار مثل عقاراتك ولم {totalWaiting === 1 ? "يصله" : "يصلهم"} بعد. اضغط «يطابق» بجانب العقار لترسله لهم برسالة واحدة.</span>
         </div>
@@ -157,7 +163,8 @@ function Listings() {
                   </td>
                   <td>{l.purpose === "SALE" ? "بيع" : "إيجار"}</td>
                   <td>{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}
-                    {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} onSent={load} />}</td>
+                    {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} canSend={reach} onSent={load} />}
+                    {advice[l.id]?.median != null && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
                   <td><span className="mono">{l.adLicense}</span><br />{licensePill(l)}</td>
                   <td className="small">{l.latitude != null ? "موقع ✓" : "بلا موقع"} · {l.uploadedPhotos + l.photoUrls.length} صور{l.videoUrl ? " · فيديو" : ""}</td>
                   <td>
@@ -166,7 +173,7 @@ function Listings() {
                     </select>}
                   </td>
                   <td><div className="rowbtns">{owner && <button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button>}
-                    {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <PageLink listing={l} />}</div></td>
+                    {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <Link className="btn" href={`/listings/${l.id}/share`}>انشر</Link>}</div></td>
                 </tr>
               ))}
             </tbody>
@@ -177,8 +184,19 @@ function Listings() {
   );
 }
 
+/** The price against the budgets of customers who asked for one like it. */
+function AdviceLine({ a, price }: { a: PriceAdvice; price: number }) {
+  const below = a.below ?? 0, all = a.withBudget ?? 0;
+  return (
+    <div className="small muted advice">
+      {below === 0 ? `كل اللي ذكروا ميزانيتهم (${all}) يقدرون عليه` : `${below} من ${all} ميزانيتهم أقل من سعرك`}
+      {below > all / 2 && a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
+    </div>
+  );
+}
+
 /** The price went down: tell the customers who saw it at the old one. */
-function PriceDrop({ id, drop, onSent }: { id: string; drop: { was: number; waiting: number }; onSent: () => Promise<void> }) {
+function PriceDrop({ id, drop, canSend, onSent }: { id: string; drop: { was: number; waiting: number }; canSend: boolean; onSent: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
@@ -198,53 +216,10 @@ function PriceDrop({ id, drop, onSent }: { id: string; drop: { was: number; wait
   return (
     <div className="small pricedrop">
       <span className="muted">كان <s>{fmt(drop.was)}</s></span>
-      {drop.waiting > 0 && <button type="button" className="linkbtn" disabled={busy} onClick={() => void send()}>{busy ? "جار الإرسال…" : `بلغ ${customersAr(drop.waiting)} بالسعر الجديد`}</button>}
+      {drop.waiting > 0 && !canSend && <span>{`${customersAr(drop.waiting)} شافوه بالسعر القديم`}</span>}
+      {canSend && drop.waiting > 0 && <button type="button" className="linkbtn" disabled={busy} onClick={() => void send()}>{busy ? "جار الإرسال…" : `بلغ ${customersAr(drop.waiting)} بالسعر الجديد`}</button>}
       {note && <span role="status">{note}</span>}
     </div>
-  );
-}
-
-/** The listing's public page, to share anywhere. */
-function PageLink({ listing }: { listing: Listing }) {
-  const [link, setLink] = useState<ListingLink | null>(null);
-  const [note, setNote] = useState("");
-
-  async function open() {
-    if (link) {
-      setLink(null);
-      return;
-    }
-    try {
-      setLink(await api<ListingLink>(`/listings/${listing.id}/link`, { method: "POST" }));
-      setNote("");
-    } catch (e) {
-      setNote(e instanceof ApiError ? e.message : "تعذر فتح الرابط");
-    }
-  }
-  async function copy(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      setNote("انتسخ الرابط");
-    } catch {
-      setNote("انسخ الرابط من الخانة");
-    }
-  }
-
-  return (
-    <>
-      <button type="button" className="btn" aria-expanded={!!link} onClick={() => void open()}>رابط</button>
-      {link && (
-        <div className="pagelink">
-          <input readOnly dir="ltr" value={link.url} aria-label={`رابط ${listing.title}`} onFocus={(e) => e.target.select()} />
-          <div className="row">
-            <button type="button" className="btn primary" onClick={() => void copy(link.url)}>نسخ</button>
-            <a className="btn" href={link.url} target="_blank" rel="noopener noreferrer">فتح</a>
-          </div>
-          <span className="small muted">{`انفتحت ${link.views} مرة، ومنها راسلك ${link.clicks} على واتساب`}</span>
-        </div>
-      )}
-      {note && <span className="small" role="status">{note}</span>}
-    </>
   );
 }
 

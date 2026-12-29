@@ -1,0 +1,36 @@
+{
+  "model" : "gemini-3.5-flash-lite",
+  "thinking" : "low",
+  "passed" : 1,
+  "ran" : 1,
+  "stopped" : null,
+  "p50_ms" : 5435,
+  "p95_ms" : 5435,
+  "tokens_in" : 20299,
+  "tokens_out" : 897,
+  "cost_per_turn_sar" : 0.03124575,
+  "results" : [ {
+    "id" : "nego-02",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "كم آخر سعر للدوبلكس؟",
+      "agent" : "أبشر، حوّلتك على الزميل خالد المسوّق المختص وراح يتواصل معك بخصوص السعر والتفاصيل.",
+      "latency_ms" : 5435,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "دوبلكس"
+        }
+      }, {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "summary" : "العميل يسأل عن آخر سعر للدوبلكس\nالميزانية والحي غير محددين\nالتحويل بسبب طلب تفاوض/آخر سعر",
+          "reason" : "NEGOTIATION"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "handoff_to_marketer" ]
+  } ]
+}

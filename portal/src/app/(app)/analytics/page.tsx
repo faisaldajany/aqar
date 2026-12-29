@@ -44,7 +44,6 @@ export default function AnalyticsPage() {
     <div className="row" style={{ justifyContent: "space-between" }}>
       <div>
         <h1>التحليلات</h1>
-        <p className="small muted" style={{ margin: 0 }}>العملاء اللي راسلوك أول مرة في هالفترة، وين وصلوا</p>
       </div>
       <div className="periods" role="group" aria-label="الفترة">
         {([[7, "7 أيام"], [30, "30 يوم"], [90, "90 يوم"]] as const).map(([d, l]) => (
@@ -55,7 +54,7 @@ export default function AnalyticsPage() {
   );
   if (!a) return <>{head}<p className="muted" role={error ? "alert" : "status"}>{error ? "تعذر تحميل التحليلات. حدث الصفحة" : "جار التحميل…"}</p></>;
   if (a.funnel.customers === 0) {
-    return <>{head}<section className="card emptystate"><h2>ما راسلك أحد في هالفترة</h2><p className="muted">اختر فترة أطول، أو جرب الوكيل بنفسك</p><Link className="btn" href="/try">جرب الوكيل</Link></section></>;
+    return <>{head}<section className="card emptystate"><h2>ما راسلك أحد في هالفترة</h2><Link className="btn" href="/try">جرب الوكيل</Link></section></>;
   }
   const f = a.funnel;
   const full = a.full !== false;
@@ -107,7 +106,6 @@ export default function AnalyticsPage() {
                   ))}
                 </tbody>
               </table></div>
-              <p className="small muted">أضف عقار يناسب أحد هالطلبات، ويطلع لك مين كان ينتظره. <Link href="/listings">العقارات</Link></p>
             </>
           )}
         </section>
@@ -130,13 +128,12 @@ export default function AnalyticsPage() {
                 ))}
               </tbody>
             </table></div>
-            <p className="small muted">العميل ينحسب للرقم اللي راسله أول مرة</p>
           </section>
         )}
 
         <section className="card" aria-labelledby="lost-h">
           <h2 id="lost-h">ليش ما تمت الصفقة {lost > 0 && <span className="small muted">({num(lost)})</span>}</h2>
-          {lost === 0 ? <p className="small muted">لما تعلم على عميل «لم تتم» وتكتب السبب في قائمة العملاء، يطلع هنا</p>
+          {lost === 0 ? <p className="small muted">ما فيه أسباب مكتوبة</p>
             : <BarList label="أسباب عدم إتمام الصفقة" rows={a.lostReasons.map((r) => ({ name: r.reason ?? "بدون سبب مكتوب", value: r.count }))} />}
         </section></>}
       </div>

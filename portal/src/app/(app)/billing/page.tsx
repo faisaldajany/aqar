@@ -165,7 +165,7 @@ function BillingView() {
         ) : (
           <form className="row" onSubmit={applyPromo} style={{ alignItems: "flex-end" }}>
             <label className="f" htmlFor="promo" style={{ flex: "1 1 220px" }}>عندك كود خصم؟
-              <input id="promo" name="promo" type="text" dir="ltr" maxLength={40} autoComplete="off" autoCapitalize="characters" placeholder="LAUNCH30" />
+              <input id="promo" name="promo" type="text" dir="ltr" maxLength={40} autoComplete="off" autoCapitalize="characters" />
             </label>
             <button className="btn" disabled={busy === "promo"}>{busy === "promo" ? "جارٍ التحقق…" : "تطبيق"}</button>
           </form>
@@ -205,9 +205,15 @@ function BillingView() {
           );
         })}
       </div>
-      <p className="small muted">بلا رسوم تأسيس وبلا عقد، وتغير باقتك متى ما تبي. الرسائل اللي يبدأها حداء (عقار جديد، نزول سعر) لها رسوم من ميتا تدفعها لها مباشرة</p>
-      <p className="small muted">المحادثة: كل عميل يرد عليه حداء خلال 24 ساعة تُحسب محادثة واحدة مهما كان عدد الرسائل.</p>
-      <p className="small muted">الدفع عبر صفحة ميسّر الآمنة (مدى، فيزا، ماستركارد، Apple Pay). لا نحفظ بيانات بطاقتك.</p>
+      <details className="card">
+        <summary>الرسوم والدفع</summary>
+        <ul style={{ margin: "10px 0 0", paddingInlineStart: 18 }}>
+          <li>كل عميل خلال 24 ساعة محادثة وحدة، مهما كان عدد الرسائل</li>
+          <li>رسوم واتساب تدفعها لميتا مباشرة</li>
+          <li>بلا رسوم تأسيس وبلا عقد، وتغير باقتك متى ما تبي</li>
+          <li>الدفع عبر ميسر: مدى وفيزا وماستركارد وApple Pay، وما نحفظ بيانات بطاقتك</li>
+        </ul>
+      </details>
 
       <div className="card">
         <h2>الفواتير</h2>

@@ -122,7 +122,6 @@ function Listings() {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h1>العقارات</h1>
-          <p className="small muted">الوكيل يعرض العقارات النشطة ذات الترخيص الساري فقط، مع رقم الترخيص وتاريخ انتهائه.</p>
         </div>
         {owner && <div className="row">
           <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
@@ -136,7 +135,7 @@ function Listings() {
       {owner && reach && !advises && mostAsked > 0 && <Upgrade feature="PRICE_ADVICE" fact={`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />}
       {reach && totalWaiting > 0 && (
         <div className="banner" role="status">
-          <span><b>{customersAr(totalWaiting)}</b> {totalWaiting === 1 ? "سأل" : "سألوا"} عن عقار مثل عقاراتك ولم {totalWaiting === 1 ? "يصله" : "يصلهم"} بعد. اضغط «يطابق» بجانب العقار لترسله لهم برسالة واحدة.</span>
+          <span><b>{customersAr(totalWaiting)}</b> ينتظرون عقار مثل اللي عندك</span>
         </div>
       )}
       <div className="tabs" role="tablist">
@@ -250,7 +249,7 @@ function AutoListings() {
       <label className="check"><input type="checkbox" role="switch" checked={s.autoListings} disabled={busy} onChange={(e) => void change("/customers/auto-listings", e.target.checked)} />العقار الجديد، للعملاء اللي يناسب طلبهم</label>
       <label className="check"><input type="checkbox" role="switch" checked={s.autoPriceDrops} disabled={busy} onChange={(e) => void change("/customers/auto-price-drops", e.target.checked)} />نزول السعر، للعملاء اللي شافوا العقار قبل</label>
       <p className="small muted" style={{ margin: 0 }}>
-        {`بين 10 الصباح و8 المساء، والعميل توصله رسالة وحدة كل 3 أيام بالكثير. ميتا تحسبها رسائل تسويقية${s.listingsSentLast30Days > 0 ? `، وانرسل منها ${s.listingsSentLast30Days} خلال 30 يوم` : ""}`}
+        {`رسومها على واتساب مكتبك${s.listingsSentLast30Days > 0 ? `، وانرسل منها ${s.listingsSentLast30Days} خلال 30 يوم` : ""}`}
       </p>
       {waiting.length > 0 && <p className="small" role="status">توصل الآن لمن راسلكم خلال 24 ساعة فقط. والباقون بعد أن تعتمد Meta قالب {waiting.join(" و")} على رقمكم</p>}
       {error && <p className="err" role="alert">{error}</p>}
@@ -324,15 +323,14 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
         <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
           {blocked && <ErrorNote error={blocked} />}
           <Field name="text" label="نص الإعلان">
-            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا."
-              placeholder={"مثال:\nشقة للإيجار في حي النرجس\nالسعر 60,000 ريال سنوياً · المساحة 150 م² · 3 غرف\nرقم ترخيص الإعلان 7200000000\nتاريخ انتهاء الترخيص 1448/10/30"} />
+            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا." />
           </Field>
           <Submit busyLabel="جارٍ القراءة…">استخرج بيانات العقار</Submit>
         </Form>
       ) : (
         <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
           <Field name="url" label="رابط الإعلان">
-            <input type="url" dir="ltr" required placeholder="https://sa.aqar.fm/…" data-required="الصق رابط إعلانك على عقار." />
+            <input type="url" dir="ltr" required data-required="الصق رابط إعلانك على عقار." />
           </Field>
           <Submit busyLabel="جارٍ القراءة…">اقرأ الإعلان</Submit>
         </Form>
@@ -353,7 +351,6 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
 
       <div className="card" style={{ background: "var(--bg)" }}>
         <b>مزامنة تلقائية لكل إعلاناتكم في عقار</b>
-        <p className="small muted">لا يوجد ربط رسمي متاح حالياً. سجّل اهتمامك ونبلغك عند توفره.</p>
         {feed ? <span className="pill p-ok">طلبك مسجّل</span> :
           <button className="btn" onClick={async () => { await api("/imports/aqar-feed", { method: "POST", json: {} }); setFeed(true); }}>اطلب الربط</button>}
       </div>
@@ -374,7 +371,6 @@ function BookmarkButton() {
   }, []);
   return (
     <div className="stack-form">
-      <p>زر تضيفه لمتصفحك على الكمبيوتر مرة واحدة. بعدها افتح أي إعلان لكم على عقار واضغطه: يفتح حداء والإعلان جاهز للمراجعة، برقم الترخيص وتاريخ انتهائه وموقعه على الخريطة وصوره (حتى {MAX_LISTING_PHOTOS} صورة).</p>
       <ol className="steps">
         <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك.</li>
         <li>
@@ -384,7 +380,6 @@ function BookmarkButton() {
         <li>افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط.</li>
       </ol>
       {hint && <ErrorNote error={new Notice("blocked", "اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار.")} />}
-      <p className="small muted">يعمل على الكمبيوتر في Chrome وEdge وSafari وFirefox. الزر يقرأ الصفحة المفتوحة أمامك فقط، ولا يرسل شيئاً حتى تضغطه. على الجوال استخدم «الصق نص الإعلان».</p>
     </div>
   );
 }

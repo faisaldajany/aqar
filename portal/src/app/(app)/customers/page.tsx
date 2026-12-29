@@ -116,7 +116,6 @@ function Customers() {
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
           <h1>العملاء</h1>
-          <p className="small muted" style={{ margin: 0 }}>كل من راسل المكتب، وما يطلبه، وأين وصل. يحدّث حداء المرحلة من المحادثة، وتغيّرها أنت متى شئت.</p>
         </div>
         {owner && <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download onClick={(e) => { if (demoOn()) { e.preventDefault(); void demoDownload(query); } }}>تنزيل Excel</a>}
       </div>
@@ -152,7 +151,7 @@ function Customers() {
               </select>
             </label>
             <label className="f">الحي
-              <input value={f.district} onChange={(e) => set("district")(e.target.value)} placeholder="مثل الملقا" />
+              <input value={f.district} onChange={(e) => set("district")(e.target.value)} />
             </label>
             {owner && <label className="f">المسوّق
               <select value={f.marketer} onChange={(e) => set("marketer")(e.target.value)}>
@@ -179,9 +178,6 @@ function Customers() {
       {!data ? <p className="muted">جارٍ التحميل…</p> : data.customers.length === 0 ? (
         <section className="card emptystate">
           <h2>{data.stages.ALL === 0 && !query ? "لا عملاء بعد" : "لا عملاء مطابقون"}</h2>
-          <p className="muted">{data.stages.ALL === 0 && !query
-            ? "يظهر هنا كل عميل يراسل رقم المكتب، مع ما عرفه الوكيل عن طلبه وميزانيته."
-            : "جرّب تغيير الفلاتر أو البحث."}</p>
         </section>
       ) : (
         <ul className="custlist" style={{ opacity: loading ? 0.6 : 1 }} aria-busy={loading}>
@@ -189,7 +185,7 @@ function Customers() {
         </ul>
       )}
       {data && data.total > data.customers.length && (
-        <p className="small muted">يظهر أول {data.customers.length} من {data.total}. ضيّق البحث، أو نزّل الملف لترى الكل.</p>
+        <p className="small muted">يظهر أول {data.customers.length} من {data.total}.</p>
       )}
       {owner && (reach ? <FollowUps /> : <Upgrade feature="REACH_OUT" />)}
     </>
@@ -221,9 +217,6 @@ function FollowUps() {
       <div className="followups">
         <div>
           <h2 id="fu-h">المتابعة التلقائية</h2>
-          <p className="small muted" style={{ margin: 0 }}>
-            رسالة واحدة للعميل الجاد أو المهتم إذا توقف عن الرد: «ما زلت تبحث عن …؟». بين 10 صباحاً و8 مساءً، ولا تُرسل إذا تولّى أحد المحادثة أو عنده موعد قادم.
-          </p>
         </div>
         <select aria-label="المتابعة التلقائية" value={s.days ?? ""} disabled={busy} onChange={(e) => void change(e.target.value)}>
           <option value="">متوقفة</option>

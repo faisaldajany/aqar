@@ -2,17 +2,17 @@
 .ground { min-height: 100vh; background: var(--surface); color: var(--ink); }
 .page { max-width: 720px; margin: 0 auto; padding: clamp(28px, 7vw, 64px) clamp(16px, 5vw, 32px) 40px; }
 .gone { min-height: 80vh; display: grid; align-content: center; text-align: center; padding: 0 20px; }
-.page header p { margin: 0; color: var(--accent); font-weight: 600; }
+.page header p { margin: 0; color: var(--accent); font-weight: 700; }
 .page h1 { margin: 6px 0 0; font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.5; text-wrap: balance; }
 .property { margin-top: 40px; }
 .property h2 { margin: 0; font-size: 1.35rem; }
-.property h2 span { font-weight: 500; }
+.property h2 span { font-weight: 400; }
 .property h3 { margin: 24px 0 6px; font-size: 1rem; }
 .meta { margin: 2px 0 16px; color: var(--muted); }
 .property table { width: 100%; border-collapse: collapse; }
 .property :is(th, td) { padding: 13px 0; border-top: 1px solid var(--line); text-align: start; font-weight: 400; background: none; }
 .property thead :is(th, td) { border: 0; color: var(--muted); font-size: .85rem; padding-bottom: 6px; }
-.property tbody td { font-family: Alexandria, sans-serif; font-weight: 600; font-size: 1.4rem; }
+.property tbody td { font-family: var(--f-display); font-weight: 700; font-size: 1.4rem; }
 .property ul { margin: 0; padding: 0; list-style: none; }
 .property li { padding: 6px 0; }
 .past { color: var(--muted); }

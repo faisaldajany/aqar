@@ -126,7 +126,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       <div className="grid3">
         <label className="f" htmlFor="title">الوصف المختصر<input id="title" type="text" required value={f.title} onChange={(e) => set("title", e.target.value)} /></label>
         <label className="f" htmlFor="district">الحي<input id="district" type="text" required value={f.district} onChange={(e) => set("district", e.target.value)} /></label>
-        <label className="f" htmlFor="ptype">نوع العقار<input id="ptype" type="text" required value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)} placeholder="فيلا، شقة، أرض…" /></label>
+        <label className="f" htmlFor="ptype">نوع العقار<input id="ptype" type="text" required value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)} /></label>
         <label className="f" htmlFor="purpose">الغرض
           <select id="purpose" value={f.purpose} onChange={(e) => set("purpose", e.target.value as "SALE" | "RENT")}><option value="SALE">بيع</option><option value="RENT">إيجار</option></select></label>
         <label className="f" htmlFor="price">السعر (ريال{f.purpose === "RENT" ? " سنوياً" : ""})<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
@@ -144,20 +144,20 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       </div>
       <div className="grid2">
         <label className="f" htmlFor="loc">رابط الموقع
-          <input id="loc" type="text" dir="ltr" value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="https://maps.google.com/…" /></label>
+          <input id="loc" type="text" dir="ltr" value={loc} onChange={(e) => setLoc(e.target.value)} /></label>
         <label className="f" htmlFor="video">رابط فيديو أو جولة افتراضية<input id="video" type="url" dir="ltr" value={f.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} /></label>
       </div>
-      <label className="f" htmlFor="desc">وصف إضافي يستفيد منه الوكيل<textarea id="desc" rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} /></label>
+      <label className="f" htmlFor="desc">وصف إضافي<textarea id="desc" rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} /></label>
       {id && (
         <div>
-          <span className="f">الزيارة الذاتية: كيف يدخل العميل دون مسوّق؟</span>
+          <span className="f">الزيارة الذاتية</span>
           <div className="grid3" style={{ marginTop: 6 }}>
             {(["LOCK", "GUARD", "KEY"] as const).map((m) => (
               <div key={m}>
                 <label className="check"><input type="checkbox" checked={access.methods.includes(m)}
                   onChange={(e) => setAccess({ ...access, methods: e.target.checked ? [...access.methods, m] : access.methods.filter((x) => x !== m) })} />{ACCESS_LABELS[m]}</label>
                 <input type="text" aria-label={`تفاصيل ${ACCESS_LABELS[m]}`}
-                  placeholder={m === "LOCK" ? "مثل: قفل على الباب الرئيسي" : m === "GUARD" ? "اسم الحارس أو المالك ورقمه" : "مكان استلام المفتاح"}
+                  placeholder={m === "LOCK" ? "مكان القفل" : m === "GUARD" ? "اسم الحارس أو المالك ورقمه" : "مكان استلام المفتاح"}
                   value={m === "LOCK" ? access.lockNote : m === "GUARD" ? access.guard : access.keyPoint}
                   onChange={(e) => setAccess({ ...access, ...(m === "LOCK" ? { lockNote: e.target.value } : m === "GUARD" ? { guard: e.target.value } : { keyPoint: e.target.value }) })} />
               </div>
@@ -181,8 +181,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         </div>
       ) : queued.length > 0 || f.photoUrls.length > 0 ? (
         <div>
-          <span className="f">صور الإعلان ({queued.length || f.photoUrls.length}) <span className="small muted">
-            {queued.length ? "من إعلانكم على عقار، تُحفظ مع العقار. احذف ما لا تريد." : "روابط صور من عقار يرسلها الوكيل كما هي. احذف ما لا تريد."}</span></span>
+          <span className="f">صور الإعلان ({queued.length || f.photoUrls.length})</span>
           <div className="photos" style={{ marginTop: 6 }}>
             {queued.length > 0 ? queued.map((q, i) => (
               <span key={q.url} style={{ position: "relative" }}>
@@ -200,10 +199,9 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
               </span>
             ))}
           </div>
-          <p className="small muted">وتستطيع إضافة صور أخرى من زر التعديل بعد الحفظ.</p>
         </div>
       ) : (
-        <p className="small muted">بعد الحفظ تستطيع رفع صور العقار من زر التعديل.</p>
+        <p className="small muted">الصور تنضاف بعد الحفظ</p>
       )}
       {error && <p className="err" role="alert">{error}</p>}
       {sameLicense && (

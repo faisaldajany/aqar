@@ -82,7 +82,6 @@ export default function ListingMatches() {
       {data.matches.length === 0 ? (
         <section className="card emptystate">
           <h2>لا عملاء مطابقون الآن</h2>
-          <p className="muted">نطابق العقار مع من طلب النوع نفسه للغرض نفسه في هذا الحي، وميزانيته تكفي (أو تقل 10٪ على الأكثر). يظهر هنا من يطلب مثله مستقبلاً.</p>
         </section>
       ) : (
         <>
@@ -120,8 +119,7 @@ export default function ListingMatches() {
               {summary && <span className="small" role="status">{summary}</span>}
             </div>
             <p className="small muted">
-              تصلهم رسالة باسم المكتب فيها العقار وسعره، ويكمل الوكيل معهم عند الرد. من راسلكم قبل أكثر من 24 ساعة تصله رسالة قالب تعتمده Meta
-              {outside > 0 ? ` (${outside} من المختارين)` : ""}، وتُحسب رسالة تسويقية على حساب واتساب للمكتب. من يرد «إيقاف» لا تصله رسائل أخرى.
+              {outside > 0 ? `${outside} منهم رسالة تسويقية، رسومها على واتساب مكتبك` : ""}
             </p>
             {error && <p className="err" role="alert">{error}</p>}
           </div>}

@@ -39,14 +39,12 @@ export function HomePage({ lang }: { lang: Lang }) {
               <div>
                 <p className={s.say}>{c.hero.say}</p>
                 <div className={s.go}>{demo("")}<a className={`${s.btn} ${s.line}`} href="/signup">{c.cta}</a></div>
-                <small className={s.after}>{c.demoNote}</small>
               </div>
               <div>
                 <div className={s.wa}>
                   <p className={us}>{c.hero.chat[0]}</p><p className={them}>{c.hero.chat[1]}</p>
                   <p className={`${us} ${s.pic}`}>{photo}<span>{c.hero.chat[2]}</span></p>
                 </div>
-                <small>{c.hero.note}</small>
               </div>
             </div>
           </div>
@@ -55,14 +53,13 @@ export function HomePage({ lang }: { lang: Lang }) {
         <main>
           <section id="try"><div className={s.wrap}>
             <h2>{c.match.title}</h2>
-            <p className={s.lead} style={{ marginTop: 16 }}>{c.match.lead}</p>
             <Matches lang={lang} />
           </div></section>
 
           <section className={s.chat}><div className={`${s.wrap} ${s.g}`}>
             <div>
               <h2>{c.chat.title}</h2>
-              <ul className={s.steps}>{c.chat.steps.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ul>
+              <ul className={s.steps}>{c.chat.steps.map((x) => <li key={x}><b>{x}</b></li>)}</ul>
             </div>
             <div>
               <div className={s.ph}>
@@ -73,27 +70,25 @@ export function HomePage({ lang }: { lang: Lang }) {
                   <p className={us}>{c.chat.rest[0]}</p><p className={them}>{c.chat.rest[1]}</p><p className={us}>{c.chat.rest[2]}</p>
                 </div>
               </div>
-              <p className={s.note} style={{ color: "var(--t-mist)", marginTop: 12 }}>{c.example}</p>
             </div>
           </div></section>
 
           <section><div className={s.wrap}>
             <h2>{c.compare.title}</h2>
             <Compare lang={lang} />
-            <p className={s.note} style={{ marginTop: 12 }}>{c.example}</p>
           </div></section>
 
           <section className={s.day}><div className={s.wrap}>
             <h2>{c.day.title}</h2>
             <div className={s.win}>
-              <header>{c.day.head} <span>{c.day.sample}</span></header>
+              <header>{c.day.head}</header>
               <div className={s.cols}>
                 <div><h3>{c.day.viewings}</h3>{c.day.viewingRows.map(([a, b, x]) => <div key={a} className={s.rw}><time>{a}</time><span>{b}</span><em>{x}</em></div>)}</div>
                 <div><h3>{c.day.needs}</h3>{c.day.needRows.map(([a, b]) => <div key={a} className={s.rw}><time>{a}</time><span>{b}</span></div>)}</div>
               </div>
             </div>
-            <div className={s.go}>{demo("")}<small className={s.note}>{c.demoNote}</small></div>
-            <div className={s.why}>{c.day.why.map(([a, b]) => <div key={a}><b>{a}</b><p>{b}</p></div>)}</div>
+            <div className={s.go}>{demo("")}</div>
+            <ul className={s.why}>{c.day.why.map((x) => <li key={x}>{x}</li>)}</ul>
           </div></section>
 
           <section><div className={`${s.wrap} ${s.lim}`}>
@@ -108,8 +103,8 @@ export function HomePage({ lang }: { lang: Lang }) {
           <section className={s.set}><div className={s.wrap}>
             <h2>{c.setup.title}</h2>
             <Minutes>
-              {c.setup.steps.map(([a, b, x], i) => (
-                <li key={a} style={{ "--w": BARS[i][0], "--t": BARS[i][1], "--at": BARS[i][2] } as React.CSSProperties}><b>{a}</b><span>{b}</span><span>{x}</span></li>
+              {c.setup.steps.map(([a, b], i) => (
+                <li key={a} style={{ "--w": BARS[i][0], "--t": BARS[i][1], "--at": BARS[i][2] } as React.CSSProperties}><b>{a}</b><span>{b}</span></li>
               ))}
             </Minutes>
           </div></section>
@@ -118,7 +113,6 @@ export function HomePage({ lang }: { lang: Lang }) {
             <h2>{c.pricing.title}</h2>
             <Pricing lang={lang} />
             <div style={{ marginTop: 30 }}>{start}</div>
-            <div className={`${s.terms} ${s.note}`}>{c.pricing.terms.map((x) => <p key={x}>{x}</p>)}</div>
           </div></section>
 
           <section id="faq" className={s.faq} style={{ paddingTop: 0 }}><div className={`${s.wrap} ${s.lim}`}>
@@ -134,7 +128,7 @@ export function HomePage({ lang }: { lang: Lang }) {
 
         <section className={s.end}><div className={s.wrap}>
           <h2>{c.close.title}</h2>
-          <div className={s.go}>{start}{demo(s.line)}<small style={{ color: "var(--t-mist)" }}>{c.trial}</small></div>
+          <div className={s.go}>{start}{demo(s.line)}<span>{c.trial}</span></div>
         </div></section>
       </div>
       <SiteFooter lang={lang} other={lang === "en" ? "/" : "/en"} />

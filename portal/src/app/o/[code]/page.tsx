@@ -47,7 +47,7 @@ export default async function OwnerPageView({ params }: { params: Promise<{ code
           <h1>{`أهلا ${d.name ?? "بك"}، هذا اللي صار على ${d.properties.length === 1 ? "عقارك" : "عقاراتك"}`}</h1>
         </header>
         {d.properties.map((p, i) => <PropertyView key={i} p={p} />)}
-        <footer><p>الأرقام من محادثات العملاء مع المكتب، وتتحدث كل ما فتحت الصفحة</p><a href="https://hidaaco.com"><LogoMark size={18} />صفحة من حداء</a></footer>
+        <footer><a href="https://hidaaco.com"><LogoMark size={18} />صفحة من حداء</a></footer>
       </main>
     </div>
   );

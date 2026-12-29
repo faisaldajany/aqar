@@ -49,15 +49,11 @@ export default function KnowledgePage() {
   return (
     <>
       <h1>معلومات للوكيل</h1>
-      <p className="small muted">
-        ما يسأل عنه العملاء ولا تجيب عنه بيانات العقارات: الدوام، طريقة المعاينة، العمولة، الخدمات في مشروع معيّن. اكتب جواب المكتب مرة،
-        ويجيب منه الوكيل بدل أن يحوّل العميل. لا يضيف عليه ولا يخترع غيره.
-      </p>
 
       <section className="card" aria-labelledby="gaps-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2 id="gaps-h">أسئلة لم يعرف الوكيل جوابها <span className="small muted">(آخر 30 يوماً)</span></h2>
         {gaps === null ? <p className="muted small">جارٍ التحميل…</p> : gaps.length === 0 ? (
-          <p className="small muted">لا شيء الآن. حين يحوّل الوكيل عميلاً لأنه لا يعرف الجواب، يظهر سؤاله هنا.</p>
+          <p className="small muted">لا شيء الآن</p>
         ) : (
           <ul className="gaplist">
             {gaps.map((g, i) => (
@@ -81,10 +77,10 @@ export default function KnowledgePage() {
       <form className="card" onSubmit={add} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2>أضف معلومة</h2>
         <label className="f" htmlFor="q">السؤال
-          <input id="q" ref={question} name="question" maxLength={300} placeholder="مثل: هل تأخذون عمولة من المستأجر؟" required />
+          <input id="q" ref={question} name="question" maxLength={300} required />
         </label>
         <label className="f" htmlFor="a">جواب المكتب
-          <textarea id="a" ref={answer} name="answer" maxLength={600} placeholder="مثل: العمولة 2.5٪ من قيمة العقد السنوي، تُدفع عند توقيع العقد." required />
+          <textarea id="a" ref={answer} name="answer" maxLength={600} required />
         </label>
         <div className="row">
           <button className="btn primary" disabled={busy}>{busy ? "جارٍ الحفظ…" : "احفظ"}</button>

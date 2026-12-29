@@ -44,7 +44,7 @@ export function Numbers({ add, onChanged }: {
         </div>
         {room ? add : <Link className="btn" href="/billing">{data.limit === 1 ? "رق الباقة لتضيف رقم" : "الباقات"}</Link>}
       </div>
-      {room && <p className="small muted" style={{ margin: 0 }}>الرقم الجديد لازم يكون شغال على تطبيق واتساب للأعمال من 7 أيام على الأقل</p>}
+      {room && <p className="small muted" style={{ margin: 0 }}>لازم الرقم يكون على واتساب للأعمال من 7 أيام</p>}
       {error != null && <ErrorNote error={error} />}
       <ul className="numlist">
         {data.numbers.map((n) => (
@@ -83,7 +83,7 @@ function NumberCard({ n, only, marketers, templates, change }: {
           await change(api<WaNumbers>(`/whatsapp/numbers/${n.id}`, { method: "PUT", json: { label: f.get("label"), marketerId: f.get("marketer") || null } }));
           setOpen(null);
         }}>
-          <Field name="label" label="اسم الرقم"><input type="text" maxLength={40} defaultValue={n.label ?? ""} placeholder="مثال: فرع الشمال" /></Field>
+          <Field name="label" label="اسم الرقم"><input type="text" maxLength={40} defaultValue={n.label ?? ""} /></Field>
           <Field name="marketer" label="يستلم عملاءه">
             <select defaultValue={n.marketerId ?? ""}>
               <option value="">المسوق حسب الحي</option>

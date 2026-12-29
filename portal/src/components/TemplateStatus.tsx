@@ -25,8 +25,7 @@ export function TemplateStatus({ rows, busy, onSync }: { rows: TemplateRow[]; bu
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <h2>قوالب الرسائل</h2>
-      <p className="small muted">واتساب لا يسمح بالرسائل خارج 24 ساعة من آخر رسالة للعميل إلا بقوالب تعتمدها Meta. ننشئها على رقمك تلقائياً، والمراجعة تأخذ عادة دقائق.</p>
-      {rows.length === 0 ? <p className="small muted">لم تُنشأ بعد. اضغط «تحديث» لإنشائها.</p> : (
+      {rows.length === 0 ? <p className="small muted">لم تُنشأ بعد</p> : (
         <ul style={{ margin: 0, paddingInlineStart: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
           {rows.map((r) => {
             const [label, cls] = STATUS[r.status] ?? [r.status, "p-idle"];

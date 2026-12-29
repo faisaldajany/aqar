@@ -75,7 +75,6 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
       <h2>استيراد من ملف Excel أو CSV</h2>
       {!preview ? (
         <>
-          <p className="small muted">أول صف عناوين الأعمدة. نتعرّف على الأعمدة تلقائياً ونعرض النتيجة قبل الحفظ. يقبل التاريخ الهجري والأرقام العربية، ورفع الملف مرة أخرى يحدّث العقارات الموجودة حسب رقم الترخيص.</p>
           <input type="file" accept=".xlsx,.xls,.csv" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} aria-label="اختر الملف" />
         </>
       ) : (

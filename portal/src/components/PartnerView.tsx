@@ -39,7 +39,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
 
       <section aria-labelledby="codes-h">
         <h2 id="codes-h">{team ? "الأكواد" : "أكوادك"}</h2>
-        {codes.length === 0 ? <p className="muted small">{team ? "لا أكواد بعد." : "لا أكواد بعد. يرسلها لك فريق حداء."}</p> : (
+        {codes.length === 0 ? <p className="muted small">{team ? "لا أكواد بعد." : "لا أكواد بعد"}</p> : (
           <div className="tbl pv"><table>
             <thead><tr><th>الكود</th><th>ما يحصل عليه المكتب</th><th>الاستخدام</th><th>الحالة</th><th /></tr></thead>
             <tbody>{codes.map((c) => (
@@ -58,7 +58,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
       <section aria-labelledby="clients-h">
         <h2 id="clients-h">{team ? "العملاء" : "عملاؤك"}</h2>
         {clients.length === 0 ? (
-          <p className="muted small">{team ? "لا عملاء بعد." : "لا عملاء بعد. حين يسجّل مكتب بكودك يظهر هنا."}</p>
+          <p className="muted small">{team ? "لا عملاء بعد." : "لا عملاء بعد"}</p>
         ) : (
           <div className="tbl pv"><table>
             <thead><tr><th>المكتب</th><th>الحالة</th><th>الباقة</th><th>التجديد</th><th>دفع بالكود</th><th>العمولة</th></tr></thead>
@@ -85,7 +85,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
 
       <section aria-labelledby="ledger-h">
         <h2 id="ledger-h">سجل العمولات</h2>
-        {ledger.length === 0 ? <p className="muted small">لا عمولات بعد. تُسجَّل هنا عند كل دفعة.</p> : (
+        {ledger.length === 0 ? <p className="muted small">لا عمولات بعد</p> : (
           <div className="tbl pv"><table>
             <thead><tr><th>التاريخ</th><th>العميل</th><th>البيان</th><th>دفع المكتب</th><th>العمولة</th><th>الحالة</th></tr></thead>
             <tbody>{ledger.map((e, i) => (

@@ -28,7 +28,7 @@ const n = (x: number) => Number(x).toLocaleString("en-US");
  * On the wide one the band stands beside the photo.
  */
 export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l: Listing; photo: string; url: string; office: string; fal: string }) {
-  const [photo, qr] = await Promise.all([load(d.photo), qrImage(d.url).then(load), document.fonts.load("600 40px Alexandria", "ا"), document.fonts.load("500 30px 'IBM Plex Sans Arabic'", "ا")]);
+  const [photo, qr] = await Promise.all([load(d.photo), qrImage(d.url).then(load), document.fonts.load("700 40px Ghain", "ا1"), document.fonts.load("400 30px Ghain", "ا1")]);
   const c = canvas.getContext("2d");
   if (!c) throw new Error("no canvas");
   const css = getComputedStyle(document.documentElement);
@@ -49,7 +49,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   const right = band.x + band.w - pad, max = band.w - pad * 2, u = Math.min(f.w, f.h) / 1080;
   const text = (s: string, y: number, size: number, color: string, head = false, width = max) => {
     let px = size * u;
-    const font = () => `${head ? 600 : 500} ${px}px ${head ? "Alexandria" : "'IBM Plex Sans Arabic'"}, sans-serif`;
+    const font = () => `${head ? 700 : 400} ${px}px Ghain, sans-serif`;
     c.font = font();
     while (c.measureText(s).width > width && px > 16 * u) { px -= 2 * u; c.font = font(); } // a long name gets smaller, never cut
     c.fillStyle = color;

@@ -50,7 +50,6 @@ export default function BookingsPage() {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h1>المواعيد</h1>
-          <p className="small muted">يحجز الوكيل ضمن ساعاتك. المعاينة مع المسوّق تُؤكَّد تلقائياً، والزيارة الذاتية تنتظر موافقتك.</p>
         </div>
         {owner && <Link className="btn" href="/booking-settings">إعداد المواعيد والرسائل</Link>}
       </div>
@@ -144,7 +143,6 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
             <input id="code" type="text" className="mono" placeholder="نولده إذا تركته فارغ" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></label>
         )}
       </div>
-      <p className="small">بعد الموافقة يصل العميل على واتساب: الموقع، والموعد، وطريقة الدخول بصيغة رسالتك في إعداد المواعيد.</p>
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={approve}>وافق وأرسل للعميل</button>
         <input type="text" aria-label="سبب الاعتذار" placeholder="سبب الاعتذار (اختياري)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ maxWidth: 260 }} />

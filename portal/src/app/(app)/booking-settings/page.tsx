@@ -50,7 +50,6 @@ export default function BookingSettingsPage() {
   return (
     <>
       <h1>إعداد المواعيد</h1>
-      <p className="small muted">يحجز الوكيل ضمن هذه القواعد فقط، ويرسل للعميل التأكيد بصيغة رسائلك.</p>
       <div className="grid2">
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2>المعاينة مع مسوّق</h2>
@@ -74,7 +73,7 @@ export default function BookingSettingsPage() {
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2>الزيارة الذاتية</h2>
           <label className="check"><input type="checkbox" checked={s.selfVisitEnabled} onChange={(e) => set("selfVisitEnabled", e.target.checked)} />السماح بالزيارة الذاتية</label>
-          <label className="check"><input type="checkbox" checked={s.selfVisitRequiresApproval} onChange={(e) => set("selfVisitRequiresApproval", e.target.checked)} />كل زيارة تنتظر موافقتي (ننصح بإبقائها)</label>
+          <label className="check"><input type="checkbox" checked={s.selfVisitRequiresApproval} onChange={(e) => set("selfVisitRequiresApproval", e.target.checked)} />كل زيارة تنتظر موافقتي</label>
           <label className="check"><input type="checkbox" checked={s.selfVacantOnly} onChange={(e) => set("selfVacantOnly", e.target.checked)} />للعقارات الشاغرة فقط</label>
           <label className="check"><input type="checkbox" checked={s.selfQualifiedOnly} onChange={(e) => set("selfQualifiedOnly", e.target.checked)} />بعد معرفة ميزانية العميل وطريقة دفعه</label>
           <div className="grid2">
@@ -82,12 +81,11 @@ export default function BookingSettingsPage() {
             <label className="f" htmlFor="set">إلى<input id="set" type="time" value={s.selfEndTime} onChange={(e) => set("selfEndTime", e.target.value)} /></label>
             <label className="f" htmlFor="cw">صلاحية رمز القفل قبل وبعد (دقيقة)<input id="cw" type="number" min={0} step={5} value={s.codeWindowMinutes} onChange={(e) => set("codeWindowMinutes", Number(e.target.value))} /></label>
           </div>
-          <p className="small muted">طريقة الدخول لكل عقار تُحدد في صفحة تعديل العقار.</p>
         </div>
       </div>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2>صيغة رسالة التأكيد</h2>
-        <p className="small muted">المتغيرات تُستبدل عند الإرسال: {VARS}</p>
+        <p className="small muted">{VARS}</p>
         <div className="grid2">
           <label className="f" htmlFor="trep">معاينة مع مسوّق<textarea id="trep" rows={6} value={s.templateRep} onChange={(e) => set("templateRep", e.target.value)} /></label>
           <div><span className="small muted">ما يصل العميل</span><div className="card" style={{ whiteSpace: "pre-wrap", background: "var(--bubble-a)" }}>{preview.rep}</div></div>

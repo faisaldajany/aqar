@@ -16,14 +16,11 @@ const ar = {
     before: "يرد على عملائك، ويعلمك مين ينتظر", waits: ["شقة بالملقا", "فيلا بالنرجس", "عقارك الجديد"],
     say: "حداء مساعد آلي على رقم واتساب مكتبك العقاري. يرد 24 ساعة من عقاراتك، ويحجز المعاينة، ويسلمك العميل بملخص طلبه",
     chat: ["أهلا أبو فهد، وصلنا عقار قد يناسب طلبك: فيلا في النرجس بسعر 1,950,000 ريال", "أرسل لي صورتها", "أحجز لك معاينة بكرة 4:30 العصر؟"],
-    note: "مثال توضيحي، والصورة تصميم ثلاثي الأبعاد",
   },
-  cta: "سجل مكتبك", demo: "جرب حداء", demoNote: "تفتح لوحة مكتب كاملة ببيانات تجريبية، بدون تسجيل", trial: "14 يوم بكل المزايا، بدون بطاقة",
+  cta: "سجل مكتبك", demo: "جرب حداء", trial: "14 يوم بكل المزايا، بدون بطاقة",
   villa: "واجهة فيلا حديثة وقت المغرب، بسور حجري وباب كراج خشبي ونخيل",
-  example: "مثال توضيحي",
   match: {
     title: "عميلك اللي ما لقى طلبه أمس، ترجع له اليوم",
-    lead: "حداء يحفظ وش طلب كل عميل: الحي والنوع والميزانية. أضف عقار هنا، وشوف مين كان ينتظره",
     legend: "العقار الجديد", price: "السعر", sar: (x: number) => `${n(x)} ريال`,
     listings: [
       { kind: "v", title: "فيلا للبيع في النرجس", asked: "فيلا بيع في النرجس", district: "النرجس", min: 1500000, max: 2600000, step: 50000, price: 1950000 },
@@ -35,15 +32,10 @@ const ar = {
     count: (c: number) => (c === 0 ? "ما فيه عميل بهالميزانية حاليا" : c === 1 ? "عميل واحد طلب مثله" : c === 2 ? "عميلين طلبوا مثله" : `${c} عملاء طلبوا مثله`),
     fits: "ضمن الميزانية", over: (p: number) => `أعلى بـ ${p}%`, ago: (d: number) => `قبل ${d} يوم`,
     sent: "انرسل", send: (c: number): string => (c === 1 ? "أرسل له العقار" : "أرسل لهم العقار"),
-    before: "عملاء وعقارات للتجربة هنا فقط، ما ينرسل شي", after: "في حداء، توصلهم الرسالة على واتساب من رقم مكتبك. هنا مجرد تجربة",
   },
   chat: {
     title: "يلقى طلبه ويحجز، في نفس المحادثة",
-    steps: [
-      ["يبحث في عقاراتك أنت", "بالحي والميزانية وعدد الغرف. وإذا ما عندك طلبه، يقول له ويعرض عليه الأقرب"],
-      ["يرسل الصور والموقع", "مع السعر ورقم ترخيص الإعلان"],
-      ["يحجز المعاينة ويغيرها", "من الأوقات اللي تحددها، مع المسوق أو زيارة ذاتية للعقار الشاغر"],
-    ],
+    steps: ["يبحث في عقاراتك أنت", "يرسل الصور والموقع والسعر", "يحجز المعاينة ويغيرها"],
     office: "مكتب الأفق العقاري", by: "يرد عن المكتب: حداء، 11:42 مساء",
     ask: "السلام عليكم، عندكم فيلا بالنرجس حدود 2 مليون؟", villa: ["فيلا في النرجس، 5 غرف، 375 م²", "1,950,000 ريال"],
     rest: ["أحجز لك معاينة؟ عندنا بكرة 4:30 العصر أو 6:00 المغرب", "4:30 العصر", "تم، موعدك بكرة 4:30 العصر مع خالد"],
@@ -54,10 +46,10 @@ const ar = {
     good: "لما فضيت: معاينتين محجوزة، وعميلة تنتظر تختار", bad: "لما فضيت: ترد عليهم واحد واحد، وواحد منهم حجز عند مكتب ثاني",
   },
   day: {
-    title: "تفتح الصبح وتعرف وش عليك", head: "اليوم في مكتبك", sample: "بيانات توضيحية",
+    title: "تفتح الصبح وتعرف وش عليك", head: "اليوم في مكتبك",
     viewings: "معاينات اليوم", viewingRows: [["4:30 م", "أبو فهد، فيلا النرجس", "خالد"], ["6:00 م", "أم سعود، شقة الياسمين", "سارة"], ["7:30 م", "عبدالله، شقة الملقا", "خالد"]],
     needs: "يحتاجون منك شي", needRows: [["اتصال", "نورة تبي تكلم أحد من المكتب"], ["تفاوض", "ناصر يسأل عن آخر سعر"], ["ترخيص", "إعلان فيلا النرجس ينتهي بعد 7 أيام"]],
-    why: [["كل عميل عند مسوق حيه", "مع ملخص طلبه وميزانيته. وإذا تأخر المسوق، يقدر ينتقل العميل لغيره. في باقة النمو"], ["الإعلان المنتهي ما ينعرض", "ينبهك قبل انتهاء ترخيص الإعلان بأسبوع، ويوقف عرضه على العملاء إذا انتهى"], ["المالك يعرف وش صار على عقاره", "كل أحد يوصله على واتساب كم عميل انعرض عليه عقاره، وكم معاينة انحجزت"], ["المسوق يشوف عملاءه فقط", "يدخل من جواله ويرد عليهم ويتابع مواعيده، وما يشوف عملاء غيره"], ["نزل السعر؟ يعرفون", "العملاء اللي شافوا العقار بسعره القديم توصلهم رسالة بالسعر الجديد"], ["المالك يعرض، وحداء يكتب", "إذا راسلك مالك يبي يبيع أو يأجر عقاره، يسأله عن التفاصيل والصور وتلقاها جاهزة عندك"], ["صفحة لكل عقار", "رابط تنشره في إكس وسناب، فيه الصور والسعر وزر يفتح واتساب مكتبك"], ["عقد الإيجار ما ينتهي فجأة", "يسأل المستأجر والمالك عن التجديد قبل نهاية العقد بشهرين"]],
+    why: ["كل عميل عند مسوق حيه", "الإعلان المنتهي ما ينعرض", "المالك يعرف وش صار على عقاره", "المسوق يشوف عملاءه فقط", "نزل السعر؟ يعرفون", "المالك يعرض، وحداء يكتب", "صفحة لكل عقار", "عقد الإيجار ما ينتهي فجأة"],
   },
   limits: {
     title: "يعرف حدوده، والقرار عندك",
@@ -65,19 +57,20 @@ const ar = {
   },
   setup: {
     title: "تشغله بنفسك في نص ساعة",
-    steps: [["سجل", "دقيقتين", "اسم المكتب ورخصة فال"], ["اربط واتساب المكتب", "5 دقايق", "نفس الرقم اللي يعرفه عملاؤك"], ["ارفع عقاراتك", "15 دقيقة", "من ملف إكسل، أو الصق إعلاناتك كما هي"], ["جربه كأنك عميل", "5 دقايق", "قبل ما يرد على أحد"]],
+    steps: [["سجل", "دقيقتين"], ["اربط واتساب المكتب", "5 دقايق"], ["ارفع عقاراتك", "15 دقيقة"], ["جربه كأنك عميل", "5 دقايق"]],
   },
   pricing: {
     title: "تدفع على قد شغلك", chats: "محادثات بالشهر",
-    perDay: (d: number) => `يعني تقريبا ${d === 1 ? "محادثة وحدة" : d === 2 ? "محادثتين" : d <= 10 ? `${d} محادثات` : `${d} محادثة`} باليوم`,
     month: "ر.س بالشهر", day: (x: number) => ["يعني ", `${n(x)} ريال باليوم`, "، ويرد على عملائك ليل ونهار"],
-    names: ["البداية", "الأساسي", "النمو"], promises: ["ما يضيع عليك عميل", "يرجع لك العملاء القدام", "المكتب يمشي وأنت مشغول"], has: "موجودة", hasNot: "مو في الباقة", plan: (name: string, extra: number, cost: number) => `باقة ${name}${extra ? `، فيها ${n(extra)} محادثة زيادة بـ ${n(cost)} ر.س` : ""}`,
+    names: ["البداية", "الأساسي", "النمو"], has: "موجودة", hasNot: "مو في الباقة", plan: (name: string, extra: number, cost: number) => `باقة ${name}${extra ? `، فيها ${n(extra)} محادثة زيادة بـ ${n(cost)} ر.س` : ""}`,
     rows: [["بالشهر", "199 ر.س", "499 ر.س", "999 ر.س"], ["محادثات", "100", "500", "2,000"], ["بعد الحد", "يحولها لك", "0.50 ر.س للمحادثة", "0.50 ر.س للمحادثة"], ["يرد ويحجز ويسمع الصوتيات", "✓", "✓", "✓"], ["صفحة ورمز لوحة لكل عقار", "✓", "✓", "✓"], ["يراسل اللي سألوا قبل", "", "✓", "✓"], ["المكالمات الفائتة وعروض الملاك", "", "✓", "✓"], ["صور جاهزة لسناب وإكس", "", "✓", "✓"], ["دخول لكل مسوق، وتحويل إذا تأخر", "", "", "✓"], ["تقرير وصفحة لكل مالك", "", "", "✓"], ["العمولات وعقود الإيجار والتحليلات", "", "", "✓"], ["مسوقين", "1", "1", "حتى 5"], ["أرقام واتساب", "1", "1", "حتى 5"]],
-    terms: ["التجربة 14 يوم بكل مزايا باقة النمو، وبعدها تختار باقتك", "المحادثة: كل عميل تتواصل معه خلال 24 ساعة، مهما كان عدد الرسائل", "رسوم واتساب تدفعها لميتا مباشرة حسب تسعيرتها، وحداء ما ياخذ عليها أي زيادة", "بدون رسوم تأسيس وبدون عقد، وتلغي متى ما تبي. حداء غير مسجل في ضريبة القيمة المضافة حاليا، فلا تضاف ضريبة على الأسعار"],
   },
   faq: {
     title: "قبل ما تقرر",
     items: [
+      ["وش يصير بعد التجربة؟", "التجربة 14 يوم بكل مزايا باقة النمو وبدون بطاقة، وبعدها تختار باقتك"],
+      ["كيف تنحسب المحادثة؟", "كل عميل تتواصل معه خلال 24 ساعة محادثة وحدة، مهما كان عدد الرسائل"],
+      ["فيه رسوم غير الباقة؟", "رسوم واتساب تدفعها لميتا مباشرة حسب تسعيرتها، وحداء ما ياخذ عليها أي زيادة. وما فيه رسوم تأسيس، ولا ضريبة على الأسعار لأن حداء غير مسجل في ضريبة القيمة المضافة حاليا"],
       ["رقم واتساب مكتبي يتأثر؟", "تربطه من نافذة Meta الرسمية، ويبقى نفس الرقم وتكمل ترد من تطبيق واتساب للأعمال. وإذا رد أحد منكم في محادثة، يوقف حداء فيها"],
       ["مين يقدر يقرأ محادثات عملائي؟", "أنت وفريق مكتبك. وفريق حداء يقدر يراجعها لتحسين جودة الردود. ما نبيع بياناتك، وما نستخدم محادثات مكتبك لمكتب ثاني"],
       ["وإذا انباع العقار؟", "تعلم عليه «مباع» أو «مؤجر» من لوحتك، ويوقف حداء عرضه على العملاء. تحديث عقاراتك عليك"],
@@ -106,14 +99,11 @@ const en: HomeCopy = {
     before: "Answers your customers, and tells you who is waiting for", waits: ["a flat in Al Malqa", "a villa in Al Narjis", "your new listing"],
     say: "Hidaa is an automated assistant on your real-estate office's WhatsApp number. It answers from your listings 24 hours a day, books the viewing, and hands you the customer with a summary of what they want",
     chat: ["Hello Abu Fahad, we have a property that may suit you: a villa in Al Narjis at SAR 1,950,000", "Send me a photo", "Shall I book you a viewing tomorrow at 4:30 pm?"],
-    note: "An example, and the photo is a 3D render",
   },
-  cta: "Register your office", demo: "Try Hidaa", demoNote: "Opens a full office dashboard with sample data, in Arabic, no sign-up", trial: "14 days with everything, no card",
+  cta: "Register your office", demo: "Try Hidaa", trial: "14 days with everything, no card",
   villa: "The front of a modern villa at dusk, with a stone wall, a wooden garage door and palm trees",
-  example: "An example",
   match: {
     title: "Yesterday you had nothing for them. Today you do",
-    lead: "Hidaa keeps what each customer asked for: district, type and budget. Add a property here and see who was waiting for it",
     legend: "The new property", price: "Price", sar: (x) => `SAR ${n(x)}`,
     listings: [
       { ...ar.match.listings[0], title: "Villa for sale in Al Narjis", asked: "Villa to buy in Al Narjis", district: "Al Narjis" },
@@ -125,15 +115,10 @@ const en: HomeCopy = {
     count: (c) => (c === 0 ? "No customer has this budget right now" : c === 1 ? "One customer asked for this" : `${c} customers asked for this`),
     fits: "Within budget", over: (p) => `${p}% over`, ago: (d) => `${d} days ago`,
     sent: "Sent", send: (c) => (c === 1 ? "Send them the property" : "Send it to all of them"),
-    before: "Sample customers and properties, nothing is sent from here", after: "In Hidaa they get it on WhatsApp, from your office's number. This is only a demo",
   },
   chat: {
     title: "They find it and book it, in the same chat",
-    steps: [
-      ["It searches your own listings", "By district, budget and number of rooms. If you don't have what they want, it says so and offers the closest"],
-      ["It sends the photos and the location", "With the price and the ad licence number"],
-      ["It books the viewing, and moves it", "In the hours you set, with a marketer, or as a self-visit when the property is vacant"],
-    ],
+    steps: ["It searches your own listings", "It sends the photos, location and price", "It books the viewing, and moves it"],
     office: "Al Ofoq Real Estate", by: "Hidaa is answering for the office, 11:42 pm",
     ask: "Hello, do you have a villa in Al Narjis, around 2 million?", villa: ["Villa in Al Narjis, 5 bedrooms, 375 m²", "SAR 1,950,000"],
     rest: ["Shall I book you a viewing? Tomorrow we have 4:30 pm or 6:00 pm", "4:30 pm", "Done, you're booked for tomorrow at 4:30 pm with Khalid"],
@@ -144,10 +129,10 @@ const en: HomeCopy = {
     good: "When you're free: two viewings booked, and one customer choosing", bad: "When you're free: you answer them one by one, and one has already booked with another office",
   },
   day: {
-    title: "Open it in the morning and know what needs you", head: "Today at your office", sample: "Sample data",
+    title: "Open it in the morning and know what needs you", head: "Today at your office",
     viewings: "Today's viewings", viewingRows: [["4:30 pm", "Abu Fahad, Al Narjis villa", "Khalid"], ["6:00 pm", "Umm Saud, Al Yasmin flat", "Sara"], ["7:30 pm", "Abdullah, Al Malqa flat", "Khalid"]],
     needs: "Waiting for you", needRows: [["Call", "Noura wants to talk to someone at the office"], ["Offer", "Nasser is asking for the final price"], ["Licence", "The Al Narjis villa ad expires in 7 days"]],
-    why: [["Each customer goes to their district's marketer", "With a summary of what they want and their budget. If the marketer is slow to answer, the customer can move to another. On the Growth plan"], ["An expired ad is never shown", "It warns you a week before the ad licence ends, and stops showing the property if it does"], ["Owners know what happened with their property", "Every Sunday they get a WhatsApp message with how many customers saw it and how many viewings were booked"], ["A marketer sees only their own customers", "They sign in on their phone, reply and follow their viewings, without seeing anyone else's customers"], ["Price dropped? They hear about it", "Customers who saw the property at the old price get a message with the new one"], ["Owners offer, Hidaa writes it down", "When an owner messages you to sell or let a property, it asks for the details and photos and has them ready for you"], ["A page for every property", "A link to post on X and Snapchat, with the photos, the price and a button that opens your office's WhatsApp"], ["Leases don't end by surprise", "It asks the tenant and the owner about renewing two months before the lease ends"]],
+    why: ["Each customer goes to their district's marketer", "An expired ad is never shown", "Owners know what happened with their property", "A marketer sees only their own customers", "Price dropped? They hear about it", "Owners offer, Hidaa writes it down", "A page for every property", "Leases don't end by surprise"],
   },
   limits: {
     title: "It knows its limits, and you decide",
@@ -155,19 +140,20 @@ const en: HomeCopy = {
   },
   setup: {
     title: "Set it up yourself in half an hour",
-    steps: [["Sign up", "2 minutes", "Office name and FAL licence"], ["Connect WhatsApp", "5 minutes", "The number your customers already know"], ["Add your listings", "15 minutes", "From an Excel file, or paste your ads as they are"], ["Try it as a customer", "5 minutes", "Before it answers anyone"]],
+    steps: [["Sign up", "2 minutes"], ["Connect WhatsApp", "5 minutes"], ["Add your listings", "15 minutes"], ["Try it as a customer", "5 minutes"]],
   },
   pricing: {
     title: "Pay for the work you have", chats: "Conversations a month",
-    perDay: (d) => `About ${d} ${d === 1 ? "conversation" : "conversations"} a day`,
     month: "SAR a month", day: (x) => ["That's ", `SAR ${n(x)} a day`, ", with your customers answered day and night"],
-    names: ["Starter", "Basic", "Growth"], promises: ["No customer gets lost", "Earlier customers come back", "The office runs while you're busy"], has: "Included", hasNot: "Not included", plan: (name, extra, cost) => `${name} plan${extra ? `, with ${n(extra)} extra conversations for SAR ${n(cost)}` : ""}`,
+    names: ["Starter", "Basic", "Growth"], has: "Included", hasNot: "Not included", plan: (name, extra, cost) => `${name} plan${extra ? `, with ${n(extra)} extra conversations for SAR ${n(cost)}` : ""}`,
     rows: [["A month", "SAR 199", "SAR 499", "SAR 999"], ["Conversations", "100", "500", "2,000"], ["Past the limit", "Handed to you", "SAR 0.50 each", "SAR 0.50 each"], ["Replies, books, hears voice notes", "✓", "✓", "✓"], ["A page and sign code per property", "✓", "✓", "✓"], ["Writes to customers who asked before", "", "✓", "✓"], ["Missed calls and owners' offers", "", "✓", "✓"], ["Pictures ready for Snapchat and X", "", "✓", "✓"], ["A login per marketer, and handover if slow", "", "", "✓"], ["A report and page for each owner", "", "", "✓"], ["Commissions, leases and full analytics", "", "", "✓"], ["Marketers", "1", "1", "Up to 5"], ["WhatsApp numbers", "1", "1", "Up to 5"]],
-    terms: ["The 14-day trial has everything in Growth, then you choose your plan", "A conversation is one customer within 24 hours, however many messages", "You pay WhatsApp's fees straight to Meta at its own rates, and Hidaa adds nothing on top", "No setup fee and no contract, and you can cancel whenever you like. Hidaa is not registered for VAT at the moment, so no VAT is added to the prices"],
   },
   faq: {
     title: "Before you decide",
     items: [
+      ["What happens after the trial?", "The trial is 14 days with everything in Growth and no card, then you choose your plan"],
+      ["What counts as a conversation?", "One customer within 24 hours is one conversation, however many messages"],
+      ["Is there anything to pay besides the plan?", "You pay WhatsApp's fees straight to Meta at its own rates, and Hidaa adds nothing on top. There is no setup fee, and no VAT on the prices because Hidaa is not registered for VAT at the moment"],
       ["Does it affect my office's WhatsApp number?", "You connect it in Meta's own window, keep the same number, and carry on replying from the WhatsApp Business app. When one of you replies in a chat, Hidaa stops in it"],
       ["Who can read my customers' chats?", "You and your office's team. The Hidaa team can review them to improve the replies. We don't sell your data, and we don't use your office's chats for another office"],
       ["What if a property is sold?", "Mark it sold or rented in your dashboard, and Hidaa stops showing it to customers. Keeping your listings up to date is up to you"],

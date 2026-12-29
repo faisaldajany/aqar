@@ -42,7 +42,7 @@ export default function MarketersPage() {
   return (
     <>
       <h1>المسوّقون</h1>
-      <p className="small muted">يحوّل الوكيل العميل الجاد إلى المسوّق المسؤول عن حيّه مع ملخص، وإذا غطّى الحيَّ أكثر من مسوّق فللأقل انشغالاً. {usage && (usage.marketersLimit === 1 ? "باقتك تسمح بمسوّق واحد." : `باقتك تسمح بـ${usage.marketersLimit} مسوّقين.`)}</p>
+      {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
       <div className="tbl">
         <table>
           <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th>{canLogin && <th>دخول المسوق</th>}<th></th></tr></thead>
@@ -62,7 +62,7 @@ export default function MarketersPage() {
       </div>
       <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
-        <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required placeholder="05XXXXXXXX" /></label>
+        <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required /></label>
         <label className="f" htmlFor="districts">الأحياء<input id="districts" name="districts" type="text" placeholder="النرجس، الياسمين" /></label>
         <div><button className="btn primary">إضافة مسوّق</button></div>
       </form>
@@ -100,7 +100,6 @@ function Login({ marketer, login, onChange }: { marketer: Marketer; login?: Mark
           <button className="btn primary" disabled={busy}>أرسل الدعوة</button>
           <button type="button" className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>إلغاء</button>
         </div>
-        <p className="small muted">يوصله رابط يختار منه كلمة مروره، ويشوف عملاءه هو فقط</p>
         {error && <p className="err" role="alert">{error}</p>}
       </form>
     );
@@ -144,10 +143,6 @@ function Routing() {
     <section className="card followups" aria-labelledby="routing-h">
       <div>
         <h2 id="routing-h">إذا لم يرد المسوّق</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          يُحوّل العميل إلى مسوّق آخر يغطي حيّه (أو أي مسوّق متاح) إذا لم يرد أحد من المكتب في المحادثة ولم يستلمه أحد من صفحة التحويلات،
-          بين 8 صباحاً و11 مساءً. إذا لم يرد أحد منهم يصلك تنبيه. والعملاء الجدد يوزّعون أصلاً على الأقل انشغالاً.
-        </p>
       </div>
       <select aria-label="مهلة الرد" value={minutes ?? ""} disabled={busy} onChange={(e) => void change(e.target.value)}>
         <option value="">لا تحوّله</option>
@@ -210,7 +205,6 @@ function Performance() {
           </tbody>
         </table></div>
       )}
-      <p className="small muted">«ردّ عليهم»: كتب أحد من المكتب في المحادثة، أو استلم التحويل من صفحة التحويلات، قبل أن يُحوّل العميل لغيره. الصفقات من قائمة العملاء.</p>
     </section>
   );
 }

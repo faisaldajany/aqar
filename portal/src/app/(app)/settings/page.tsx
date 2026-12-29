@@ -55,9 +55,8 @@ export default function SettingsPage() {
         </div>
         {s.falStatus === "REJECTED" && s.falNote && <p className="err small">{s.falNote}</p>}
         <h2>التقرير اليومي للمدير</h2>
-        <p className="small muted">ملخص اليوم يصل جوالك على واتساب من رقم المكتب: الاستفسارات، العملاء الجادون، المواعيد، التحويلات.</p>
         <div className="grid3">
-          <label className="f" htmlFor="phone">جوال المدير<input id="phone" type="tel" dir="ltr" placeholder="05xxxxxxxx" value={s.ownerPhone ?? ""} onChange={(e) => set("ownerPhone", e.target.value)} /></label>
+          <label className="f" htmlFor="phone">جوال المدير<input id="phone" type="tel" dir="ltr" value={s.ownerPhone ?? ""} onChange={(e) => set("ownerPhone", e.target.value)} /></label>
           <label className="f" htmlFor="hour">وقت الإرسال
             <select id="hour" value={s.reportHour} onChange={(e) => set("reportHour", Number(e.target.value))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>)}

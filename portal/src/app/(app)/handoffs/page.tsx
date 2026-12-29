@@ -27,7 +27,6 @@ export default function HandoffsPage() {
   return (
     <>
       <h1>التحويلات للمسوّقين</h1>
-      <p className="small muted">يحوّل الوكيل العميل الجاد أو الطلب الذي لا يستطيع خدمته، ويرسل للمسوّق ملخصاً من ثلاثة أسطر.</p>
       <div className="row" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`btn${tab === k ? " primary" : ""}`} onClick={() => setTab(k)}>{label}</button>

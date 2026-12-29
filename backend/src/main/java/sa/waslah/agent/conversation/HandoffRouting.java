@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.MarketerStore;
@@ -32,12 +33,12 @@ public class HandoffRouting {
     private final WhatsAppSender sender;
     private final Offices offices;
     private final JdbcClient jdbc;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
     private final MarketerStore marketers;
     private final OfficeAlerts alerts;
 
     public HandoffRouting(WhatsAppSender sender, Offices offices, JdbcClient jdbc, MarketerStore marketers, OfficeAlerts alerts,
-                          sa.waslah.agent.billing.PlanLimits plans) {
+                          PlanLimits plans) {
         this.sender = sender;
         this.offices = offices;
         this.plans = plans;
@@ -56,7 +57,7 @@ public class HandoffRouting {
 
     public Map<String, Object> setTimeout(Integer minutes) {
         if (minutes != null && (minutes < 5 || minutes > 240)) throw ApiException.badRequest("bad_minutes", "من 5 إلى 240 دقيقة.");
-        if (minutes != null) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.ROUTING);
+        if (minutes != null) plans.require(PlanLimits.Feature.ROUTING);
         jdbc.sql("update offices set handoff_timeout_minutes = ?").param(minutes).update();
         return settings();
     }
@@ -83,7 +84,7 @@ public class HandoffRouting {
     /** Runs as the office. Returns how many handoffs moved to another marketer. */
     int reassignStale() {
         Integer minutes = jdbc.sql("select handoff_timeout_minutes from offices where suspended_at is null").query(Integer.class).optional().orElse(null);
-        if (minutes == null || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.ROUTING)) return 0;
+        if (minutes == null || !plans.has(PlanLimits.Feature.ROUTING)) return 0;
         List<Stale> stale = jdbc.sql("""
                         select h.id, h.conversation_id, h.marketer_id, m.name, h.summary, l.districts,
                                coalesce(nullif(trim(l.customer_name), ''), nullif(trim(k.profile_name), ''), k.wa_id), c.wa_account_id

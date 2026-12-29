@@ -1,6 +1,7 @@
 package sa.waslah.agent.listing;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
@@ -49,10 +51,10 @@ public class PropertyOffers {
     private final WaAccounts accounts;
     private final WhatsAppClient whatsapp;
     private final ListingStore listings;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public PropertyOffers(Offices offices, JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -67,7 +69,7 @@ public class PropertyOffers {
      * when the office's plan does not collect offers, so a person takes the chat.
      */
     public List<String> save(UUID office, UUID conversation, Details d) {
-        if (!plans.has(sa.waslah.agent.billing.PlanLimits.Feature.OFFERS)) return null;
+        if (!plans.has(PlanLimits.Feature.OFFERS)) return null;
         String purpose = "SALE".equals(d.purpose()) || "RENT".equals(d.purpose()) ? d.purpose() : null;
         record Row(UUID id, boolean created, String purpose, String type, String district, BigDecimal price, BigDecimal area) {
         }
@@ -96,7 +98,7 @@ public class PropertyOffers {
             alerts.raise(office, "PROPERTY_OFFER", r.id(), "مالك يعرض عقاره على مكتبك"
                     + (r.type() == null ? "" : ": " + r.type()) + (r.district() == null ? "" : " في " + r.district()), "offer-" + r.id());
         }
-        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
+        ArrayList<String> missing = new ArrayList<>();
         if (r.purpose() == null) missing.add("purpose");
         if (r.type() == null) missing.add("property_type");
         if (r.district() == null) missing.add("district");

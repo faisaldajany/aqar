@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
@@ -214,7 +215,7 @@ class AgentUnitTests {
         }
 
         private AgentService.Msg msg(String dir, String sender, String type, String body) {
-            return new AgentService.Msg(java.util.UUID.randomUUID(), dir, sender, type, body);
+            return new AgentService.Msg(UUID.randomUUID(), dir, sender, type, body);
         }
     }
 }

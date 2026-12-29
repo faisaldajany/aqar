@@ -3,11 +3,14 @@ package sa.waslah.agent.whatsapp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.tenant.TenantContext;
 
 /**
  * Sends a free-form text into a conversation for the current office, enforcing WhatsApp's
@@ -24,7 +27,7 @@ public class OutboundMessageService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public OutboundMessageService(ConversationStore store, WaAccounts accounts, WhatsAppClient client,
                                   MessagingWindowPolicy window, TransactionTemplate tx) {
         this(store, accounts, client, window, tx, Clock.systemUTC());
@@ -76,13 +79,13 @@ public class OutboundMessageService {
 
     /** Sends a non-text message (map pin or image) from the agent, inside the 24-hour window. */
     public UUID sendMedia(UUID conversationId, String type, String description,
-                          java.util.function.BiFunction<WhatsAppClient.Credentials, String, String> send) {
+                          BiFunction<WhatsAppClient.Credentials, String, String> send) {
         return sendMedia(conversationId, type, description, null, send);
     }
 
     /** @param mediaRef what the portal shows for it: an image URL or path, or "geo:lat,lng" for a location */
     public UUID sendMedia(UUID conversationId, String type, String description, String mediaRef,
-                          java.util.function.BiFunction<WhatsAppClient.Credentials, String, String> send) {
+                          BiFunction<WhatsAppClient.Credentials, String, String> send) {
         Instant now = clock.instant();
         ConversationStore.ConversationRef conv = store.find(conversationId)
                 .orElseThrow(() -> ApiException.notFound("no_conversation", "المحادثة غير موجودة."));
@@ -105,7 +108,7 @@ public class OutboundMessageService {
 
     /** The office's test chat: store the reply as if sent; nothing goes to WhatsApp. */
     private UUID storeSandbox(UUID conversationId, String type, String body, String mediaRef, Sender sender, Instant now) {
-        UUID office = sa.waslah.agent.tenant.TenantContext.require();
+        UUID office = TenantContext.require();
         return tx.execute(s -> {
             UUID id = store.insertMessage(office, conversationId, "sandbox-" + UUID.randomUUID(), "OUT", sender, type,
                     body, mediaRef, "sent", now).orElseThrow();

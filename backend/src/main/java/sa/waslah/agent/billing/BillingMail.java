@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,6 +19,7 @@ import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.ops.BackgroundWork;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -85,7 +87,7 @@ public class BillingMail {
         if (inv == null || inv.totalHalalas() <= 0) return;
         Office o = office();
         UUID office = o.id();
-        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> TenantContext.run(office, () -> {
+        thread.execute(BackgroundWork.track(() -> TenantContext.run(office, () -> {
             try {
                 if (!"MANUAL".equals(inv.provider()) && inv.providerRef() != null) {
                     PaymentGateway g = gateways.byProvider(inv.provider());
@@ -178,9 +180,9 @@ public class BillingMail {
         return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + path;
     }
 
-    private void send(Office o, String subject, java.util.function.Function<Office, Email> build) {
+    private void send(Office o, String subject, Function<Office, Email> build) {
         Email e = build.apply(o);
-        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> deliver(o, subject, e)));
+        thread.execute(BackgroundWork.track(() -> deliver(o, subject, e)));
     }
 
     private void deliver(Office o, String subject, Email e) {

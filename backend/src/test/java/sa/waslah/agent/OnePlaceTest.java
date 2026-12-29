@@ -3,6 +3,7 @@ package sa.waslah.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -18,7 +19,7 @@ class OnePlaceTest {
                 try {
                     return Files.readString(p).contains(text);
                 } catch (IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+                    throw new UncheckedIOException(e);
                 }
             }).map(p -> p.getFileName().toString()).toList();
         }

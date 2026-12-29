@@ -1,6 +1,8 @@
 package sa.waslah.agent.conversation;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,11 +22,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.MessagingWindowPolicy;
@@ -70,14 +75,14 @@ public class CustomerOutreach {
     private final WhatsAppSender sender;
     private final WaTemplates templates;
     private final MessagingWindowPolicy window;
-    private final sa.waslah.agent.billing.PlanLimits plans;
-    private final sa.waslah.agent.billing.Subscription subscription;
-    private final sa.waslah.agent.office.OfficeAlerts alerts;
+    private final PlanLimits plans;
+    private final Subscription subscription;
+    private final OfficeAlerts alerts;
 
     public CustomerOutreach(Offices offices, JdbcClient jdbc, ListingStore listings, WhatsAppSender sender, WaTemplates templates,
                             MessagingWindowPolicy window,
-                            sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts,
-            sa.waslah.agent.billing.PlanLimits plans) {
+                            Subscription subscription, OfficeAlerts alerts,
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.subscription = subscription;
@@ -152,7 +157,7 @@ public class CustomerOutreach {
 
     /** Sends the listing to these customers (only ones it fits, not told yet, not opted out). */
     public List<Result> send(UUID listingId, List<UUID> conversationIds) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
+        plans.require(PlanLimits.Feature.REACH_OUT);
         if (conversationIds == null || conversationIds.isEmpty()) throw ApiException.badRequest("none", "اختر العملاء أولاً.");
         if (conversationIds.size() > MAX_SEND) throw ApiException.badRequest("too_many", "حتى " + MAX_SEND + " عميل في المرة.");
         ListingStore.Listing l = listings.find(listingId)
@@ -243,7 +248,7 @@ public class CustomerOutreach {
     }
 
     public Map<String, Object> setFollowUpDays(Integer days) {
-        if (days != null) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
+        if (days != null) plans.require(PlanLimits.Feature.REACH_OUT);
         if (days != null && (days < 2 || days > 30)) throw ApiException.badRequest("bad_days", "من 2 إلى 30 يوماً.");
         jdbc.sql("update offices set quiet_followup_days = ?").param(days).update();
         return followUpSettings();
@@ -264,7 +269,7 @@ public class CustomerOutreach {
 
     void everyOffice() {
         offices.each("Customer messages", office -> {
-            if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
+            if (!subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.REACH_OUT)) return;
             newListings();
             priceDrops();
             checkIns();
@@ -334,7 +339,7 @@ public class CustomerOutreach {
 
     /** Tells the customers who saw it. Returns how many messages went out, and why the others did not. */
     public Map<String, Object> sendPriceDrop(UUID listing) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
+        plans.require(PlanLimits.Feature.REACH_OUT);
         ListingStore.Listing l = listings.find(listing).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
         List<Result> results = sendPriceDrop(l, waitingForPrice(l, sawOldPrice(List.of(listing)).get(listing), new Matching.Waiting(candidates()))
                 .stream().limit(MAX_SEND).toList());
@@ -402,7 +407,7 @@ public class CustomerOutreach {
     }
 
     public Map<String, Object> setAutoPriceDrops(boolean on) {
-        if (on) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
+        if (on) plans.require(PlanLimits.Feature.REACH_OUT);
         jdbc.sql("update offices set auto_price_drop_since = case when ? then coalesce(auto_price_drop_since, now()) end").param(on).update();
         return followUpSettings();
     }
@@ -475,7 +480,7 @@ public class CustomerOutreach {
 
     /** Turning it on covers listings added from now, not the ones already there. */
     public Map<String, Object> setAutoListings(boolean on) {
-        if (on) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
+        if (on) plans.require(PlanLimits.Feature.REACH_OUT);
         jdbc.sql("update offices set auto_new_listing_since = case when ? then coalesce(auto_new_listing_since, now()) end").param(on).update();
         return followUpSettings();
     }
@@ -534,7 +539,7 @@ public class CustomerOutreach {
                 .param("sandbox", ConversationStore.SANDBOX).query(CustomerOutreach::candidate).list();
     }
 
-    private static Matching.Candidate candidate(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+    private static Matching.Candidate candidate(ResultSet rs, int n) throws SQLException {
         Timestamp in = rs.getTimestamp(11), alert = rs.getTimestamp(13);
         return new Matching.Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getString(10),
@@ -546,7 +551,7 @@ public class CustomerOutreach {
 
     /** For every active listing at least {@link #ENOUGH} customers gave a budget for. Without the plan, only how many asked. */
     public Map<UUID, Map<String, Object>> priceAdvice() {
-        boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.PRICE_ADVICE);
+        boolean full = plans.has(PlanLimits.Feature.PRICE_ADVICE);
         Matching.Waiting waiting = new Matching.Waiting(candidates());
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
         for (ListingStore.Listing l : listings.all()) {

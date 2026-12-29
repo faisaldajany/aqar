@@ -2,6 +2,7 @@ package sa.waslah.agent.whatsapp;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -219,7 +220,7 @@ public class WaTemplates {
 
     /** The same for one number. */
     public List<Map<String, Object>> statuses(UUID account) {
-        String current = String.join(",", java.util.Arrays.stream(Kind.values()).map(k -> k.templateName).toList());
+        String current = String.join(",", Arrays.stream(Kind.values()).map(k -> k.templateName).toList());
         return jdbc.sql("""
                         select distinct on (kind) kind, name, status, reason, updated_at from wa_templates
                         where wa_account_id = ?

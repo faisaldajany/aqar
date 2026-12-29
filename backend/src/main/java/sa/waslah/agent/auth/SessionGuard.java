@@ -8,11 +8,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
@@ -47,7 +49,7 @@ public class SessionGuard {
     }
 
     /** What an account that has not confirmed its email may still call: who it is, signing out, and the confirmation itself. */
-    static final java.util.List<String> UNVERIFIED_ALLOWED = java.util.List.of("/api/me", "/api/auth/", "/api/verify-email");
+    static final List<String> UNVERIFIED_ALLOWED = List.of("/api/me", "/api/auth/", "/api/verify-email");
 
     private final JdbcClient jdbc;
     private final boolean verificationRequired;
@@ -56,7 +58,7 @@ public class SessionGuard {
     private final AtomicLong evictions = new AtomicLong();
 
     public SessionGuard(JdbcClient jdbc,
-                        @org.springframework.beans.factory.annotation.Value("${waslah.email-verification.required:true}") boolean verificationRequired) {
+                        @Value("${waslah.email-verification.required:true}") boolean verificationRequired) {
         this.jdbc = jdbc;
         this.verificationRequired = verificationRequired;
     }

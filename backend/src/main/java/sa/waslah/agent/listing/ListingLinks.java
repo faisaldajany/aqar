@@ -1,6 +1,7 @@
 package sa.waslah.agent.listing;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.BillingProperties;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.RateLimiter;
@@ -49,10 +51,10 @@ public class ListingLinks {
     private final WaAccounts accounts;
     private final BillingProperties billing;
     private final RateLimiter limits;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public ListingLinks(JdbcClient jdbc, ListingStore listings, WaAccounts accounts, BillingProperties billing, RateLimiter limits,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
         this.listings = listings;
@@ -89,7 +91,7 @@ public class ListingLinks {
             out.put("previousPrice", jdbc.sql("""
                             select previous_price from listings where id = ? and previous_price > price
                               and price_dropped_at > now() - interval '30 days'""").param(l.id())
-                    .query(java.math.BigDecimal.class).optional().orElse(null));
+                    .query(BigDecimal.class).optional().orElse(null));
             out.put("areaSqm", l.areaSqm());
             out.put("rooms", l.rooms());
             out.put("description", l.description());
@@ -179,7 +181,7 @@ public class ListingLinks {
 
     private ListingStore.Listing waitable(Link k) {
         boolean suspended = jdbc.sql("select suspended_at is not null from offices").query(Boolean.class).optional().orElse(true);
-        if (suspended || number() == null || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.WAITLIST)) throw gone();
+        if (suspended || number() == null || !plans.has(PlanLimits.Feature.WAITLIST)) throw gone();
         return listings.find(k.listing()).filter(l -> !open(l)).orElseThrow(ListingLinks::gone);
     }
 

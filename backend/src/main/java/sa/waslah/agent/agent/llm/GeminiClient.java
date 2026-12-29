@@ -1,17 +1,21 @@
 package sa.waslah.agent.agent.llm;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.ResourceAccessException;
 
 /**
  * Gemini Developer API, generateContent with function calling.
@@ -100,7 +104,7 @@ public class GeminiClient implements Llm.Client {
         ObjectNode part = json.createObjectNode();
         // WhatsApp says "audio/ogg; codecs=opus"; Gemini wants the bare type.
         part.putObject("inlineData").put("mimeType", mimeType == null ? "audio/ogg" : mimeType.split(";")[0].trim())
-                .put("data", java.util.Base64.getEncoder().encodeToString(audio));
+                .put("data", Base64.getEncoder().encodeToString(audio));
         return jsonBody(TRANSCRIBE, part, schema);
     }
 
@@ -122,14 +126,14 @@ public class GeminiClient implements Llm.Client {
     private JsonNode read(String text) {
         try {
             return json.readTree(text);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JsonProcessingException e) {
             throw new Llm.LlmException("Gemini returned invalid JSON", e);
         }
     }
 
     /** Uses the server's suggested retryDelay (e.g. "12s") when present, else 1s, 2s, 4s… capped at 30s. */
     static long backoff(String errorBody, int attempt) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+)(?:\\.\\d+)?s\"")
+        Matcher m = Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+)(?:\\.\\d+)?s\"")
                 .matcher(errorBody == null ? "" : errorBody);
         long ms = m.find() ? Long.parseLong(m.group(1)) * 1000 : (1000L << Math.min(attempt, 5));
         return Math.min(ms, 30_000);

@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -188,7 +189,7 @@ public class InsightsController {
     /** Same rules as the database's ar_norm: "حي النرجس" = "النرجس" = "نرجس"; أ/إ/آ→ا, ة→ه, ى→ي. */
     static String norm(String s) {
         if (s == null) return "";
-        String t = s.trim().toLowerCase(java.util.Locale.ROOT)
+        String t = s.trim().toLowerCase(Locale.ROOT)
                 .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي');
         t = t.replaceFirst("^حي\\s+", "");
         if (t.startsWith("ال")) t = t.substring(2);

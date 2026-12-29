@@ -1,6 +1,7 @@
 package sa.waslah.agent.billing;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,8 +23,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.auth.EmailConfirmationService;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.RateLimiter;
+import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantContext;
 
 @RestController
@@ -39,16 +44,16 @@ public class BillingController {
     private final Subscription subscription;
     private final PlanLimits plans;
     private final BillingProperties props;
-    private final sa.waslah.agent.config.WaslahProperties app;
+    private final WaslahProperties app;
     private final PromoService promos;
     private final RateLimiter limits;
     private final PaymentGateways gateways;
-    private final sa.waslah.agent.auth.EmailConfirmationService confirmations;
+    private final EmailConfirmationService confirmations;
     private final MoyasarEvents events;
 
     public BillingController(BillingService billing, Subscription subscription, PlanLimits plans, BillingProperties props,
-                             sa.waslah.agent.config.WaslahProperties app, PromoService promos, RateLimiter limits,
-                             PaymentGateways gateways, sa.waslah.agent.auth.EmailConfirmationService confirmations,
+                             WaslahProperties app, PromoService promos, RateLimiter limits,
+                             PaymentGateways gateways, EmailConfirmationService confirmations,
                              MoyasarEvents events) {
         this.events = events;
         this.limits = limits;
@@ -123,8 +128,8 @@ public class BillingController {
 
     /** Sends (again) the link that confirms the signed-in user's company email. 3 an hour. */
     @PostMapping("/api/billing/confirm-email")
-    Map<String, Object> resendConfirmation(@org.springframework.security.core.annotation.AuthenticationPrincipal
-                                           org.springframework.security.oauth2.jwt.Jwt jwt) {
+    Map<String, Object> resendConfirmation(@AuthenticationPrincipal
+                                           Jwt jwt) {
         UUID user = UUID.fromString(jwt.getSubject());
         limits.check("confirm-send:" + user, 3, Duration.ofHours(1));
         boolean sent = confirmations.send(user);
@@ -147,7 +152,7 @@ public class BillingController {
         return state();
     }
 
-    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, String cycle, java.math.BigDecimal price) {
+    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, String cycle, BigDecimal price) {
         if (promo.isEmpty()) return null;
         long gross = BillingService.halalas(price);
         long off = promos.discountHalalas(promo.get(), plan, cycle, gross);

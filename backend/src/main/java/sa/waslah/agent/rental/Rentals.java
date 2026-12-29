@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
@@ -59,10 +60,10 @@ public class Rentals {
     private final WaTemplates templates;
     private final Subscription subscription;
     private final OfficeAlerts alerts;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public Rentals(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -84,7 +85,7 @@ public class Rentals {
     /** Runs as the office. Returns how many messages went out. */
     int remind(LocalDate today) {
         List<Due> tenants = due("tenant", today), owners = due("owner", today);
-        if (tenants.isEmpty() && owners.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.RENTALS)) return 0;
+        if (tenants.isEmpty() && owners.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.RENTALS)) return 0;
         WaAccounts.Account a = accounts.main().orElse(null);
         WaTemplates.Resolved t = a == null ? null : templates.resolve(a.id(), WaTemplates.Kind.RENEWAL).orElse(null);
         if (t == null) return 0; // the page says why; tried again next hour
@@ -173,7 +174,7 @@ public class Rentals {
 
     @PostMapping("/api/rentals")
     Map<String, Object> add(@RequestBody Input i) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.RENTALS);
+        plans.require(PlanLimits.Feature.RENTALS);
         check(i);
         jdbc.sql("""
                         insert into rentals (office_id, title, tenant_name, tenant_phone, owner_name, owner_phone, ends_on, annual_rent, remind_days)
@@ -186,7 +187,7 @@ public class Rentals {
     /** A changed phone or end date starts its reminder over. */
     @PutMapping("/api/rentals/{id}")
     Map<String, Object> update(@PathVariable UUID id, @RequestBody Input i) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.RENTALS);
+        plans.require(PlanLimits.Feature.RENTALS);
         check(i);
         int n = jdbc.sql("""
                         update rentals set

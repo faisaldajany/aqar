@@ -20,6 +20,7 @@ import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.ops.BackgroundWork;
 
 /**
  * Email verification. At signup (and on "أرسل الرمز مرة أخرى") the user gets one email with a 6-digit code and a link;
@@ -86,7 +87,7 @@ public class EmailConfirmationService {
                 "الرمز صالح لمدة 30 دقيقة والزر لمدة 48 ساعة. إذا لم تنشئ حساباً في حداء فتجاهل هذه الرسالة.");
         String to = u.get().email();
         String subject = "رمز التحقق من بريدك في حداء: " + issued.code();
-        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(to, subject, message)));
+        mailThread.execute(BackgroundWork.track(() -> mailer.send(to, subject, message)));
         return true;
     }
 

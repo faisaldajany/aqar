@@ -1,6 +1,8 @@
 package sa.waslah.agent.conversation;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,10 +15,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.Riyadh;
 
 /**
@@ -31,13 +36,13 @@ public class AnalyticsController {
     /** A listing up to 10% over a customer's budget still counts as one for them, as in {@link CustomerOutreach}. */
     static final BigDecimal STRETCH = new BigDecimal("1.10");
     static final int GAPS = 10, REASONS = 6;
-    private static final java.util.regex.Pattern BETWEEN = java.util.regex.Pattern.compile("[,،/]|\\s+و\\s+|\\s+و(?=ال)");
+    private static final Pattern BETWEEN = Pattern.compile("[,،/]|\\s+و\\s+|\\s+و(?=ال)");
 
     private final JdbcClient jdbc;
 
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
-    public AnalyticsController(JdbcClient jdbc, sa.waslah.agent.billing.PlanLimits plans) {
+    public AnalyticsController(JdbcClient jdbc, PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
     }
@@ -77,7 +82,7 @@ public class AnalyticsController {
         out.put("funnel", funnel(now));
         out.put("previous", funnel(then));
         List<Map<String, Object>> gaps = gaps(now, listed());
-        boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.ANALYTICS);
+        boolean full = plans.has(PlanLimits.Feature.ANALYTICS);
         out.put("full", full);
         if (!full) {
             // What is behind النمو is counted, not hidden: customers who asked for what the office does not have.
@@ -124,7 +129,7 @@ public class AnalyticsController {
     /** The same steps for each number, counting a customer for the number they first wrote to. */
     private List<Map<String, Object>> numbers(List<Row> rows) {
         List<Map<String, Object>> out = new ArrayList<>();
-        Map<UUID, List<Row>> byNumber = rows.stream().filter(r -> r.number() != null).collect(java.util.stream.Collectors.groupingBy(Row::number));
+        Map<UUID, List<Row>> byNumber = rows.stream().filter(r -> r.number() != null).collect(Collectors.groupingBy(Row::number));
         jdbc.sql("""
                         select id, coalesce(label, display_phone, 'واتساب'), display_phone, disconnected_at is null from wa_accounts
                         order by is_main desc, connected_at""")
@@ -171,7 +176,7 @@ public class AnalyticsController {
 
     private List<Listed> listed() {
         return jdbc.sql("select district, property_type, purpose, price from listings where status = 'ACTIVE' and license_expiry >= ?")
-                .param(java.sql.Date.valueOf(Riyadh.today()))
+                .param(Date.valueOf(Riyadh.today()))
                 .query((rs, i) -> new Listed(InsightsController.norm(rs.getString(1)), InsightsController.norm(rs.getString(2)),
                         rs.getString(3), rs.getBigDecimal(4)))
                 .list();
@@ -234,7 +239,7 @@ public class AnalyticsController {
             for (int i = 1; i < v.length / 2; i++) under = under.max(v[i]);
             m = under.add(m).divide(BigDecimal.valueOf(2));
         }
-        return m.setScale(1, java.math.RoundingMode.HALF_UP);
+        return m.setScale(1, RoundingMode.HALF_UP);
     }
 
     /** The k-th smallest, moving only what it has to (quickselect): O(n) on average, against O(n log n) for a sort. */

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
+import sa.waslah.agent.common.Redactor;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
@@ -39,7 +40,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * Reply quality for the Hidaa team (portal /ops → مراجعة الردود): customer conversations in a date range with rule
  * flags and AI review results, the AI review itself (run in small batches so each request stays short), one
  * conversation's masked transcript, and an export of the conversations as CSV or JSON Lines. Customers are masked
- * everywhere ({@link sa.waslah.agent.common.Redactor}); every view, review and export is written to the audit log.
+ * everywhere ({@link Redactor}); every view, review and export is written to the audit log.
  */
 @RestController
 public class OpsReviewController {

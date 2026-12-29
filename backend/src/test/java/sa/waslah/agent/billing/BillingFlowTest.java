@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -11,15 +12,17 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import sa.waslah.agent.common.Money;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeSettingsController;
@@ -159,7 +162,7 @@ class BillingFlowTest extends IntegrationTest {
             jdbc.sql("""
                     insert into agent_sessions (office_id, conversation_id, started_at)
                     select ?, ?, ? from generate_series(1, 505)""")
-                    .params(office, conv, java.sql.Timestamp.from(mid)).update();
+                    .params(office, conv, Timestamp.from(mid)).update();
         });
         BillingService.Invoice inv = TenantContext.call(office, () -> billing.overage(office, lastMonth)).orElseThrow();
         assertThat(inv.subtotalHalalas()).isEqualTo(250);   // 5 conversations × 0.50 SAR
@@ -317,7 +320,7 @@ class BillingFlowTest extends IntegrationTest {
 
     @Autowired BillingMail mail;
 
-    <T> T waitFor(java.util.function.Supplier<T> read, java.util.function.Predicate<T> done) throws InterruptedException {
+    <T> T waitFor(Supplier<T> read, Predicate<T> done) throws InterruptedException {
         T v = read.get();
         for (int i = 0; i < 50 && !done.test(v); i++) {
             Thread.sleep(100);
@@ -346,12 +349,12 @@ class BillingFlowTest extends IntegrationTest {
     void bankTransferReceiptAndOneDueEmailPerInvoice() {
         BillingService.Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, "ANNUAL"));
         TenantContext.run(office, () -> mail.due(inv));
-        java.sql.Timestamp first = TenantContext.call(office, () -> jdbc.sql("select due_emailed_at from invoices where id = ?")
-                .param(inv.id()).query(java.sql.Timestamp.class).single());
+        Timestamp first = TenantContext.call(office, () -> jdbc.sql("select due_emailed_at from invoices where id = ?")
+                .param(inv.id()).query(Timestamp.class).single());
         assertThat(first).isNotNull();
         TenantContext.run(office, () -> mail.due(inv));
         assertThat(TenantContext.call(office, () -> jdbc.sql("select due_emailed_at from invoices where id = ?")
-                .param(inv.id()).query(java.sql.Timestamp.class).single())).isEqualTo(first);
+                .param(inv.id()).query(Timestamp.class).single())).isEqualTo(first);
 
         assertThat(TenantContext.call(office, () -> billing.markPaidByOperator(inv.id(), "TRX-778899"))).isTrue();
         Map<String, Object> r = TenantContext.call(office, () -> billing.receipt(inv.id()));

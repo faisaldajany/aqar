@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.privacy.PrivacyService;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.WebhookProcessor;
@@ -28,7 +29,7 @@ class WorkspaceTest extends IntegrationTest {
     @Autowired WorkspaceController workspace;
     @Autowired ConversationStore conversations;
     @Autowired JdbcClient jdbc;
-    @Autowired sa.waslah.agent.privacy.PrivacyService privacy;
+    @Autowired PrivacyService privacy;
 
     UUID office, conversation, marketer;
 

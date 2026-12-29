@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -262,7 +263,7 @@ public class AqarLinkImporter {
     /** Listing photos from candidate addresses: https, on Aqar's own hosts, no logos or badges, no size duplicates, 20 at most. */
     static List<String> keepPhotos(List<String> found) {
         Set<String> out = new LinkedHashSet<>();
-        Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         // Aqar keeps an ad's photos under /props/; when there are any, the rest of the page's images are its own UI.
         boolean props = found.stream().anyMatch(u -> u != null && u.contains("/props/"));
         for (String u : found) {

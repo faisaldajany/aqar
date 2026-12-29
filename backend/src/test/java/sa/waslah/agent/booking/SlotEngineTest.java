@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import sa.waslah.agent.common.Riyadh;
 
@@ -48,7 +49,7 @@ class SlotEngineTest {
     @Test
     void fillsTemplatesAndKeepsUnknownPlaceholders() {
         assertThat(BookingService.fill("هلا {العميل}، موعدك {الوقت} {غير_معروف}",
-                java.util.Map.of("العميل", "أبو فهد", "الوقت", "5:00 م")))
+                Map.of("العميل", "أبو فهد", "الوقت", "5:00 م")))
                 .isEqualTo("هلا أبو فهد، موعدك 5:00 م {غير_معروف}");
     }
 }

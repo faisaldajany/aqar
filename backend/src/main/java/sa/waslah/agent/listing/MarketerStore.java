@@ -1,6 +1,8 @@
 package sa.waslah.agent.listing;
 
 import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -94,7 +96,7 @@ public class MarketerStore {
         return b.append('}').toString();
     }
 
-    private static Marketer map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+    private static Marketer map(ResultSet rs, int n) throws SQLException {
         Array arr = rs.getArray("districts");
         List<String> districts = arr == null ? List.of() : Arrays.asList((String[]) arr.getArray());
         return new Marketer(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("wa_phone"),

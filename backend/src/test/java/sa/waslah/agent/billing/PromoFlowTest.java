@@ -4,10 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +54,7 @@ class PromoFlowTest extends IntegrationTest {
                 true, null, null, null, null, null));
     }
 
-    <T> T as(UUID o, java.util.concurrent.Callable<T> c) {
+    <T> T as(UUID o, Callable<T> c) {
         return TenantContext.call(o, () -> {
             try {
                 return c.call();
@@ -210,7 +218,7 @@ class PromoFlowTest extends IntegrationTest {
                 .query(Long.class).single());
         assertThat(free100).isEqualTo(1);
         Subscription.State s = as(office, () -> subscription.state());
-        assertThat(s.paidUntil()).isBefore(trialEnd.plus(java.time.Duration.ofDays(32)));
+        assertThat(s.paidUntil()).isBefore(trialEnd.plus(Duration.ofDays(32)));
         assertThat(as(office, () -> promos.current().orElseThrow().periodsUsed())).isEqualTo(1);
     }
 
@@ -225,11 +233,11 @@ class PromoFlowTest extends IntegrationTest {
     }
 
     /** Runs {@code task} on n threads at once; each result is the value or the exception. */
-    static List<Object> parallel(int n, java.util.concurrent.Callable<Object> task) throws Exception {
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
-        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+    static List<Object> parallel(int n, Callable<Object> task) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        CountDownLatch go = new CountDownLatch(1);
         try {
-            List<java.util.concurrent.Future<Object>> futures = new java.util.ArrayList<>();
+            List<Future<Object>> futures = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 futures.add(pool.submit(() -> {
                     go.await();
@@ -241,8 +249,8 @@ class PromoFlowTest extends IntegrationTest {
                 }));
             }
             go.countDown();
-            List<Object> out = new java.util.ArrayList<>();
-            for (java.util.concurrent.Future<Object> f : futures) out.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            List<Object> out = new ArrayList<>();
+            for (Future<Object> f : futures) out.add(f.get(60, TimeUnit.SECONDS));
             return out;
         } finally {
             pool.shutdownNow();

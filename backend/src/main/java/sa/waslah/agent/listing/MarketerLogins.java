@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.auth.PasswordResetService;
 import sa.waslah.agent.auth.SessionGuard;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -40,12 +41,12 @@ public class MarketerLogins {
     private final PasswordEncoder passwords;
     private final PasswordResetService links;
     private final SessionGuard sessions;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
     private final TransactionTemplate tx;
 
     public MarketerLogins(JdbcClient jdbc, MarketerStore marketers, PasswordEncoder passwords, PasswordResetService links,
                           SessionGuard sessions, TransactionTemplate tx,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
@@ -75,7 +76,7 @@ public class MarketerLogins {
     /** Invites the marketer, or sends the invitation again (to a new address if it changed before they accepted). */
     @PostMapping("/api/marketers/{id}/login")
     List<Map<String, Object>> invite(@PathVariable UUID id, @Valid @RequestBody Invite r) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.MARKETER_LOGINS);
+        plans.require(PlanLimits.Feature.MARKETER_LOGINS);
         UUID office = TenantContext.require();
         MarketerStore.Marketer m = marketers.find(id).filter(MarketerStore.Marketer::active)
                 .orElseThrow(() -> ApiException.notFound("no_marketer", "المسوق غير موجود"));

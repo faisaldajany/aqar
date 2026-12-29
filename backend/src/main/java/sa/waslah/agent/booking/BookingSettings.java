@@ -3,6 +3,7 @@ package sa.waslah.agent.booking;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Time;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,11 +62,11 @@ public record BookingSettings(
                       updated_at = now()
                     where office_id = :office""")
                     .param("days", "{" + String.join(",", s.days().stream().map(String::valueOf).toList()) + "}")
-                    .param("st", java.sql.Time.valueOf(s.startTime())).param("et", java.sql.Time.valueOf(s.endTime()))
+                    .param("st", Time.valueOf(s.startTime())).param("et", Time.valueOf(s.endTime()))
                     .param("slot", s.slotMinutes()).param("buf", s.bufferMinutes()).param("lead", s.minLeadMinutes())
                     .param("rem", s.reminderMinutes()).param("sve", s.selfVisitEnabled())
                     .param("sva", s.selfVisitRequiresApproval())
-                    .param("sst", java.sql.Time.valueOf(s.selfStartTime())).param("set", java.sql.Time.valueOf(s.selfEndTime()))
+                    .param("sst", Time.valueOf(s.selfStartTime())).param("set", Time.valueOf(s.selfEndTime()))
                     .param("svo", s.selfVacantOnly()).param("sqo", s.selfQualifiedOnly())
                     .param("cw", s.codeWindowMinutes()).param("fu", s.followUpEnabled())
                     .param("trep", s.templateRep()).param("tself", s.templateSelf()).param("office", officeId)

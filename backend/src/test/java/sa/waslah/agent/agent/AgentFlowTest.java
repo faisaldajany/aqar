@@ -2,11 +2,14 @@ package sa.waslah.agent.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,8 +21,11 @@ import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.conversation.SandboxController;
+import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.listing.PropertyOffers;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.MockWhatsAppClient;
@@ -38,7 +44,7 @@ class AgentFlowTest extends IntegrationTest {
     @Autowired Llm.Client llm;
     @Autowired WhatsAppClient whatsapp;
     @Autowired JdbcClient jdbc;
-    @Autowired sa.waslah.agent.conversation.SandboxController sandbox;
+    @Autowired SandboxController sandbox;
 
     UUID office;
     String phoneNumberId;
@@ -54,9 +60,9 @@ class AgentFlowTest extends IntegrationTest {
         TenantContext.run(office, () -> {
             signup.complete(new EmbeddedSignupService.Request(null, null, phoneNumberId, true));
             marketers.insert(office, "خالد العتيبي", "966551840022", List.of("النرجس"));
-            listings.insert(office, java.util.Map.of(
+            listings.insert(office, Map.of(
                     "title", "فيلا درج داخلي", "district", "النرجس", "propertyType", "فلة", "purpose", "SALE",
-                    "price", new java.math.BigDecimal("1950000"), "areaSqm", new java.math.BigDecimal("375"), "rooms", 5,
+                    "price", new BigDecimal("1950000"), "areaSqm", new BigDecimal("375"), "rooms", 5,
                     "adLicense", license, "licenseExpiry", LocalDate.now().plusMonths(4)));
         });
         ((ScriptedLlmClient) llm).reset();
@@ -107,9 +113,9 @@ class AgentFlowTest extends IntegrationTest {
 
     @Test
     void aBidIsNotClaimedWithoutBeingRecorded() {
-        assertThat(ReplyGuard.correction("سجّلت سومتك مليونين", java.util.Set.of("search_listings"), false)).isEqualTo(ReplyGuard.MUST_BID);
-        assertThat(ReplyGuard.correction("سجلت سومتك مليونين", java.util.Set.of("place_bid"), false)).isNull();
-        assertThat(ReplyGuard.correction("واصل السوم مليون وثمانمية، بكم تسومها؟", java.util.Set.of("search_listings"), false)).isNull();
+        assertThat(ReplyGuard.correction("سجّلت سومتك مليونين", Set.of("search_listings"), false)).isEqualTo(ReplyGuard.MUST_BID);
+        assertThat(ReplyGuard.correction("سجلت سومتك مليونين", Set.of("place_bid"), false)).isNull();
+        assertThat(ReplyGuard.correction("واصل السوم مليون وثمانمية، بكم تسومها؟", Set.of("search_listings"), false)).isNull();
     }
 
     @Test
@@ -192,8 +198,8 @@ class AgentFlowTest extends IntegrationTest {
 
     @Test
     void listingCardSendsPinAndPhotos() throws Exception {
-        UUID id = TenantContext.call(office, () -> listings.upsert(office, new sa.waslah.agent.listing.ListingInput(
-                "فيلا مودرن", "الياسمين", "فيلا", "SALE", new java.math.BigDecimal("2350000"), null, 6, "7200433019",
+        UUID id = TenantContext.call(office, () -> listings.upsert(office, new ListingInput(
+                "فيلا مودرن", "الياسمين", "فيلا", "SALE", new BigDecimal("2350000"), null, 6, "7200433019",
                 LocalDate.now().plusMonths(6), true, null, 24.8233, 46.6402, "https://youtu.be/tour", List.of(
                 "https://img.example/1.jpg", "https://img.example/2.jpg"), null, "MANUAL", null)).id());
         ((ScriptedLlmClient) llm)
@@ -283,7 +289,7 @@ class AgentFlowTest extends IntegrationTest {
     @Test
     void sandboxChatGetsAgentRepliesWithoutWhatsApp() throws Exception {
         ((ScriptedLlmClient) llm).thenText("هلا بك، أنا المساعد الآلي للمكتب. وش تدور؟");
-        TenantContext.run(office, () -> sandbox.send(new sa.waslah.agent.conversation.SandboxController.Send("السلام عليكم")));
+        TenantContext.run(office, () -> sandbox.send(new SandboxController.Send("السلام عليكم")));
         String reply = await(() -> TenantContext.call(office, () -> jdbc.sql("""
                 select m.body from messages m join conversations c on c.id = m.conversation_id
                 join contacts k on k.id = c.contact_id where k.wa_id = 'sandbox' and m.sender = 'AGENT'""")
@@ -296,7 +302,7 @@ class AgentFlowTest extends IntegrationTest {
                 "select count(*) from contacts where wa_id = 'sandbox'").query(Integer.class).single())).isZero();
     }
 
-    @Autowired sa.waslah.agent.listing.PropertyOffers offers;
+    @Autowired PropertyOffers offers;
 
     @Test
     void anOwnerOffersTheirPropertyAndItBecomesAListing() throws Exception {
@@ -311,7 +317,7 @@ class AgentFlowTest extends IntegrationTest {
                 .formatted(customer, Instant.now().getEpochSecond())).getBytes(StandardCharsets.UTF_8));
 
         ((MockWhatsAppClient) whatsapp).mediaType("image/jpeg");
-        java.util.List<java.util.Map<String, Object>> list = TenantContext.call(office, () -> {
+        List<Map<String, Object>> list = TenantContext.call(office, () -> {
             jdbc.sql("select id from property_offers").query(UUID.class).list().forEach(offers::collect);
             return offers.list();
         });
@@ -322,7 +328,7 @@ class AgentFlowTest extends IntegrationTest {
 
         TenantContext.run(office, () -> {
             UUID l = jdbc.sql("select id from listings").query(UUID.class).single();
-            assertThat(offers.accept((UUID) list.get(0).get("id"), new sa.waslah.agent.listing.PropertyOffers.Accept(l)).get("photos")).isEqualTo(1);
+            assertThat(offers.accept((UUID) list.get(0).get("id"), new PropertyOffers.Accept(l)).get("photos")).isEqualTo(1);
             assertThat(jdbc.sql("select owner_phone from listings").query(String.class).single()).isEqualTo(customer);
             assertThat(offers.list().get(0).get("status")).isEqualTo("ACCEPTED");
         });

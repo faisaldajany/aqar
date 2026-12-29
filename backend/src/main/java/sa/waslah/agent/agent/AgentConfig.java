@@ -13,6 +13,7 @@ import sa.waslah.agent.agent.llm.GeminiClient;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.config.WaslahProperties;
+import sa.waslah.agent.ops.BackgroundWork;
 
 @Configuration
 @EnableAsync
@@ -45,7 +46,7 @@ public class AgentConfig {
         ex.setQueueCapacity(500);
         ex.setThreadNamePrefix("agent-");
         // Counted from the moment a reply is queued, so the instance keeps its CPU until it is sent.
-        ex.setTaskDecorator(sa.waslah.agent.ops.BackgroundWork::track);
+        ex.setTaskDecorator(BackgroundWork::track);
         ex.initialize();
         return ex;
     }

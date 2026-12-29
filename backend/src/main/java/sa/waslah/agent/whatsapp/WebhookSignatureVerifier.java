@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.config.WaslahProperties;
 
@@ -14,7 +15,7 @@ public class WebhookSignatureVerifier {
 
     private final byte[] secret;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public WebhookSignatureVerifier(WaslahProperties props) {
         this(props.whatsapp().appSecret());
     }

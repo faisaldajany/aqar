@@ -3,6 +3,7 @@ package sa.waslah.agent.billing;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -57,7 +58,7 @@ public class MoyasarEvents {
 
     /** @param authenticated the notification carried the webhook's secret token (or the derived callback token) */
     public Map<String, Object> handle(JsonNode body, boolean authenticated) {
-        String type = body.path("type").asText("").toLowerCase(java.util.Locale.ROOT);
+        String type = body.path("type").asText("").toLowerCase(Locale.ROOT);
         JsonNode data = body.path("data");
         try {
             return switch (type) {
@@ -134,7 +135,7 @@ public class MoyasarEvents {
             BillingService.Invoice inv = billing.find(invoice).orElse(null);
             PaymentGateway g = inv == null ? null : gateways.byProvider(inv.provider());
             String status = g == null ? null : g.invoiceStatus(ref);
-            if (status == null || !GONE.contains(status.toLowerCase(java.util.Locale.ROOT))) {
+            if (status == null || !GONE.contains(status.toLowerCase(Locale.ROOT))) {
                 return Map.<String, Object>of("ok", false);
             }
             billing.payPageGone(invoice, ref);

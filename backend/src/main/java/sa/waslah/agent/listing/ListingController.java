@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.listing.importing.AqarLinkImporter;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** Listings, their photos, and marketers for the signed-in office. */
@@ -70,7 +71,7 @@ public class ListingController {
     }
 
     static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    static final int MAX_PHOTOS = sa.waslah.agent.listing.importing.AqarLinkImporter.MAX_PHOTOS;
+    static final int MAX_PHOTOS = AqarLinkImporter.MAX_PHOTOS;
     static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
     private final ListingStore listings;

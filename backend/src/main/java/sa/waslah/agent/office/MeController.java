@@ -8,6 +8,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -16,9 +17,9 @@ public class MeController {
 
     private final JdbcClient jdbc;
 
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
-    public MeController(JdbcClient jdbc, sa.waslah.agent.billing.PlanLimits plans) {
+    public MeController(JdbcClient jdbc, PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
     }
@@ -66,7 +67,7 @@ public class MeController {
                 .optional()
                 .orElseGet(() -> Map.of("connected", false));
 
-        sa.waslah.agent.billing.PlanLimits.Access a = plans.access();
+        PlanLimits.Access a = plans.access();
         return Map.of("user", user, "office", office, "whatsapp", whatsapp,
                 "plan", Map.of("id", a.plan().name(), "name", a.plan().arabicName, "trial", a.trial(), "features", a.features()));
     }

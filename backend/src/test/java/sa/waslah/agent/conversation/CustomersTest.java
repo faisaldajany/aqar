@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +59,7 @@ class CustomersTest extends IntegrationTest {
                 values (?, ?, ?, ?, ?, ?, ?, ?)""").params(conversation, office, purpose, type, districts, budget, payment, timeline).update());
     }
 
-    <T> T as(java.util.function.Supplier<T> block) {
+    <T> T as(Supplier<T> block) {
         return TenantContext.call(office, block);
     }
 

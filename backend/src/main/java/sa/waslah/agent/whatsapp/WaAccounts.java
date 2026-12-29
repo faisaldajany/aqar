@@ -1,5 +1,7 @@
 package sa.waslah.agent.whatsapp;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -158,7 +160,7 @@ public class WaAccounts {
         main().ifPresent(m -> makeMain(m.id()));
     }
 
-    private static Account map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+    private static Account map(ResultSet rs, int n) throws SQLException {
         return new Account(
                 rs.getObject("id", UUID.class),
                 rs.getObject("office_id", UUID.class),

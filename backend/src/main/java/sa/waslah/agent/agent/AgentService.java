@@ -1,9 +1,12 @@
 package sa.waslah.agent.agent;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -18,14 +21,25 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.llm.Llm;
+import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.billing.Subscription;
+import sa.waslah.agent.booking.BookingService;
+import sa.waslah.agent.booking.BookingStore;
+import sa.waslah.agent.booking.ViewingRatings;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.conversation.CustomerOutreach;
 import sa.waslah.agent.conversation.InboundMessageEvent;
+import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.listing.PropertyOffers;
+import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.rental.Rentals;
+import sa.waslah.agent.report.OwnerReports;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
 import sa.waslah.agent.whatsapp.WaAccounts;
@@ -59,24 +73,24 @@ public class AgentService {
         final ReentrantLock lock = new ReentrantLock();
         int users;
     }
-    private final sa.waslah.agent.billing.PlanLimits plans;
-    private final sa.waslah.agent.booking.BookingService bookingService;
-    private final sa.waslah.agent.booking.BookingStore bookingStore;
-    private final sa.waslah.agent.office.OfficeAlerts alerts;
-    private final sa.waslah.agent.billing.Subscription subscription;
-    private final sa.waslah.agent.report.OwnerReports ownerReports;
-    private final sa.waslah.agent.rental.Rentals rentals;
-    private final sa.waslah.agent.booking.ViewingRatings ratings;
-    private final sa.waslah.agent.listing.PropertyOffers offers;
-    private final sa.waslah.agent.listing.Bids bids;
+    private final PlanLimits plans;
+    private final BookingService bookingService;
+    private final BookingStore bookingStore;
+    private final OfficeAlerts alerts;
+    private final Subscription subscription;
+    private final OwnerReports ownerReports;
+    private final Rentals rentals;
+    private final ViewingRatings ratings;
+    private final PropertyOffers offers;
+    private final Bids bids;
 
     public AgentService(WhatsAppSender sender, WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
                         WhatsAppClient whatsapp, JdbcClient jdbc, ObjectMapper json,
-                        sa.waslah.agent.billing.PlanLimits plans, sa.waslah.agent.office.OfficeAlerts alerts,
-                        sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
-                        sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
-                        sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
+                        PlanLimits plans, OfficeAlerts alerts,
+                        BookingService bookingService, BookingStore bookingStore,
+                        Subscription subscription, OwnerReports ownerReports, Rentals rentals,
+                        ViewingRatings ratings, PropertyOffers offers, Bids bids) {
         this.sender = sender;
         this.rentals = rentals;
         this.ratings = ratings;
@@ -146,7 +160,7 @@ public class AgentService {
         if (conv.isEmpty() || !conv.get().agentActive(Instant.now())) {
             return;
         }
-        sa.waslah.agent.billing.Subscription.State state = subscription.state();
+        Subscription.State state = subscription.state();
         if (!state.serving(Instant.now())) {
             // Trial over, subscription lapsed or office suspended: the customer's message stays in the inbox.
             alerts.raise(e.officeId(), "AGENT_STOPPED", null, state.suspendedAt() != null
@@ -215,7 +229,7 @@ public class AgentService {
 
         ArrayNode calls = json.createArrayNode();
         for (AgentBrain.ToolCallLog c : out.toolCalls()) {
-            com.fasterxml.jackson.databind.node.ObjectNode o = calls.addObject();
+            ObjectNode o = calls.addObject();
             o.put("name", c.name());
             o.set("args", c.args());
             o.set("result", c.result());
@@ -275,7 +289,7 @@ public class AgentService {
 
     /** Thanks the customer for rating a viewing. A bad one goes to the office; a good one with something to answer goes on to the agent. */
     private boolean rated(InboundMessageEvent e) {
-        sa.waslah.agent.booking.ViewingRatings.Rating r = ratings.of(e.messageId()).orElse(null);
+        ViewingRatings.Rating r = ratings.of(e.messageId()).orElse(null);
         if (r == null || (r.stars() > 2 && r.note() != null)) return false;
         if (r.stars() <= 2) {
             send(e.conversationId(), "نعتذر أن الزيارة ما كانت على قد توقعك، وشكراً على صراحتك. وصلت ملاحظتك للمكتب ويتواصل معك");
@@ -291,7 +305,7 @@ public class AgentService {
     private boolean ownerReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
         Optional<String> property = ownerReports.answeredBy(conv.waId());
         if (property.isEmpty()) return false;
-        if (sa.waslah.agent.conversation.CustomerOutreach.isStop(latest.body())) {
+        if (CustomerOutreach.isStop(latest.body())) {
             send(e.conversationId(), "أبشر، أوقفنا التقرير الأسبوعي");
         } else {
             handoffQuietly(e, "مالك العقار «" + property.get() + "» رد على التقرير الأسبوعي"
@@ -348,7 +362,7 @@ public class AgentService {
 
     private void usageAlerts(UUID officeId) {
         try {
-            sa.waslah.agent.billing.PlanLimits.Usage u = plans.usageThisMonth();
+            PlanLimits.Usage u = plans.usageThisMonth();
             String month = u.periodStart().toString().substring(0, 7);
             if (u.percent() >= 100) {
                 String tail = u.plan().handsOverAtLimit()
@@ -365,8 +379,8 @@ public class AgentService {
     }
 
     /** Sends a listing's map pin and up to 3 photos; returns what was sent for the model. */
-    private com.fasterxml.jackson.databind.JsonNode sendCard(UUID conversationId, ListingStore.Listing l) {
-        com.fasterxml.jackson.databind.node.ObjectNode out = json.createObjectNode();
+    private JsonNode sendCard(UUID conversationId, ListingStore.Listing l) {
+        ObjectNode out = json.createObjectNode();
         try {
             boolean pin = false;
             if (l.hasLocation()) {
@@ -410,7 +424,7 @@ public class AgentService {
                         rs.getString("sender"), rs.getString("type"), rs.getString("body")))
                 .list();
         List<Msg> asc = new ArrayList<>(list);
-        java.util.Collections.reverse(asc);
+        Collections.reverse(asc);
         return asc;
     }
 

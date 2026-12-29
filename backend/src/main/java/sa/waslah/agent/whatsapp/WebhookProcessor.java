@@ -16,9 +16,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import sa.waslah.agent.booking.ViewingRatings;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.conversation.CustomerOutreach;
 import sa.waslah.agent.conversation.InboundMessageEvent;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -45,11 +47,11 @@ public class WebhookProcessor {
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final WaslahProperties props;
-    private final sa.waslah.agent.booking.ViewingRatings ratings;
+    private final ViewingRatings ratings;
 
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
                             ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
-                            sa.waslah.agent.booking.ViewingRatings ratings) {
+                            ViewingRatings ratings) {
         this.ratings = ratings;
         this.json = json;
         this.accounts = accounts;
@@ -117,7 +119,7 @@ public class WebhookProcessor {
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, true);
         Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), "IN",
                 Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
-        if (messageId.isPresent() && "text".equals(c.type()) && sa.waslah.agent.conversation.CustomerOutreach.isStop(c.body())) {
+        if (messageId.isPresent() && "text".equals(c.type()) && CustomerOutreach.isStop(c.body())) {
             store.optOut(contactId);
             // A property owner may say it about their weekly report.
             jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(waId).update();

@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -239,7 +240,7 @@ public class CustomersController {
         return true;
     }
 
-    private static final java.util.regex.Pattern HAY = java.util.regex.Pattern.compile("^حي\\s+"), SPACES = java.util.regex.Pattern.compile("\\s+");
+    private static final Pattern HAY = Pattern.compile("^حي\\s+"), SPACES = Pattern.compile("\\s+");
 
     /** Arabic spelling variants count as the same: أ/إ/آ/ا, ة/ه, ى/ي, and a leading «حي». */
     static String norm(String s) {

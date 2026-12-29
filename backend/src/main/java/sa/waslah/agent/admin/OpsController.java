@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -115,7 +116,7 @@ public class OpsController {
         if (!ops.enabled()) throw OpsAuth.notFound();
         switch (ops.check(http, r == null ? null : r.key())) {
             case LIMITED -> throw RateLimiter.tooMany();
-            case WRONG -> throw new ApiException(org.springframework.http.HttpStatus.UNAUTHORIZED, "bad_key", "مفتاح الإدارة غير صحيح.");
+            case WRONG -> throw new ApiException(HttpStatus.UNAUTHORIZED, "bad_key", "مفتاح الإدارة غير صحيح.");
             case OK -> { }
         }
         audit(http, "LOGIN", null, null, null);

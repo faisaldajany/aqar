@@ -1,11 +1,17 @@
 package sa.waslah.agent.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import sa.waslah.agent.common.ApiException;
@@ -83,12 +89,12 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
 
     @Override
     public String uploadMedia(Credentials from, byte[] bytes, String contentType) {
-        org.springframework.util.LinkedMultiValueMap<String, Object> form = new org.springframework.util.LinkedMultiValueMap<>();
+        LinkedMultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("messaging_product", "whatsapp");
         form.add("type", contentType);
-        org.springframework.http.HttpHeaders partHeaders = new org.springframework.http.HttpHeaders();
+        HttpHeaders partHeaders = new HttpHeaders();
         partHeaders.setContentType(MediaType.parseMediaType(contentType));
-        form.add("file", new org.springframework.http.HttpEntity<>(new org.springframework.core.io.ByteArrayResource(bytes) {
+        form.add("file", new HttpEntity<>(new ByteArrayResource(bytes) {
             @Override
             public String getFilename() {
                 return "photo." + (contentType.endsWith("png") ? "png" : contentType.endsWith("webp") ? "webp" : "jpg");
@@ -120,7 +126,7 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
             String url = info == null ? "" : info.path("url").asText("");
             if (!metaHost(url)) throw ApiException.badGateway("wa_media_failed", "تعذر تنزيل الملف من واتساب");
             if (info.path("file_size").asLong(0) > MAX_MEDIA_BYTES) throw ApiException.badGateway("wa_media_large", "الملف كبير");
-            byte[] bytes = http.get().uri(java.net.URI.create(url))
+            byte[] bytes = http.get().uri(URI.create(url))
                     .headers(h -> {
                         h.setBearerAuth(from.accessToken());
                         h.set("User-Agent", "Hidaa/1.0");
@@ -137,8 +143,8 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
     /** The download carries the office's token, so it only ever goes to Meta. */
     static boolean metaHost(String url) {
         try {
-            java.net.URI u = java.net.URI.create(url);
-            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+            URI u = URI.create(url);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
             return "https".equals(u.getScheme()) && List.of("fbsbx.com", "facebook.com", "fbcdn.net", "whatsapp.net").stream()
                     .anyMatch(d -> host.equals(d) || host.endsWith("." + d));
         } catch (IllegalArgumentException e) {

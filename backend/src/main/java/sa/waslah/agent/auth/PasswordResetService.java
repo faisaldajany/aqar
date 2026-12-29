@@ -21,6 +21,7 @@ import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.ops.BackgroundWork;
 
 /**
  * One-time password reset links. Only a SHA-256 of the token is stored. A link the user asks for lasts 1 hour; one the
@@ -74,7 +75,7 @@ public class PasswordResetService {
                 List.of("أضافك " + office + " في حداء لترد على عملائك وتتابع مواعيدك من جوالك. اختر كلمة مرور ثم ادخل بهذا البريد."),
                 new Email.Button("اختيار كلمة المرور", link.url()),
                 "الرابط صالح لمدة 7 أيام. إذا لم تكن تعمل مع هذا المكتب فتجاهل الرسالة.");
-        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(email, "دعوتك إلى حداء من " + office, message)));
+        mailThread.execute(BackgroundWork.track(() -> mailer.send(email, "دعوتك إلى حداء من " + office, message)));
     }
 
     private Link create(UUID userId, String by, Duration ttl) {
@@ -104,7 +105,7 @@ public class PasswordResetService {
                 List.of("طلبت إعادة تعيين كلمة المرور لحسابك في حداء. اضغط الزر لتعيين كلمة مرور جديدة. الرابط صالح لمدة ساعة ويُستخدم مرة واحدة."),
                 new Email.Button("تعيين كلمة مرور جديدة", link.url()),
                 "إذا لم تطلب ذلك فتجاهل هذه الرسالة، ولن يتغير شيء في حسابك.");
-        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(e, SUBJECT, message)));
+        mailThread.execute(BackgroundWork.track(() -> mailer.send(e, SUBJECT, message)));
     }
 
     /** Sets the new password if the link is valid, unused and not expired; returns the user's email. */

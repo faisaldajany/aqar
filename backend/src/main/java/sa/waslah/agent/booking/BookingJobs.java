@@ -11,6 +11,7 @@ import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
+import sa.waslah.agent.whatsapp.WaTemplates;
 
 /**
  * Every five minutes, per office: reminds customers before a confirmed viewing, and an hour after
@@ -50,7 +51,7 @@ public class BookingJobs {
             String when = SlotEngine.dayLabel(b.startsAt(), today) + " الساعة " + SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
             String text = "تذكير: موعد " + ("SELF_VISIT".equals(b.mode()) ? "زيارتك الذاتية" : "معاينتك") + " لـ" + b.listingTitle()
                     + " في " + b.listingDistrict() + " " + when + ". لو احتجت تغيّر الموعد رد على هذه الرسالة.";
-            boolean sent = service.sendToCustomer(b.conversationId(), text, sa.waslah.agent.whatsapp.WaTemplates.Kind.REMINDER,
+            boolean sent = service.sendToCustomer(b.conversationId(), text, WaTemplates.Kind.REMINDER,
                     List.of(name(b), b.listingTitle(), when));
             bookings.markReminded(b.id());
             if (!sent) {
@@ -61,7 +62,7 @@ public class BookingJobs {
         for (BookingStore.Booking b : bookings.dueFollowUps(now)) {
             String text = "هلا " + name(b) + "، كيف كانت زيارتك لـ" + b.listingTitle()
                     + "؟ قيّمها برقم من 1 إلى 5، وإذا عندك ملاحظة اكتبها معه.";
-            service.sendToCustomer(b.conversationId(), text, sa.waslah.agent.whatsapp.WaTemplates.Kind.FOLLOWUP,
+            service.sendToCustomer(b.conversationId(), text, WaTemplates.Kind.FOLLOWUP,
                     List.of(name(b), b.listingTitle()));
             bookings.markFollowedUp(b.id());
         }

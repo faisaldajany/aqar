@@ -4,10 +4,13 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 
 /**
@@ -83,7 +86,7 @@ public class PlanLimits {
         }
 
         public List<String> features() {
-            return java.util.Arrays.stream(Feature.values()).filter(this::has).map(Enum::name).toList();
+            return Arrays.stream(Feature.values()).filter(this::has).map(Enum::name).toList();
         }
     }
 
@@ -100,7 +103,7 @@ public class PlanLimits {
     /** Refuses with the plan that has it. */
     public void require(Feature f) {
         if (!has(f)) {
-            throw new sa.waslah.agent.common.ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "plan_required",
+            throw new ApiException(HttpStatus.FORBIDDEN, "plan_required",
                     f.arabicName + " في باقة " + f.from.arabicName);
         }
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,7 +47,7 @@ class BookingFlowTest extends IntegrationTest {
 
     static LocalDate nextSunday() {
         LocalDate d = LocalDate.now().plusDays(7);
-        while (d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) d = d.plusDays(1);
+        while (d.getDayOfWeek() != DayOfWeek.SUNDAY) d = d.plusDays(1);
         return d;
     }
 

@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
@@ -67,10 +68,10 @@ public class OwnerReports {
     private final WhatsAppClient whatsapp;
     private final WaTemplates templates;
     private final Subscription subscription;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public OwnerReports(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -93,7 +94,7 @@ public class OwnerReports {
         List<String> phones = jdbc.sql("""
                         select distinct owner_phone from listings
                         where owner_weekly and owner_phone is not null and status = 'ACTIVE' order by 1""").query(String.class).list();
-        if (phones.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS)) return 0;
+        if (phones.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.OWNER_REPORTS)) return 0;
         int sent = 0;
         for (String phone : phones) {
             Report r = build(phone);
@@ -105,7 +106,7 @@ public class OwnerReports {
 
     /** The office sends it now, at most once a day per owner. Returns why it did not go out, or null. */
     public String sendNow(UUID listing) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS);
+        plans.require(PlanLimits.Feature.OWNER_REPORTS);
         String phone = jdbc.sql("select owner_phone from listings where id = ?").param(listing).query(String.class).optional().orElse(null);
         if (phone == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
         boolean today = jdbc.sql("""
@@ -228,7 +229,7 @@ public class OwnerReports {
         String p = phone == null || phone.isBlank() ? null : phone.trim();
         if (n != null && n.length() > 80) throw ApiException.badRequest("bad_name", "اسم المالك حتى 80 حرفا");
         if (p != null && !p.matches("9665\\d{8}")) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
-        if (weekly) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS);
+        if (weekly) plans.require(PlanLimits.Feature.OWNER_REPORTS);
         if (weekly && p == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
         int done = jdbc.sql("update listings set owner_name = ?, owner_phone = ?, owner_weekly = ? where id = ?")
                 .params(n, p, weekly, listing).update();

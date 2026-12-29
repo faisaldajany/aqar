@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +15,15 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import sa.waslah.agent.booking.BookingService;
+import sa.waslah.agent.booking.BookingStore;
+import sa.waslah.agent.booking.SlotEngine;
+import sa.waslah.agent.common.Digits;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.listing.PropertyOffers;
 
 /**
  * Tools backed by the office's data, for one conversation. Runs under the office's tenant
@@ -52,8 +60,8 @@ class DbAgentTools implements AgentTools {
     DbAgentTools(UUID officeId, UUID conversationId, String customerLabel, ObjectMapper json, JdbcClient jdbc,
                  ListingStore listings, MarketerStore marketers, ConversationStore conversations,
                  MarketerAlert alert, int pauseHours, CardSender cards,
-                 sa.waslah.agent.booking.BookingService bookings, sa.waslah.agent.booking.BookingStore bookingStore,
-                 sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
+                 BookingService bookings, BookingStore bookingStore,
+                 PropertyOffers offers, Bids bids) {
         this.offers = offers;
         this.bids = bids;
         this.bookings = bookings;
@@ -72,10 +80,10 @@ class DbAgentTools implements AgentTools {
     }
 
     private final CardSender cards;
-    private final sa.waslah.agent.listing.PropertyOffers offers;
-    private final sa.waslah.agent.listing.Bids bids;
-    private final sa.waslah.agent.booking.BookingService bookings;
-    private final sa.waslah.agent.booking.BookingStore bookingStore;
+    private final PropertyOffers offers;
+    private final Bids bids;
+    private final BookingService bookings;
+    private final BookingStore bookingStore;
 
     @Override
     public List<String> licensesSeen() {
@@ -120,7 +128,7 @@ class DbAgentTools implements AgentTools {
     private final List<String> errors = new ArrayList<>();
 
     private JsonNode offer(JsonNode a) {
-        List<String> missing = offers.save(officeId, conversationId, new sa.waslah.agent.listing.PropertyOffers.Details(text(a, "owner_name"),
+        List<String> missing = offers.save(officeId, conversationId, new PropertyOffers.Details(text(a, "owner_name"),
                 text(a, "purpose"), text(a, "property_type"), text(a, "district"), positive(number(a, "price"), 10), positive(number(a, "area_sqm"), 7),
                 a.path("rooms").asInt(0) > 0 ? a.path("rooms").asInt() : null, text(a, "details"), text(a, "price_type")));
         if (missing == null) {
@@ -142,7 +150,7 @@ class DbAgentTools implements AgentTools {
     private JsonNode search(JsonNode a) {
         String license = text(a, "ad_license");
         Optional<ListingStore.Listing> exact = license == null ? Optional.empty()
-                : listings.byLicense(sa.waslah.agent.common.Digits.latin(license).replaceAll("\\D", ""));
+                : listings.byLicense(Digits.latin(license).replaceAll("\\D", ""));
         SearchPlan.Result<ListingStore.Listing> result = exact.isPresent()
                 ? new SearchPlan.Result<>(SearchPlan.Match.EXACT, List.of(exact.get()), null, null) : SearchPlan.run(SearchPlan.Request.from(a), listings::search);
         List<ListingStore.Listing> found = result.listings();
@@ -179,7 +187,7 @@ class DbAgentTools implements AgentTools {
         if (id == null) return error("listing_id must be an id returned by search_listings");
         BigDecimal amount = positive(number(a, "amount"), 12);
         if (amount == null) return error("amount must be the bid in SAR as a full number");
-        return sa.waslah.agent.listing.Bids.forAgent(json, bids.place(officeId, conversationId, id, amount, customerLabel));
+        return Bids.forAgent(json, bids.place(officeId, conversationId, id, amount, customerLabel));
     }
 
     private JsonNode saveLead(JsonNode a) {
@@ -235,20 +243,20 @@ class DbAgentTools implements AgentTools {
     private JsonNode slots(JsonNode a) {
         UUID id = uuid(a, "listing_id");
         if (id == null) return error("listing_id must be an id returned by search_listings");
-        java.time.LocalDate date = null;
+        LocalDate date = null;
         try {
-            if (a.hasNonNull("date")) date = java.time.LocalDate.parse(a.path("date").asText());
-        } catch (java.time.format.DateTimeParseException ignored) {
+            if (a.hasNonNull("date")) date = LocalDate.parse(a.path("date").asText());
+        } catch (DateTimeParseException ignored) {
             // treat as no date
         }
         try {
-            List<sa.waslah.agent.booking.SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, java.time.Instant.now(), conversationId);
+            List<SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, Instant.now(), conversationId);
             ObjectNode out = json.createObjectNode().put("count", free.size());
             ArrayNode arr = out.putArray("slots");
             free.forEach(sl -> arr.addObject().put("start", sl.start().toString()).put("label", sl.label()));
             if (free.isEmpty()) out.put("note", "لا توجد مواعيد متاحة في هذه الفترة؛ اسأل العميل عن يوم آخر أو حوّله للمسوّق.");
             return out;
-        } catch (sa.waslah.agent.booking.BookingService.BookingRefused e) {
+        } catch (BookingService.BookingRefused e) {
             return error(e.getMessage());
         }
     }
@@ -256,16 +264,16 @@ class DbAgentTools implements AgentTools {
     private JsonNode book(JsonNode a) {
         UUID id = uuid(a, "listing_id");
         if (id == null) return error("listing_id must be an id returned by search_listings");
-        java.time.Instant start;
+        Instant start;
         try {
-            start = java.time.Instant.parse(a.path("start").asText());
-        } catch (java.time.format.DateTimeParseException e) {
+            start = Instant.parse(a.path("start").asText());
+        } catch (DateTimeParseException e) {
             return error("start must be the exact 'start' of a slot from get_viewing_slots");
         }
         String name = text(a, "customer_name");
         try {
-            sa.waslah.agent.booking.BookingService.Booked b = bookings.book(officeId, conversationId, id, start, mode(a),
-                    name, java.time.Instant.now());
+            BookingService.Booked b = bookings.book(officeId, conversationId, id, start, mode(a),
+                    name, Instant.now());
             ObjectNode out = json.createObjectNode().put("booking_id", b.id().toString()).put("status", b.status())
                     .put("when", b.label());
             if ("PENDING_APPROVAL".equals(b.status())) {
@@ -275,7 +283,7 @@ class DbAgentTools implements AgentTools {
                 out.put("marketer_first_name", b.marketerFirstName());
             }
             return out;
-        } catch (sa.waslah.agent.booking.BookingService.BookingRefused e) {
+        } catch (BookingService.BookingRefused e) {
             return error(e.getMessage());
         }
     }
@@ -290,7 +298,7 @@ class DbAgentTools implements AgentTools {
             }
             bookings.cancelByCustomer(conversationId, id);
             return json.createObjectNode().put("cancelled", true);
-        } catch (sa.waslah.agent.booking.BookingService.BookingRefused e) {
+        } catch (BookingService.BookingRefused e) {
             return error(e.getMessage());
         }
     }

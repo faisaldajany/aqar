@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -147,7 +148,7 @@ public class ConversationStore {
                 .param(limit)
                 .query((rs, n) -> {
                     Instant paused = toInstant(rs.getTimestamp("agent_paused_until"));
-                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("waId", rs.getString("wa_id"));
                     m.put("name", rs.getString("profile_name"));
@@ -171,7 +172,7 @@ public class ConversationStore {
                 order by created_at""")
                 .params(conversationId, limit)
                 .query((rs, n) -> {
-                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("direction", rs.getString("direction"));
                     m.put("sender", rs.getString("sender"));

@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -69,10 +70,10 @@ public class ConversationArchive {
                 .query(UUID.class).list();
     }
 
-    public java.util.Optional<Conv> load(UUID officeId, String officeName, UUID conversationId) {
+    public Optional<Conv> load(UUID officeId, String officeName, UUID conversationId) {
         record Head(String waId, Instant created, Instant last, boolean withMarketer) {
         }
-        java.util.Optional<Head> head = jdbc.sql("""
+        Optional<Head> head = jdbc.sql("""
                         select k.wa_id, c.created_at, c.last_message_at,
                                c.assigned_marketer_id is not null or coalesce(c.agent_paused_until > now(), false)
                         from conversations c join contacts k on k.id = c.contact_id
@@ -81,7 +82,7 @@ public class ConversationArchive {
                 .query((rs, n) -> new Head(rs.getString(1), rs.getTimestamp(2).toInstant(),
                         rs.getTimestamp(3) == null ? null : rs.getTimestamp(3).toInstant(), rs.getBoolean(4)))
                 .optional();
-        if (head.isEmpty()) return java.util.Optional.empty();
+        if (head.isEmpty()) return Optional.empty();
 
         record Row(UUID id, Instant at, String direction, String sender, String type, String body) {
         }
@@ -150,7 +151,7 @@ public class ConversationArchive {
         int bookings = jdbc.sql("select count(*) from bookings where conversation_id = ?").param(conversationId)
                 .query(Integer.class).single();
         Head h = head.get();
-        return java.util.Optional.of(new Conv(conversationId, officeId, officeName, redactor.customerCode(officeId, h.waId()),
+        return Optional.of(new Conv(conversationId, officeId, officeName, redactor.customerCode(officeId, h.waId()),
                 h.created(), h.last(), h.withMarketer(), lead, messages, handoffs, bookings));
     }
 

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -107,7 +108,7 @@ public class AgentReviewService {
 
     /** Loose Arabic matching: أ/إ/آ→ا, ة→ه, ى→ي, no diacritics or tatweel, lower case. */
     static String norm(String s) {
-        return s.toLowerCase(java.util.Locale.ROOT)
+        return s.toLowerCase(Locale.ROOT)
                 .replaceAll("[\\u064B-\\u0652\\u0640]", "")
                 .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
                 .replaceAll("\\s+", " ").trim();

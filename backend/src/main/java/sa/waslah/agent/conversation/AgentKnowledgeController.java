@@ -3,10 +3,13 @@ package sa.waslah.agent.conversation;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -109,7 +112,7 @@ public class AgentKnowledgeController {
     Map<String, Object> interest(@RequestParam(defaultValue = "30") int days) {
         Timestamp since = Timestamp.from(Instant.now().minusSeconds(Math.min(Math.max(days, 7), 90) * 86400L));
         Map<String, Map<String, Integer>> per = new LinkedHashMap<>();
-        java.util.function.Function<String, Map<String, Integer>> row = id -> per.computeIfAbsent(id, k -> {
+        Function<String, Map<String, Integer>> row = id -> per.computeIfAbsent(id, k -> {
             Map<String, Integer> m = new LinkedHashMap<>();
             m.put("shown", 0);
             m.put("cards", 0);
@@ -117,7 +120,7 @@ public class AgentKnowledgeController {
             return m;
         });
         Timestamp twoWeeks = Timestamp.from(Instant.now().minusSeconds(14 * 86400L));
-        Map<String, Integer> shownTwoWeeks = new java.util.HashMap<>();
+        Map<String, Integer> shownTwoWeeks = new HashMap<>();
         jdbc.sql("""
                         select listing_id::text, count(*) filter (where last_shown_at >= :since), count(*) filter (where last_card_at >= :since),
                                count(*) filter (where last_shown_at >= :weeks)
@@ -155,7 +158,7 @@ public class AgentKnowledgeController {
                 }).list();
         LocalDate soon = Riyadh.today().plusDays(14);
         int noInterest = 0, licence = 0, noCard = 0;
-        List<String> noInterestIds = new java.util.ArrayList<>();
+        List<String> noInterestIds = new ArrayList<>();
         for (Map<String, Object> l : active) {
             if (Boolean.TRUE.equals(l.get("old")) && shownTwoWeeks.getOrDefault((String) l.get("id"), 0) == 0) {
                 noInterest++;

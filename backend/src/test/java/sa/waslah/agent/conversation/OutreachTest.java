@@ -2,17 +2,22 @@ package sa.waslah.agent.conversation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.listing.ListingInput;
+import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.WebhookProcessor;
@@ -42,7 +47,7 @@ class OutreachTest extends IntegrationTest {
                 .param(office).query(UUID.class).single());
     }
 
-    <T> T as(java.util.function.Supplier<T> block) {
+    <T> T as(Supplier<T> block) {
         return TenantContext.call(office, block);
     }
 
@@ -171,11 +176,11 @@ class OutreachTest extends IntegrationTest {
         assertThat(as(() -> outreach.newListings())).as("once").isZero();
     }
 
-    @Autowired sa.waslah.agent.listing.ListingStore store;
+    @Autowired ListingStore store;
 
     void price(int price) {
-        TenantContext.run(office, () -> store.upsert(office, new sa.waslah.agent.listing.ListingInput("فيلا درج داخلي", "الملقا", "فيلا", "SALE",
-                new java.math.BigDecimal(price), null, null, "7100000001", java.time.LocalDate.now().plusDays(90), true, null, null, null, null, null, null, "MANUAL", null)));
+        TenantContext.run(office, () -> store.upsert(office, new ListingInput("فيلا درج داخلي", "الملقا", "فيلا", "SALE",
+                new BigDecimal(price), null, null, "7100000001", LocalDate.now().plusDays(90), true, null, null, null, null, null, null, "MANUAL", null)));
     }
 
     @Test
@@ -192,7 +197,7 @@ class OutreachTest extends IntegrationTest {
         price(1_900_000);
         Map<UUID, Map<String, Object>> drops = as(() -> outreach.priceDropCounts());
         assertThat(drops.get(villa).get("waiting")).isEqualTo(1);
-        assertThat((java.math.BigDecimal) drops.get(villa).get("was")).as("from the first price, not the step between").isEqualByComparingTo("2099000");
+        assertThat((BigDecimal) drops.get(villa).get("was")).as("from the first price, not the step between").isEqualByComparingTo("2099000");
 
         assertThat(as(() -> outreach.priceDrops())).as("off").isZero();
         as(() -> outreach.setAutoPriceDrops(true));

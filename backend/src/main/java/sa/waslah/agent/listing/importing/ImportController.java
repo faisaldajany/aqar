@@ -2,8 +2,10 @@ package sa.waslah.agent.listing.importing;
 
 import java.io.IOException;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import sa.waslah.agent.listing.importing.ListingRowParser.Field;
+import sa.waslah.agent.tenant.TenantContext;
 
 @RestController
 @RequestMapping("/api/imports")
@@ -33,7 +36,7 @@ public class ImportController {
     }
 
     /** url, photos and facts come from the «أرسل إلى حداء» bookmark; pasted text has none of them. */
-    public record AdText(String text, String url, java.util.List<String> photos, AqarLinkImporter.Facts facts) {
+    public record AdText(String text, String url, List<String> photos, AqarLinkImporter.Facts facts) {
     }
 
     public record FeedRequest(String aqarProfile) {
@@ -41,9 +44,9 @@ public class ImportController {
 
     private final ImportService imports;
     private final AqarLinkImporter aqar;
-    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    private final JdbcClient jdbc;
 
-    public ImportController(ImportService imports, AqarLinkImporter aqar, org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+    public ImportController(ImportService imports, AqarLinkImporter aqar, JdbcClient jdbc) {
         this.imports = imports;
         this.aqar = aqar;
         this.jdbc = jdbc;
@@ -69,7 +72,7 @@ public class ImportController {
         jdbc.sql("""
                 insert into aqar_feed_requests (office_id, aqar_profile) values (?, ?)
                 on conflict (office_id) do update set aqar_profile = coalesce(excluded.aqar_profile, aqar_feed_requests.aqar_profile)""")
-                .params(sa.waslah.agent.tenant.TenantContext.require(), r == null ? null : r.aqarProfile())
+                .params(TenantContext.require(), r == null ? null : r.aqarProfile())
                 .update();
         return Map.of("requested", true);
     }

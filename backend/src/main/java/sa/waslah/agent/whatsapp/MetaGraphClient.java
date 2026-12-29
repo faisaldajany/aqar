@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -159,7 +160,7 @@ public class MetaGraphClient {
      * Runs one Graph call. A refusal carries Meta's own reason (e.g. "(#200) Permissions error"), so whoever sees it
      * knows what to fix; a call that never got an answer (network, unreadable reply) says so instead of a bare 500.
      */
-    private JsonNode call(java.util.function.Supplier<JsonNode> request) {
+    private JsonNode call(Supplier<JsonNode> request) {
         try {
             return request.get();
         } catch (RestClientResponseException e) {

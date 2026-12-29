@@ -1,5 +1,6 @@
 package sa.waslah.agent.report;
 
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -62,7 +63,7 @@ public class DailyReport {
                 .query(Boolean.class).single();
         if (!Boolean.TRUE.equals(wanted)) return false;
         return !jdbc.sql("select exists(select 1 from daily_reports where report_date = ?)")
-                .param(java.sql.Date.valueOf(date)).query(Boolean.class).single();
+                .param(Date.valueOf(date)).query(Boolean.class).single();
     }
 
     /** Builds, stores and (if possible) sends the report for {@code date}. Must run under the office's tenant. */
@@ -93,7 +94,7 @@ public class DailyReport {
                 values (?, ?, ?, ?, case when cast(? as text) is null then null else now() end, ?)
                 on conflict (office_id, report_date) do update
                 set body = excluded.body, sent_to = excluded.sent_to, sent_at = excluded.sent_at, error = excluded.error""")
-                .params(office, java.sql.Date.valueOf(date), r.text(), sentTo, sentTo, error).update();
+                .params(office, Date.valueOf(date), r.text(), sentTo, sentTo, error).update();
         return r;
     }
 

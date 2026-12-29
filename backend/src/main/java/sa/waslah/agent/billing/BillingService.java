@@ -2,10 +2,16 @@ package sa.waslah.agent.billing;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -37,7 +43,7 @@ public class BillingService {
 
     /** Moyasar's hosted pages work for 7 days; a page this close to the end is replaced rather than handed out. */
     static final String PAGE_STILL_GOOD = "pay_url is not null and pay_url_expires_at > now() + interval '30 minutes'";
-    static final java.time.Duration PAGE_LIFETIME = java.time.Duration.ofDays(7);
+    static final Duration PAGE_LIFETIME = Duration.ofDays(7);
 
     private final JdbcClient jdbc;
     private final PaymentGateways gateways;
@@ -205,7 +211,7 @@ public class BillingService {
         PlanLimits.Usage u = plans.usageBetween(monthStart, next);
         if (u.overage() <= 0) return Optional.empty();
         boolean exists = jdbc.sql("select exists(select 1 from invoices where kind = 'OVERAGE' and period_start = ?)")
-                .param(java.sql.Date.valueOf(monthStart)).query(Boolean.class).single();
+                .param(Date.valueOf(monthStart)).query(Boolean.class).single();
         if (exists) return Optional.empty();
         String desc = "محادثات إضافية لشهر " + monthStart.toString().substring(0, 7) + ": " + u.overage() + " محادثة × "
                 + u.plan().overagePerConversationSar.stripTrailingZeros().toPlainString() + " ريال";
@@ -226,9 +232,9 @@ public class BillingService {
     }
 
     /** Everything the printable receipt shows: the invoice, how it was paid, the office, and the seller. */
-    public java.util.Map<String, Object> receipt(UUID invoiceId) {
+    public Map<String, Object> receipt(UUID invoiceId) {
         Invoice inv = find(invoiceId).orElseThrow(() -> ApiException.notFound("no_invoice", "الفاتورة غير موجودة."));
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        Map<String, Object> out = new LinkedHashMap<>();
         out.put("invoice", inv);
         jdbc.sql("select paid_method, paid_last4, paid_reference from invoices where id = ?").param(invoiceId)
                 .query((rs, n) -> {
@@ -239,7 +245,7 @@ public class BillingService {
                 }).list();
         UUID officeId = jdbc.sql("select office_id from invoices where id = ?").param(invoiceId)
                 .query((rs, n) -> rs.getObject(1, UUID.class)).single();
-        java.util.Map<String, Object> office = new java.util.LinkedHashMap<>();
+        Map<String, Object> office = new LinkedHashMap<>();
         jdbc.sql("select name, fal_license from offices").query((rs, n) -> {
             office.put("name", rs.getString(1));
             office.put("falLicense", rs.getString(2));
@@ -248,7 +254,7 @@ public class BillingService {
         office.put("email", jdbc.sql("select email from users where office_id = ? and role = 'OWNER' and disabled_at is null order by created_at limit 1")
                 .param(officeId).query(String.class).optional().orElse(null));
         out.put("office", office);
-        java.util.Map<String, Object> seller = new java.util.LinkedHashMap<>();
+        Map<String, Object> seller = new LinkedHashMap<>();
         seller.put("name", props.sellerName());
         seller.put("vatNumber", props.sellerVatNumber());
         seller.put("cr", props.sellerCr());
@@ -286,7 +292,7 @@ public class BillingService {
                                       subtotal_halalas, vat_halalas, total_halalas, discount_halalas, promo_code_id, promo_code)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
                 .params(id, officeId, number, kind, plan, cycle, description,
-                        from == null ? null : java.sql.Date.valueOf(from), to == null ? null : java.sql.Date.valueOf(to),
+                        from == null ? null : Date.valueOf(from), to == null ? null : Date.valueOf(to),
                         subtotal, vat, subtotal + vat, discount, promoId, promoCode)
                 .update();
         if (withPayPage) {
@@ -392,8 +398,8 @@ public class BillingService {
                    total_halalas, status, provider, provider_ref, pay_url, created_at, paid_at, discount_halalas,
                    promo_code, refunded_halalas, refunded_at, last_failure_reason, last_failure_at from invoices""";
 
-    private static Invoice map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        java.sql.Date ps = rs.getDate("period_start"), pe = rs.getDate("period_end");
+    private static Invoice map(ResultSet rs, int n) throws SQLException {
+        Date ps = rs.getDate("period_start"), pe = rs.getDate("period_end");
         Timestamp paid = rs.getTimestamp("paid_at"), refunded = rs.getTimestamp("refunded_at"),
                 failed = rs.getTimestamp("last_failure_at");
         return new Invoice(rs.getObject("id", UUID.class), rs.getString("number"), rs.getString("kind"), rs.getString("plan"),

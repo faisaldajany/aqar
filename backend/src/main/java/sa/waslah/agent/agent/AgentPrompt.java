@@ -1,6 +1,8 @@
 package sa.waslah.agent.agent;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
 
 /** The agent's standing instructions. Kept stable per office so the provider can cache it. */
 public final class AgentPrompt {
@@ -13,7 +15,7 @@ public final class AgentPrompt {
     }
 
     public static String system(String officeName, String falLicense, LocalDate today) {
-        return system(officeName, falLicense, today, java.util.List.of());
+        return system(officeName, falLicense, today, List.of());
     }
 
     /** A question the office answered for the agent (معلومات للوكيل). */
@@ -24,11 +26,11 @@ public final class AgentPrompt {
      * @param facts the office's own answers to questions the listings do not cover; told to the agent as the only
      *              other source it may answer from
      */
-    public static String system(String officeName, String falLicense, LocalDate today, java.util.List<Fact> facts) {
+    public static String system(String officeName, String falLicense, LocalDate today, List<Fact> facts) {
         return base(officeName, falLicense, today) + facts(facts);
     }
 
-    static String facts(java.util.List<Fact> facts) {
+    static String facts(List<Fact> facts) {
         if (facts == null || facts.isEmpty()) return "";
         StringBuilder b = new StringBuilder("""
 
@@ -48,7 +50,7 @@ public final class AgentPrompt {
      */
     static String withIntro(String reply, boolean firstReply, String officeName, String falLicense) {
         if (!firstReply || reply == null || reply.isBlank()) return reply;
-        String lower = reply.toLowerCase(java.util.Locale.ROOT);
+        String lower = reply.toLowerCase(Locale.ROOT);
         if (reply.contains("المساعد الآلي") || reply.contains("مساعد آلي") || lower.contains("assistant")) return reply;
         long latin = reply.chars().filter(c -> (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')).count();
         long arabic = reply.chars().filter(c -> c >= 0x0600 && c <= 0x06FF).count();

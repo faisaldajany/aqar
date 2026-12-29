@@ -10,8 +10,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.PromoService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.tenant.TenantContext;
 
 @Service
@@ -34,10 +36,10 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final TransactionTemplate tx;
     private final PromoService promos;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public AuthService(JdbcClient jdbc, PasswordEncoder passwords, TransactionTemplate tx, PromoService promos,
-                       sa.waslah.agent.billing.PlanLimits plans) {
+                       PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
         this.passwords = passwords;
@@ -46,7 +48,7 @@ public class AuthService {
     }
 
     public SignedIn signup(Signup s) {
-        String fal = sa.waslah.agent.office.OfficeSettingsController.falDigits(s.falLicense()); // checked before anything else
+        String fal = OfficeSettingsController.falDigits(s.falLicense()); // checked before anything else
         String email = normalize(s.email());
         boolean taken = jdbc.sql("select exists(select 1 from users where email = ?)")
                 .param(email).query(Boolean.class).single();
@@ -103,7 +105,7 @@ public class AuthService {
         if (suspended) {
             throw new ApiException(HttpStatus.FORBIDDEN, "office_suspended", "حساب المكتب موقوف. تواصل مع الدعم: support@hidaaco.com");
         }
-        if ("MARKETER".equals(u.role()) && !TenantContext.call(u.officeId(), () -> plans.has(sa.waslah.agent.billing.PlanLimits.Feature.MARKETER_LOGINS))) {
+        if ("MARKETER".equals(u.role()) && !TenantContext.call(u.officeId(), () -> plans.has(PlanLimits.Feature.MARKETER_LOGINS))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "plan_required", "دخول المسوقين متوقف في باقة مكتبك الحالية. كلم مدير المكتب");
         }
         jdbc.sql("update users set last_login_at = now() where id = ?").param(u.id()).update();

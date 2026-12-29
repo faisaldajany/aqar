@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.SecurityConfig;
 import sa.waslah.agent.tenant.TenantContext;
@@ -293,6 +294,6 @@ public class SupportService {
     }
 
     private static String ipHash(HttpServletRequest r) {
-        return sa.waslah.agent.common.ClientIp.hash(r, "hidaa-support");
+        return ClientIp.hash(r, "hidaa-support");
     }
 }

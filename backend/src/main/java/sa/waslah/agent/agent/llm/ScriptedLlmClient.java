@@ -1,6 +1,9 @@
 package sa.waslah.agent.agent.llm;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -22,7 +25,7 @@ public class ScriptedLlmClient implements Llm.Client {
 
     public synchronized ScriptedLlmClient thenCall(String tool, String argsJson) {
         try {
-            var args = new com.fasterxml.jackson.databind.ObjectMapper().readTree(argsJson);
+            var args = new ObjectMapper().readTree(argsJson);
             var raw = JsonNodeFactory.instance.objectNode().put("role", "model");
             raw.putArray("parts").addObject().putObject("functionCall").put("name", tool).set("args", args);
             queue.add(new Llm.Response("", List.of(new Llm.ToolCall(tool, args)), raw, Llm.Usage.NONE));
@@ -32,11 +35,11 @@ public class ScriptedLlmClient implements Llm.Client {
         return this;
     }
 
-    private final Deque<com.fasterxml.jackson.databind.JsonNode> extractions = new ArrayDeque<>();
+    private final Deque<JsonNode> extractions = new ArrayDeque<>();
 
     public synchronized ScriptedLlmClient thenExtract(String json) {
         try {
-            extractions.add(new com.fasterxml.jackson.databind.ObjectMapper().readTree(json));
+            extractions.add(new ObjectMapper().readTree(json));
         } catch (Exception e) {
             throw new IllegalArgumentException(e);
         }
@@ -44,8 +47,8 @@ public class ScriptedLlmClient implements Llm.Client {
     }
 
     @Override
-    public synchronized com.fasterxml.jackson.databind.JsonNode extractJson(String instruction, String input,
-                                                                         com.fasterxml.jackson.databind.node.ObjectNode schema) {
+    public synchronized JsonNode extractJson(String instruction, String input,
+                                                                         ObjectNode schema) {
         seen.add(new Llm.Request(instruction, List.of(new Llm.UserText(input)), List.of()));
         var next = extractions.poll();
         if (next == null) {

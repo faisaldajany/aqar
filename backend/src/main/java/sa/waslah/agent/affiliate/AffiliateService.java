@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -22,6 +23,7 @@ import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.ops.BackgroundWork;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -172,7 +174,7 @@ public class AffiliateService {
     /** "Forgot password": emails a 1-hour link if the address is an active marketer's. Says nothing either way. */
     public void forgot(String email) {
         String e = PartnerAuth.normalizeEmail(email);
-        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> {
+        thread.execute(BackgroundWork.track(() -> {
             try {
                 jdbc.sql("select id, full_name from affiliates where email = ? and active").param(e)
                         .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2)}).optional()
@@ -381,7 +383,7 @@ public class AffiliateService {
     }
 
     static String iban(String s) {
-        String v = s == null ? "" : s.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
+        String v = s == null ? "" : s.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
         if (v.isEmpty()) return null;
         if (!v.matches("SA[0-9A-Z]{22}")) throw ApiException.badRequest("bad_iban", "«الآيبان»: يبدأ بـ SA ثم 22 خانة.");
         return v;

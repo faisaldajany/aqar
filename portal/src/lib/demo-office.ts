@@ -4,7 +4,7 @@ import street from "@/assets/demo-street.jpg";
 import villa from "@/assets/villa.jpg";
 import {
   ApiError, latinDigits, saudiMobile, type Alert, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
-  type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Me, type Message, type OfficeSettings, type Plan,
+  type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
 
 /**
@@ -120,9 +120,9 @@ function build() {
   ];
 
   const numbers: Omit<WaNumber, "customers30d" | "marketer">[] = [
-    { id: "n1", displayPhone: "+966 50 000 0100", verifiedName: "مكتب الأفق العقاري", label: "رقم المكتب", marketerId: null, main: true, coexistence: true, connectedAt: iso(now - 190 * DAY), templatesApproved: 7, lastMessageAt: iso(now - 6 * MIN) },
-    { id: "n2", displayPhone: "+966 50 000 0101", verifiedName: "مكتب الأفق العقاري", label: "جوال خالد", marketerId: "m1", main: false, coexistence: true, connectedAt: iso(now - 185 * DAY), templatesApproved: 7, lastMessageAt: iso(now - 14 * MIN) },
-    { id: "n3", displayPhone: "+966 50 000 0110", verifiedName: "الأفق فرع الشمال", label: "فرع الشمال", marketerId: null, main: false, coexistence: true, connectedAt: iso(now - 182 * DAY), templatesApproved: 7, lastMessageAt: iso(now - 58 * MIN) },
+    { id: "n1", displayPhone: "+966 50 000 0100", verifiedName: "مكتب الأفق العقاري", label: "رقم المكتب", marketerId: null, main: true, coexistence: true, connectedAt: iso(now - 190 * DAY), templatesApproved: 10, lastMessageAt: iso(now - 6 * MIN) },
+    { id: "n2", displayPhone: "+966 50 000 0101", verifiedName: "مكتب الأفق العقاري", label: "جوال خالد", marketerId: "m1", main: false, coexistence: true, connectedAt: iso(now - 185 * DAY), templatesApproved: 10, lastMessageAt: iso(now - 14 * MIN) },
+    { id: "n3", displayPhone: "+966 50 000 0110", verifiedName: "الأفق فرع الشمال", label: "فرع الشمال", marketerId: null, main: false, coexistence: true, connectedAt: iso(now - 182 * DAY), templatesApproved: 10, lastMessageAt: iso(now - 58 * MIN) },
   ];
 
   let n = 0;
@@ -173,6 +173,9 @@ function build() {
     booking("b7", someone("شقة", "الصحافة"), "8", at(2, "17:15"), "CONFIRMED"), booking("b8", someone("شقة", "النرجس"), "5", at(3, "19:00"), "CONFIRMED"),
   ];
 
+  bookings.push({ ...booking("b9", someone("فيلا", "الياسمين"), "4", at(-1, "18:00"), "DONE"), rating: 5, ratingNote: "العقار نفس الصور والمسوق محترم" },
+    { ...booking("b10", someone("شقة", "الملقا"), "3", at(-1, "19:30"), "DONE"), rating: 2, ratingNote: "تأخر علي ربع ساعة" });
+
   const handoff = (id: string, c: string, reason: string, summary: string, status: Handoff["status"], ago: number): Handoff => {
     const who = people.find((x) => x.conversationId === c)!;
     return { id, conversationId: c, reason, summary, status, createdAt: iso(now - ago * MIN), marketer: who.marketer, customer: who.name };
@@ -206,7 +209,25 @@ function build() {
   return {
     now, marketers, numbers, listings, people, threads, bookings, handoffs, alerts, facts, gaps, msg, showing, plans,
     photos: new Map<string, { id: string; url: string }[]>(), sent: new Set<string>(), paused: new Set<string>(["c6"]), erased: new Set<string>(),
-    routing: 30 as number | null, followUp: 3 as number | null, autoListings: true, next: 1000,
+    routing: 30 as number | null, followUp: 3 as number | null, autoListings: true, autoPriceDrops: true, next: 1000,
+    drops: new Map<string, { was: number; told: boolean }>([["1", { was: 2_100_000, told: false }], ["3", { was: 1_000_000, told: true }]]),
+    offers: [
+      { id: "o1", conversationId: "c5", ownerName: "أم عبدالله", ownerPhone: "966500000410", purpose: "SALE", propertyType: "فيلا", district: "العارض", price: 1_650_000, areaSqm: 312, rooms: 5,
+        details: "عمرها سنتين، مصعد ومسبح صغير، تبي البيع خلال شهرين", status: "OPEN", listingId: null, createdAt: iso(now - 3 * HOUR), photos: [front.src, gate.src] },
+      { id: "o2", conversationId: "c3", ownerName: "بندر", ownerPhone: "966500000411", purpose: "RENT", propertyType: "شقة", district: "الملقا", price: 70_000, areaSqm: null, rooms: 3,
+        details: null, status: "OPEN", listingId: null, createdAt: iso(now - 26 * HOUR), photos: [] },
+      { id: "o3", conversationId: "c1", ownerName: "أبو سعد", ownerPhone: "966500000301", purpose: "SALE", propertyType: "فيلا", district: "النرجس", price: 2_100_000, areaSqm: 375, rooms: 5,
+        details: null, status: "ACCEPTED", listingId: "1", createdAt: iso(now - 21 * DAY), photos: [] },
+    ] as Offer[],
+    rentals: [
+      { id: "r1", title: "شقة 12 في الياسمين", tenantName: "ماجد", tenantPhone: "966500000501", ownerName: "أبو فهد", ownerPhone: "966500000502", endsOn: riyadhDate(now + 41 * DAY), annualRent: 60_000, remindDays: 60,
+        tenantRemindedAt: iso(now - 19 * DAY), ownerRemindedAt: iso(now - 19 * DAY), lastError: null, ended: false },
+      { id: "r2", title: "دور أرضي في حطين", tenantName: "هدى", tenantPhone: "966500000503", ownerName: null, ownerPhone: null, endsOn: riyadhDate(now + 73 * DAY), annualRent: 95_000, remindDays: 60,
+        tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
+      { id: "r3", title: "مكتب في العليا", tenantName: "شركة رواد", tenantPhone: "966500000504", ownerName: "أبو ريان", ownerPhone: "966500000505", endsOn: riyadhDate(now + 214 * DAY), annualRent: 120_000, remindDays: 90,
+        tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
+    ] as Rental[],
+    missedCalls: true,
     owners: new Map<string, { name: string | null; phone: string | null; weekly: boolean; last: ListingOwner["last"] }>([
       ["1", { name: "أبو سعد", phone: "966500000301", weekly: true, last: { status: "SENT", error: null, at: iso(now - ((new Date(now).getDay() || 7) * DAY)) } }],
     ]),
@@ -260,7 +281,7 @@ const numberName = (id: string) => { const n = office().numbers.find((x) => x.id
 function numbersState() {
   const d = office(), month = Date.now() - 30 * DAY;
   return {
-    limit: 5, planName: "النمو", templatesTotal: 7,
+    limit: 5, planName: "النمو", templatesTotal: 10,
     numbers: d.numbers.map((n): WaNumber => ({
       ...n, marketer: d.marketers.find((m) => m.id === n.marketerId)?.name ?? null,
       customers30d: d.people.filter((c) => c.numberId === n.id && new Date(c.lastMessageAt).getTime() > month).length,
@@ -386,6 +407,7 @@ function performance(days: number) {
       marketerId: m.id, name: m.name, active: m.active, received: mine.length, answered, movedOn: Math.max(0, mine.length - answered - 1), open: mine.length > answered ? 1 : 0,
       medianAnswerMinutes: mine.length ? [7, 4, 16][i % 3] : null, viewingsDone: mine.filter((c) => c.bookings).length, noShows: Math.floor(mine.length / 20),
       upcoming: d.bookings.filter((b) => b.marketerId === m.id && b.status === "CONFIRMED").length, deals: won.length, dealValue: won.reduce((t, c) => t + (c.dealValue ?? 0), 0),
+      ratings: Math.floor(mine.filter((c) => c.bookings).length * 0.7), rating: mine.length ? [4.6, 4.8, 3.9][i % 3] : null,
     };
   });
 }
@@ -536,6 +558,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/customers\/followups$/, () => followUps()],
   ["PUT", /^\/customers\/followups$/, ({ b }) => { office().followUp = b.days as number | null; return followUps(); }],
   ["PUT", /^\/customers\/auto-listings$/, ({ b }) => { office().autoListings = b.on === true; return followUps(); }],
+  ["PUT", /^\/customers\/auto-price-drops$/, ({ b }) => { office().autoPriceDrops = b.on === true; return followUps(); }],
   ["GET", /^\/customers$/, ({ q }) => customersPage(q)],
   ["POST", /^\/customers\/([^/]+)\/stage$/, ({ id, b }) => Object.assign(person(id), { stage: b.stage, stageAuto: false, stageAt: iso(Date.now()), dealValue: b.stage === "WON" ? b.dealValue ?? null : null, lostReason: b.stage === "LOST" ? b.lostReason ?? null : null })],
   // conversations
@@ -599,6 +622,33 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     d.listings.unshift({ ...(b as unknown as Listing), id, status: "ACTIVE", uploadedPhotos: 0, source: "MANUAL", photoUrls: (b.photoUrls as string[]) ?? [] });
     return { id };
   }],
+  ["GET", /^\/listings\/price-drops$/, () => Object.fromEntries([...office().drops].map(([id, d]) => [id, { was: d.was, waiting: d.told ? 0 : 7 }]))],
+  ["POST", /^\/listings\/([^/]+)\/price-drop\/send$/, ({ id }) => { found(office().drops.get(id)).told = true; return { sent: 7, failed: 0, error: null }; }],
+  ["POST", /^\/listings\/([^/]+)\/link$/, () => ({ url: `${window.location.origin}/p/demo`, views: 184, clicks: 23 })],
+  ["GET", /^\/offers$/, () => office().offers],
+  ["POST", /^\/offers\/([^/]+)\/accept$/, ({ id, b }) => {
+    const o = found(office().offers.find((x) => x.id === id));
+    listing(str(b.listingId)).uploadedPhotos = o.photos.length;
+    Object.assign(o, { status: "ACCEPTED", listingId: b.listingId, photos: [] });
+    return { photos: 2 };
+  }],
+  ["POST", /^\/offers\/([^/]+)\/dismiss$/, ({ id }) => { found(office().offers.find((x) => x.id === id)).status = "DISMISSED"; }],
+  ["GET", /^\/rentals$/, () => rentalPage()],
+  ["POST", /^\/rentals$/, ({ b }) => {
+    const d = office();
+    d.rentals.push({ ...(b as unknown as Rental), id: `r${++d.next}`, tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false });
+    return rentalPage();
+  }],
+  ["PUT", /^\/rentals\/([^/]+)$/, ({ id, b }) => { Object.assign(found(office().rentals.find((x) => x.id === id)), b); return rentalPage(); }],
+  ["POST", /^\/rentals\/([^/]+)\/renew$/, ({ id }) => {
+    const x = found(office().rentals.find((y) => y.id === id));
+    Object.assign(x, { endsOn: `${Number(x.endsOn.slice(0, 4)) + 1}${x.endsOn.slice(4)}`, tenantRemindedAt: null, ownerRemindedAt: null });
+    return rentalPage();
+  }],
+  ["DELETE", /^\/rentals\/([^/]+)$/, ({ id }) => { found(office().rentals.find((x) => x.id === id)).ended = true; return rentalPage(); }],
+  ["GET", /^\/missed-calls$/, () => missedCalls()],
+  ["POST", /^\/missed-calls\/address$/, () => { office().missedCalls = true; return missedCalls(); }],
+  ["DELETE", /^\/missed-calls\/address$/, () => { office().missedCalls = false; return missedCalls(); }],
   ["GET", /^\/listings\/matches$/, () => Object.fromEntries(office().listings.map((l) => [l.id, l.status === "ACTIVE" ? matchesOf(l).filter((m) => !m.alreadySent).length : 0]))],
   ["GET", /^\/listings\/interest$/, () => {
     const d = office(), active = d.listings.filter((l) => l.status === "ACTIVE");
@@ -714,7 +764,9 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["POST", /^\/auth\/logout$/, () => undefined],
 ];
 
-const followUps = (): FollowUpState => ({ days: office().followUp, sentLast30Days: 23, templateStatus: "APPROVED", autoListings: office().autoListings, listingsSentLast30Days: 41, listingTemplateStatus: "APPROVED" });
+const followUps = (): FollowUpState => ({ days: office().followUp, sentLast30Days: 23, templateStatus: "APPROVED", autoListings: office().autoListings, listingsSentLast30Days: 41, listingTemplateStatus: "APPROVED", autoPriceDrops: office().autoPriceDrops, priceTemplateStatus: "APPROVED" });
+const rentalPage = (): RentalPage => ({ templateStatus: "APPROVED", rentals: [...office().rentals].sort((a, b) => a.endsOn.localeCompare(b.endsOn)) });
+const missedCalls = (): MissedCallState => ({ url: office().missedCalls ? "https://hidaaco.com/api/public/missed-call/demo" : null, sentLast30Days: 38, last: { sent: true, error: null, at: iso(Date.now() - 2 * HOUR) }, templateStatus: "APPROVED" });
 
 function ownerOf(id: string): ListingOwner {
   const o = office().owners.get(id) ?? { name: null, phone: null, weekly: false, last: null }, l = listing(id);
@@ -724,7 +776,7 @@ function ownerOf(id: string): ListingOwner {
 }
 
 function templates() {
-  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
+  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
 }
 
 /** The visitor's chat, without the reply still being "typed". */

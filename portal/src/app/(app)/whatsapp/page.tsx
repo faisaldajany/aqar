@@ -6,6 +6,7 @@ import { Notice } from "@/lib/errors";
 import { ErrorNote } from "@/components/Form";
 import { useSession } from "../session";
 import { Numbers } from "./Numbers";
+import { MissedCalls } from "./MissedCalls";
 import { TemplateStatus, type TemplateRow } from "@/components/TemplateStatus";
 import { FirstMessageStep, WhatsAppSetupGuide, type WaSetup } from "@/components/WhatsAppSetup";
 
@@ -146,6 +147,7 @@ export default function WhatsAppPage() {
           add={<button type="button" className="btn primary" disabled={busy || !config} onClick={() => (config?.mode === "mock" ? void finish(null) : connectWithMeta())}>{busy ? "جار الربط…" : "أضف رقم"}</button>} />
         {error != null && <ErrorNote error={error} />}
         {setup && <FirstMessageStep state={setup} />}
+        <MissedCalls />
         <TemplateStatus rows={templates} busy={syncing} onSync={syncTemplates} />
       </>
     );

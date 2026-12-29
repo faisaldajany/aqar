@@ -408,6 +408,10 @@ details > summary { cursor: pointer; }
 .small.ok { color: var(--ok); }
 .followups { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .followups select { width: auto; min-width: 180px; }
+.rowbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.pagelink { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
+.pricedrop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.offer { display: flex; flex-direction: column; gap: 10px; }
 .loginform { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
 .loginform > bdi { align-self: flex-start; }
 .ownerreport { margin: 0; display: flex; flex-direction: column; gap: 6px; }

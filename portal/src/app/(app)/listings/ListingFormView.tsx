@@ -15,8 +15,10 @@ const EMPTY: ListingForm = {
  * Create or edit one listing. Photos are uploaded once the listing exists; photos brought by «أرسل إلى حداء»
  * (pendingPhotos) are shown before saving and uploaded right after the listing is created.
  */
-export default function ListingFormView({ id, initial, pendingPhotos, onDone }: {
+export default function ListingFormView({ id, initial, pendingPhotos, onCreated, onDone }: {
   id?: string; initial?: Partial<ListingForm>; pendingPhotos?: Blob[]; onDone: () => void;
+  /** Runs once a new listing is saved, before the form closes. */
+  onCreated?: (id: string) => Promise<void>;
 }) {
   const [f, setF] = useState<ListingForm>({ ...EMPTY, ...initial });
   const [loc, setLoc] = useState(initial?.latitude != null ? `${initial.latitude}, ${initial.longitude}` : "");
@@ -70,6 +72,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
       }
       else {
         const created = await api<{ id: string }>("/listings", { method: "POST", json: body });
+        await onCreated?.(created.id);
         // The listing exists now: upload the photos the bookmark brought from Aqar. The first refusal says why.
         let failed = 0;
         let reason = "";

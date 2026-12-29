@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas, useOwner } from "../session";
-import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
+import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Bid, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
+import { priceText } from "@/lib/price";
+import { Bids } from "./Bids";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
@@ -43,6 +45,7 @@ function Listings() {
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<Record<string, number>>({});
   const [advice, setAdvice] = useState<Record<string, PriceAdvice>>({});
+  const [bids, setBids] = useState<Bid[]>([]);
   const [drops, setDrops] = useState<Record<string, { was: number; waiting: number }>>({});
 
   const load = useCallback(async () => {
@@ -55,6 +58,7 @@ function Listings() {
     // Customers each listing fits who have not been told about it yet.
     api<Record<string, number>>("/listings/matches").then(setWaiting).catch(() => undefined);
     api<Record<string, { was: number; waiting: number }>>("/listings/price-drops").then(setDrops).catch(() => undefined);
+    api<Bid[]>("/bids").then(setBids).catch(() => undefined);
     api<Record<string, PriceAdvice>>("/listings/price-advice").then(setAdvice).catch(() => undefined);
     api<Interest>("/listings/interest?days=30").then(setInterest).catch(() => undefined);
   }, [owner]);
@@ -72,6 +76,7 @@ function Listings() {
       setMode({ kind: "new", offer: o.id, initial: {
         title: [o.propertyType, o.rooms ? `${o.rooms} غرف` : null].filter(Boolean).join(" "), district: o.district ?? "", propertyType: o.propertyType ?? "",
         purpose: o.purpose ?? "SALE", price: o.price ?? 0, areaSqm: o.areaSqm, rooms: o.rooms, description: o.details,
+        priceType: o.priceType ?? "FIXED",
       } });
     }).catch(() => undefined);
   }, [offerId, owner]);
@@ -110,6 +115,8 @@ function Listings() {
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
+  const bidsOf = new Map<string, Bid[]>();
+  bids.forEach((b) => bidsOf.set(b.listingId, [...(bidsOf.get(b.listingId) ?? []), b]));
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
   const shown = listings.filter((l) =>
@@ -161,8 +168,9 @@ function Listings() {
                     )}
                   </td>
                   <td>{l.purpose === "SALE" ? "بيع" : "إيجار"}</td>
-                  <td>{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}
+                  <td>{l.priceType === "BID" ? <span className="small muted">واصل </span> : l.priceType === "FINAL" && <span className="small muted">الحد </span>}{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}
                     {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} canSend={reach} onSent={load} />}
+                    {owner && l.priceType === "BID" && l.status === "ACTIVE" && <Bids l={l} bids={bidsOf.get(l.id) ?? []} onChange={load} />}
                     {advice[l.id]?.median != null && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
                   <td><span className="mono">{l.adLicense}</span><br />{licensePill(l)}</td>
                   <td className="small">{l.latitude != null ? "موقع ✓" : "بلا موقع"} · {l.uploadedPhotos + l.photoUrls.length} صور{l.videoUrl ? " · فيديو" : ""}</td>
@@ -339,7 +347,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
       {draft && (
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || "إعلان"}</b>
-          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? `${fmt(draft.listing.price)} ريال` : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
+          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? priceText(draft.listing) : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
           {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
           {pending && pending.version < BOOKMARK_VERSION && (
             <ErrorNote error={new Notice("blocked", "زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء».")} />

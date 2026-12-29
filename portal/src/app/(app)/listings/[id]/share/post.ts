@@ -1,4 +1,5 @@
 import type { Listing } from "@/lib/api";
+import { priceText } from "@/lib/price";
 
 export type PostFormat = { id: string; name: string; w: number; h: number };
 export const FORMATS: PostFormat[] = [
@@ -105,7 +106,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   text([l.areaSqm ? `${n(l.areaSqm)} م²` : null, l.rooms ? `${l.rooms} غرف` : null].filter(Boolean).join("، "), y, 36, "rgba(255,255,255,.75)");
   y += 96 * u;
   const bottom = band.y + band.h - pad, beside = max - q - 30 * u;
-  text(`${n(l.price)} ريال${l.purpose === "RENT" ? " بالسنة" : ""}`, y, 68, "#fff", true, y > bottom - q ? beside : max);
+  text(priceText(l), y, 68, "#fff", true, y > bottom - q ? beside : max);
 
   c.drawImage(qr, band.x + pad, bottom - q, q, q);
   text(d.office, bottom - 76 * u, 34, "#fff", true, beside);

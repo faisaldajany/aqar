@@ -169,6 +169,7 @@ export default function Dashboard() {
                   {a.kind === "SELF_VISIT_REQUEST" && <Link className="btn" href="/bookings">راجع الطلب</Link>}
                   {a.kind.startsWith("HANDOFF_") && <Link className="btn" href="/handoffs">التحويلات</Link>}
                   {["VOICE_NOTE", "OWNER_REPLY", "RENEWAL_REPLY", "LOW_RATING"].includes(a.kind) && a.subjectId && <Link className="btn" href={`/inbox?c=${a.subjectId}`}>المحادثة</Link>}
+                  {a.kind === "BID" && <Link className="btn" href="/listings">السومات</Link>}
                   {a.kind === "PROPERTY_OFFER" && <Link className="btn" href="/offers">عروض الملاك</Link>}
                   {a.kind === "RENEWAL_SENT" && <Link className="btn" href="/rentals">عقود الإيجار</Link>}
                   {a.kind === "NEW_LISTING_SENT" && a.subjectId && <Link className="btn" href={`/listings/${a.subjectId}/matches`}>من وصله</Link>}

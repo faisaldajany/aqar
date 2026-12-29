@@ -3,9 +3,10 @@ import gate from "@/assets/demo-gate.jpg";
 import street from "@/assets/demo-street.jpg";
 import villa from "@/assets/villa.jpg";
 import {
-  ApiError, latinDigits, saudiMobile, type Alert, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
+  ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
+import { priceText } from "./price";
 
 /**
  * A made-up office for the public demo. It lives in this tab's memory: what the visitor changes stays while they look
@@ -68,9 +69,9 @@ function build() {
     L("6", "فيلا مودرن درج صالة", "القيروان", "فيلا", "SALE", 1_780_000, 300, 4, 7),
     L("7", "دور أرضي بحوش", "حطين", "دور", "RENT", 95_000, 260, 4, 120),
     L("8", "شقة غرفتين وصالة", "الصحافة", "شقة", "RENT", 48_000, 110, 2, 61),
-    L("9", "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, 166, { uploadedPhotos: 1 }),
+    L("9", "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, 166, { uploadedPhotos: 1, priceType: "BID", limitPrice: 1_350_000 }),
     L("10", "مكتب بإطلالة على الشارع", "العليا", "مكتب", "RENT", 120_000, 180, null, 230, { uploadedPhotos: 0 }),
-    L("11", "فيلا واسعة بملحق", "الملقا", "فيلا", "SALE", 3_100_000, 450, 6, 12),
+    L("11", "فيلا واسعة بملحق", "الملقا", "فيلا", "SALE", 3_100_000, 450, 6, 12, { priceType: "FINAL" }),
     L("12", "شقة مؤثثة", "الملقا", "شقة", "RENT", 78_000, 120, 2, 90, { status: "SOLD" }),
   ];
 
@@ -130,7 +131,7 @@ function build() {
     id: `x${++n}`, direction: sender === "CUSTOMER" ? "IN" : "OUT", sender, type: media?.type ?? "text", body, mediaId: media?.mediaId ?? null,
     status: sender === "CUSTOMER" ? null : "READ", createdAt: iso(when),
   });
-  const card = (l: Listing) => `${l.title} في ${l.district}${l.rooms ? `، ${l.rooms} غرف` : ""}، ${l.areaSqm} م²\n${f(l.price)} ريال${l.purpose === "RENT" ? " سنويا" : ""}\nرقم ترخيص الإعلان ${l.adLicense}`;
+  const card = (l: Listing) => `${l.title} في ${l.district}${l.rooms ? `، ${l.rooms} غرف` : ""}، ${l.areaSqm} م²\n${priceText(l)}\nرقم ترخيص الإعلان ${l.adLicense}`;
   const showing = (l: Listing, when: number): Message[] => [
     l.uploadedPhotos ? msg("AGENT", card(l), when, { type: "image", mediaId: photosOf(l)[0].url }) : msg("AGENT", card(l), when),
     msg("AGENT", `موقع ${l.title}`, when + 1000, { type: "location", mediaId: `geo:${l.latitude},${l.longitude}` }),
@@ -188,9 +189,15 @@ function build() {
     ...old.map((c, i) => handoff(`h${i + 3}`, c.conversationId, "QUALIFIED", `${about(c)}\n${c.payment === "CASH" ? "الدفع كاش" : c.payment === "FINANCE" ? "الدفع تمويل" : "جاهز للاستئجار"}\nعميل جاد ينتظر اتصالا`, i < 3 ? "CLAIMED" : "CLOSED", 300 + i * 700)),
   ];
 
+  const buyers = people.filter((x, i) => i > 5 && x.purpose === "SALE" && x.stage !== "LOST" && x.stage !== "WON").slice(0, 2);
+  const bids: Bid[] = [1_360_000, 1_300_000].map((amount, i) => ({
+    id: `s${i + 1}`, listingId: "9", conversationId: buyers[i].conversationId, customer: buyers[i].name, amount, at: iso(now - (52 + i * 190) * MIN), reachesLimit: i === 0,
+  }));
+
   const alerts: Alert[] = [
     { id: "a1", kind: "SELF_VISIT_REQUEST", subjectId: "b4", message: "سلطان يطلب زيارة ذاتية لفيلا القيروان بكرة 5:00 العصر", read: false, createdAt: iso(now - 40 * MIN) },
     { id: "a2", kind: "HANDOFF_WAITING", subjectId: "h1", message: "ناصر ينتظر ردا على آخر سعر للشقة في الملقا", read: false, createdAt: iso(now - 13 * MIN) },
+    { id: "a4", kind: "BID", subjectId: "9", message: `سومة جديدة على «أرض سكنية على شارع 15»: 1,360,000 ريال من ${bids[0].customer}، ووصلت الحد`, read: false, createdAt: iso(now - 52 * MIN) },
     { id: "a3", kind: "LICENSE_EXPIRING", subjectId: "6", message: "ترخيص إعلان «فيلا مودرن درج صالة» ينتهي بعد 7 أيام", read: false, createdAt: iso(now - 5 * HOUR) },
   ];
   const facts: Fact[] = [
@@ -207,7 +214,7 @@ function build() {
     .map(([id, name, monthlySar, annualSar, includedConversations, m, overageSar]) => ({ id, name, monthlySar, annualSar, includedConversations, marketers: m, whatsappNumbers: id === "GROWTH" ? 5 : 1, overageSar, discountedMonthlySar: null, discountedAnnualSar: null }));
 
   return {
-    now, marketers, numbers, listings, people, threads, bookings, handoffs, alerts, facts, gaps, msg, showing, plans,
+    now, marketers, numbers, listings, people, threads, bookings, handoffs, alerts, bids, facts, gaps, msg, showing, plans,
     photos: new Map<string, { id: string; url: string }[]>(), sent: new Set<string>(), paused: new Set<string>(["c6"]), erased: new Set<string>(),
     routing: 30 as number | null, followUp: 3 as number | null, autoListings: true, autoPriceDrops: true, next: 1000,
     drops: new Map<string, { was: number; told: boolean }>([["1", { was: 2_100_000, told: false }], ["3", { was: 1_000_000, told: true }]]),
@@ -435,6 +442,13 @@ const TYPES: [RegExp, string][] = [[/فيلا|فلل|فله|villa/, "فيلا"],
 const DISTRICTS: [RegExp, string][] = [[/نرجس|narjis/, "النرجس"], [/ياسمين|yasm/, "الياسمين"], [/ملقا|malqa/, "الملقا"], [/قيروان|qayr/, "القيروان"], [/حطين|hitt?in/, "حطين"], [/صحافه|sahaf/, "الصحافة"], [/عارض|arid/, "العارض"], [/عليا|olaya/, "العليا"]];
 
 function budgetIn(t: string): number | undefined {
+  // «مليون وثلاثميه»، «مليونين وميتين وخمسين»: hundreds of thousands after the millions.
+  const after = t.match(/(?:(\d+)\s*)?مليون(ين)?\s+و\s*(ثلاث|اربع|خمس|ست|سبع|ثمان|تسع)?(ميه|ميتين)(?:\s+و\s*(عشره|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?/);
+  if (after) {
+    const hundreds = after[4] === "ميتين" ? 2 : after[3] ? ["ثلاث", "اربع", "خمس", "ست", "سبع", "ثمان", "تسع"].indexOf(after[3]) + 3 : 1;
+    const tens = after[5] ? ["عشره", "عشرين", "ثلاثين", "اربعين", "خمسين", "ستين", "سبعين", "ثمانين", "تسعين"].indexOf(after[5]) + 1 : 0;
+    return (after[2] ? 2 : Number(after[1] ?? 1)) * 1_000_000 + hundreds * 100_000 + tens * 10_000;
+  }
   if (/مليونين/.test(t)) return /مليونين ونص/.test(t) ? 2_500_000 : 2_000_000;
   const m = t.match(/(\d+(?:\.\d+)?)\s*(مليون|m\b|million|الف|k\b|thousand)/);
   if (m) return Math.round(Number(m[1]) * (/مليون|m/.test(m[2]) ? 1_000_000 : 1000)) + (/مليون ونص/.test(t) ? 500_000 : 0);
@@ -453,6 +467,20 @@ function agentReplies(text: string, when: number): Message[] {
   };
 
   if (/بوت|روبوت|انت موظف|انت شخص|are you (a )?(bot|human|real)/.test(t)) return [say(`أنا مساعد المكتب الآلي، وأقدر أوصلك ب${name} متى ما تبي`, "I'm the office's automated assistant, and I can put you through to someone whenever you like")];
+  const bidding = d.chatListing?.priceType === "BID" ? d.chatListing : d.listings.find((l) => l.priceType === "BID" && l.status === "ACTIVE");
+  if (bidding && /(^|\s)(ال|ا|ب|لل)?(سوم|سومه|سومتي|سومها|سيمت|اسوم|اسومها|واصل|واصله)(?=$|[^\u0621-\u064a])/.test(t)) {
+    d.chatListing = bidding;
+    const amount = budgetIn(t), now = `${bidding.title} في ${bidding.district} على السوم، وواصل ${f(bidding.price)} ريال`;
+    if (!amount) return [say(`${now}. بكم تسومها؟`, `It is open to bids, and the bid has reached SAR ${f(bidding.price)}. How much would you bid?`)];
+    if (amount <= bidding.price) return [say(`${now}، وسومتك لازم تكون أعلى. تبي تزيد؟`, `The bid has reached SAR ${f(bidding.price)}, so yours has to be higher. Would you like to raise it?`)];
+    d.bids = [...d.bids.filter((x) => x.conversationId !== "sandbox"), { id: `s${++d.next}`, listingId: bidding.id, conversationId: "sandbox", customer: "تجربة المكتب", amount, at: iso(when), reachesLimit: amount >= (bidding.limitPrice ?? Infinity) }];
+    return [say(`سجلت سومتك ${f(amount)} ريال، والمكتب يشوفها ويوصلك الرد هنا`, `I've recorded your bid of SAR ${f(amount)}. The office will look at it and you'll hear back here`)];
+  }
+  if (/(^|\s)(ال)?(حد|حده|حدها)(?=$|[^\u0621-\u064a])/.test(t) && d.chatListing && d.chatListing.priceType !== "FIXED" && d.chatListing.priceType) {
+    const l = d.chatListing;
+    return [l.priceType === "FINAL" ? say(`الحد ${f(l.price)} ريال`, `The owner's last price is SAR ${f(l.price)}`)
+      : say(`المالك ما أعلن حد، والسوم واصل ${f(l.price)} ريال. بكم تسومها؟`, `The owner has not named a last price. The bid has reached SAR ${f(l.price)}. How much would you bid?`)];
+  }
   if (/اخر سعر|السعر النهائي|تنزل|نزل السعر|خصم|final price|discount|lower/.test(t)) {
     toOffice("NEGOTIATION", `يسأل عن آخر سعر${d.chatListing ? `\n${d.chatListing.title}، ${f(d.chatListing.price)} ريال` : ""}`);
     return [say(`السعر يحدده المكتب، وحولت طلبك ل${name} يكلمك بخصوصه`, "The office decides the price. I've passed your request on, and they'll talk to you about it")];
@@ -526,6 +554,14 @@ function found<T>(x: T | undefined): T {
   return x;
 }
 const listing = (id: string) => found(office().listings.find((l) => l.id === id));
+/** The bid reached goes up, and the ones it beats are closed. */
+function raiseBid(id: string, amount: number): Listing {
+  const d = office(), l = listing(id);
+  if (!(amount > l.price)) throw new ApiError(409, "bid_low", "السوم الحالي أعلى من هذا المبلغ، أو العقار ما هو على السوم");
+  l.price = amount;
+  d.bids = d.bids.filter((x) => x.listingId !== id || x.amount > amount);
+  return l;
+}
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
 const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS"];
@@ -625,11 +661,20 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     d.listings.unshift({ ...(b as unknown as Listing), id, status: "ACTIVE", uploadedPhotos: 0, source: "MANUAL", photoUrls: (b.photoUrls as string[]) ?? [] });
     return { id };
   }],
+  ["GET", /^\/bids$/, () => [...office().bids].sort((a, b) => b.amount - a.amount)],
+  ["POST", /^\/bids\/([^/]+)\/accept$/, ({ id }) => {
+    const d = office(), b = found(d.bids.find((x) => x.id === id)), l = raiseBid(b.listingId, b.amount), c = d.people.find((x) => x.conversationId === b.conversationId);
+    const m = d.msg("AGENT", `أبشر، اعتمد المكتب سومتك على ${l.title} في ${l.district}: ${f(b.amount)} ريال`, Date.now());
+    if (c) { threadOf(c).push(m); c.lastMessageAt = m.createdAt; } else d.chat.push(m);
+    return { price: l.price, told: true };
+  }],
+  ["POST", /^\/bids\/([^/]+)\/reject$/, ({ id }) => { const d = office(); d.bids = d.bids.filter((x) => x.id !== id); }],
+  ["POST", /^\/listings\/([^/]+)\/bid$/, ({ id, b }) => ({ price: raiseBid(id, Number(b.amount)).price })],
   ["GET", /^\/listings\/price-drops$/, () => Object.fromEntries([...office().drops].map(([id, d]) => [id, { was: d.was, waiting: d.told ? 0 : 7 }]))],
   ["POST", /^\/listings\/([^/]+)\/price-drop\/send$/, ({ id }) => { found(office().drops.get(id)).told = true; return { sent: 7, failed: 0, error: null }; }],
   ["POST", /^\/listings\/([^/]+)\/link$/, () => ({ url: `${window.location.origin}/p/demo`, views: 184, clicks: 23, scans: 57 })],
   ["GET", /^\/listings\/((?!interest$|matches$|price-)[^/]+)$/, ({ id }) => listing(id)],
-  ["GET", /^\/listings\/price-advice$/, () => Object.fromEntries(office().listings.filter((l) => l.status === "ACTIVE").flatMap((l) => {
+  ["GET", /^\/listings\/price-advice$/, () => Object.fromEntries(office().listings.filter((l) => l.status === "ACTIVE" && l.priceType !== "BID").flatMap((l) => {
     const b = office().people.filter((c) => c.propertyType === l.propertyType && c.districts === l.district && c.purpose === l.purpose).map((c) => c.budgetMax).sort((x, y) => x - y);
     return b.length < 5 ? [] : [[l.id, { asked: b.length + 2, withBudget: b.length, below: b.filter((x) => x < l.price).length, median: b[Math.floor(b.length / 2)] }]];
   }))],
@@ -678,7 +723,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     const d = office(), l = listing(id), ids = (b.conversationIds as string[]) ?? [];
     const results = ids.map((cid) => {
       const c = person(cid), open = windowOpen(c);
-      threadOf(c).push(d.msg("AGENT", `أهلا ${c.name}، وصلنا عقار قد يناسب طلبك: ${l.title} في ${l.district} بسعر ${f(l.price)} ريال. أرسل لك الصور؟`, Date.now()));
+      threadOf(c).push(d.msg("AGENT", `أهلا ${c.name}، وصلنا عقار قد يناسب طلبك: ${l.title} في ${l.district}، ${priceText(l)}. أرسل لك الصور؟`, Date.now()));
       d.sent.add(`${id}:${cid}`);
       return { conversationId: cid, sent: true, via: open ? "TEXT" : "TEMPLATE", error: null };
     });

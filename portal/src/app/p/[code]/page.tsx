@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { LogoMark } from "@/components/Logo";
+import { priceText } from "@/lib/price";
 import { readGone, readListing } from "./data";
 import { Gallery } from "./Gallery";
 import { Viewed } from "./Viewed";
@@ -9,12 +10,11 @@ import s from "./page.module.css";
 type Props = { params: Promise<{ code: string }> };
 const listing = cache(readListing);
 const n = (x: number) => Number(x).toLocaleString("en-US");
-const price = (l: { price: number; purpose: string }) => `${n(l.price)} ريال${l.purpose === "RENT" ? " بالسنة" : ""}`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = await listing((await params).code);
   if (!l) return { title: "العقار لم يعد معروضا", robots: { index: false } };
-  const title = `${l.title} في ${l.district}`, description = `${price(l)}، ${l.office}`;
+  const title = `${l.title} في ${l.district}`, description = `${priceText(l)}، ${l.office}`;
   return {
     title, description, robots: { index: false },
     openGraph: { title, description, locale: "ar_SA", type: "website", images: l.photos.slice(0, 1) },
@@ -65,7 +65,7 @@ export default async function ListingPage({ params }: Props) {
           </p>
         </div>
         <aside className={s.ask}>
-          <p className={s.price}>{price(l)}</p>
+          <p className={s.price}>{priceText(l)}</p>
           {l.previousPrice != null && <p className={s.was}>كان <s>{n(l.previousPrice)}</s></p>}
           {l.whatsapp && (demo ? <span className={s.cta}>اسأل عنه على واتساب</span>
             : <a className={s.cta} href={`/api/public/p/${code}/whatsapp`} rel="nofollow">اسأل عنه على واتساب</a>)}

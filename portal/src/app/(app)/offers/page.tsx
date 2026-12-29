@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, fmt, localPhone, timeAgoAr, type Offer } from "@/lib/api";
+import { priceText } from "@/lib/price";
 
 /** Properties owners offered on WhatsApp, waiting for the office. */
 export default function OffersPage() {
@@ -55,7 +56,7 @@ export default function OffersPage() {
 const name = (o: Offer) => [o.propertyType ?? "عقار", o.purpose === "SALE" ? "للبيع" : o.purpose === "RENT" ? "للإيجار" : null, o.district ? `في ${o.district}` : null].filter(Boolean).join(" ");
 
 function OfferCard({ o, onDismiss }: { o: Offer; onDismiss: () => void }) {
-  const facts = [o.price ? `${fmt(o.price)} ريال${o.purpose === "RENT" ? " بالسنة" : ""}` : null, o.areaSqm ? `${fmt(o.areaSqm)} م²` : null, o.rooms ? `${o.rooms} غرف` : null].filter(Boolean);
+  const facts = [o.price ? priceText({ ...o, price: o.price }) : o.priceType === "BID" ? "على السوم" : null, o.areaSqm ? `${fmt(o.areaSqm)} م²` : null, o.rooms ? `${o.rooms} غرف` : null].filter(Boolean);
   const missing = [!o.price && "السعر", !o.areaSqm && "المساحة", o.photos.length === 0 && "الصور"].filter(Boolean);
   return (
     <article className="card offer">

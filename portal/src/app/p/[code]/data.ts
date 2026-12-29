@@ -1,10 +1,11 @@
 import { apiOrigin } from "@/lib/api-origin";
+import type { PriceType } from "@/lib/price";
 import front from "@/assets/demo-front.jpg";
 import gate from "@/assets/demo-gate.jpg";
 import villa from "@/assets/villa.jpg";
 
 export type PublicListing = {
-  title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; previousPrice: number | null; areaSqm: number | null;
+  title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; previousPrice: number | null; areaSqm: number | null;
   rooms: number | null; description: string | null; videoUrl: string | null; latitude: number | null; longitude: number | null; adLicense: string;
   licenseExpiry: string; photos: string[]; office: string; falLicense: string; whatsapp: boolean;
 };

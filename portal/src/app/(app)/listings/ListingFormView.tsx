@@ -3,12 +3,13 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ACCESS_LABELS, api, ApiError, parseLocation, type Listing, type ListingForm, type Marketer } from "@/lib/api";
 import { MAX_LISTING_PHOTOS } from "@/lib/adImport";
+import { PRICE_TYPES, type PriceType } from "@/lib/price";
 import { OwnerBox } from "./OwnerBox";
 
 const EMPTY: ListingForm = {
   title: "", district: "", propertyType: "", purpose: "SALE", price: 0, areaSqm: null, rooms: null,
   adLicense: "", licenseExpiry: "", vacant: true, marketerId: null, latitude: null, longitude: null,
-  videoUrl: null, photoUrls: [], description: null, sourceUrl: null,
+  videoUrl: null, photoUrls: [], description: null, sourceUrl: null, priceType: "FIXED", limitPrice: null,
 };
 
 /**
@@ -47,6 +48,8 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
 
   const set = <K extends keyof ListingForm>(k: K, v: ListingForm[K]) => setF((x) => ({ ...x, [k]: v }));
 
+  const type: PriceType = f.purpose === "RENT" ? "FIXED" : f.priceType ?? "FIXED";
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -65,7 +68,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
           return;
         }
       }
-      const body = { ...f, latitude: p?.lat ?? null, longitude: p?.lng ?? null, videoUrl: f.videoUrl || null };
+      const body = { ...f, priceType: type, limitPrice: type === "BID" ? f.limitPrice : null, latitude: p?.lat ?? null, longitude: p?.lng ?? null, videoUrl: f.videoUrl || null };
       if (id) {
         await api(`/listings/${id}`, { method: "PUT", json: body });
         await api(`/listings/${id}/access`, { method: "PUT", json: access });
@@ -129,7 +132,11 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         <label className="f" htmlFor="ptype">نوع العقار<input id="ptype" type="text" required value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)} /></label>
         <label className="f" htmlFor="purpose">الغرض
           <select id="purpose" value={f.purpose} onChange={(e) => set("purpose", e.target.value as "SALE" | "RENT")}><option value="SALE">بيع</option><option value="RENT">إيجار</option></select></label>
-        <label className="f" htmlFor="price">السعر (ريال{f.purpose === "RENT" ? " سنوياً" : ""})<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
+        {f.purpose === "SALE" && <label className="f" htmlFor="pricetype">نوع السعر
+          <select id="pricetype" value={type} onChange={(e) => set("priceType", e.target.value as PriceType)}>
+            {PRICE_TYPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>}
+        <label className="f" htmlFor="price">{type === "BID" ? "السوم الحالي (ريال)" : type === "FINAL" ? "الحد (ريال)" : `السعر (ريال${f.purpose === "RENT" ? " سنوياً" : ""})`}<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
+        {type === "BID" && <label className="f" htmlFor="limit">حد المالك، لك أنت فقط (ريال)<input id="limit" type="number" min={1} value={f.limitPrice ?? ""} onChange={(e) => set("limitPrice", e.target.value ? Number(e.target.value) : null)} /></label>}
         <label className="f" htmlFor="area">المساحة (م²)<input id="area" type="number" min={1} value={f.areaSqm ?? ""} onChange={(e) => set("areaSqm", e.target.value ? Number(e.target.value) : null)} /></label>
         <label className="f" htmlFor="rooms">الغرف<input id="rooms" type="number" min={0} value={f.rooms ?? ""} onChange={(e) => set("rooms", e.target.value ? Number(e.target.value) : null)} /></label>
         <label className="f" htmlFor="license">رقم ترخيص الإعلان<input id="license" type="text" className="mono" required pattern="7\d{9}" inputMode="numeric" autoComplete="off" value={f.adLicense} disabled={!!id} onChange={(e) => { set("adLicense", e.target.value.replace(/\D/g, "")); setSameLicense(null); }} /></label>

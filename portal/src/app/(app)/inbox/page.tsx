@@ -14,6 +14,7 @@ export default function InboxPage() {
 function Inbox() {
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [number, setNumber] = useState("");
   const [list, setList] = useState<Conversation[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -48,7 +49,9 @@ function Inbox() {
 
   const conv = list.find((c) => c.id === active);
   const needle = q.trim();
-  const shown = needle ? list.filter((c) => (c.name ?? "").includes(needle) || c.waId.includes(needle) || (c.lastBody ?? "").includes(needle)) : list;
+  const numbers = [...new Map(list.filter((c) => c.numberId).map((c) => [c.numberId!, c.numberLabel ?? "واتساب"]))];
+  const mine = number ? list.filter((c) => c.numberId === number) : list;
+  const shown = needle ? mine.filter((c) => (c.name ?? "").includes(needle) || c.waId.includes(needle) || (c.lastBody ?? "").includes(needle)) : mine;
 
   async function toggleAgent() {
     if (!conv) return;
@@ -76,6 +79,12 @@ function Inbox() {
       <div className="inbox with-side">
         <div className="list">
           <input className="search" type="search" aria-label="بحث في المحادثات" placeholder="بحث بالاسم أو الرقم أو النص" value={q} onChange={(e) => setQ(e.target.value)} />
+          {numbers.length > 1 && (
+            <select className="numpick" aria-label="رقم واتساب" value={number} onChange={(e) => setNumber(e.target.value)}>
+              <option value="">كل الأرقام</option>
+              {numbers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          )}
           {list.length === 0 && <p className="small muted" style={{ padding: 14 }}>لا محادثات بعد. تظهر هنا رسائل العملاء فور وصولها.</p>}
           {shown.map((c) => (
             <button key={c.id} className="item" aria-current={c.id === active} onClick={() => setActive(c.id)}>
@@ -84,6 +93,7 @@ function Inbox() {
                 <span className={`pill ${c.agentActive ? "p-acc" : "p-ok"}`}>{c.agentActive ? "يرد الوكيل" : "المكتب يرد"}</span>
               </span>
               <span className="last">{c.lastBody ?? ""}</span>
+              {numbers.length > 1 && !number && c.numberLabel && <span className="onnumber">{c.numberLabel}</span>}
             </button>
           ))}
         </div>
@@ -91,7 +101,7 @@ function Inbox() {
           {conv ? (
             <>
               <div className="thread-head">
-                <div><b>{conv.name || "عميل"}</b> <span className="mono small muted">{conv.waId}</span></div>
+                <div><b>{conv.name || "عميل"}</b> <span className="mono small muted">{conv.waId}</span>{numbers.length > 1 && conv.numberLabel && <span className="small muted"> على {conv.numberLabel}</span>}</div>
                 <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تولَّ المحادثة" : "أعدها للوكيل"}</button>
               </div>
               <div className="msgs">

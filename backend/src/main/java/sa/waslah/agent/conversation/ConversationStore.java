@@ -53,18 +53,27 @@ public class ConversationStore {
                 .query(UUID.class).single();
     }
 
-    /** Creates or updates the conversation for a contact. Pass lastInboundAt only for customer messages. */
+    /**
+     * Creates or updates the conversation for a contact. Pass lastInboundAt only for customer messages. A customer who
+     * writes to several of the office's numbers has one conversation: replies go out from the number they wrote to last
+     * (WhatsApp's 24-hour window belongs to that number), and a marketer writing from another one does not move it. The
+     * first number is remembered, to credit it with the customer.
+     */
     public ConversationRef upsertConversation(UUID officeId, UUID contactId, UUID waAccountId, Instant messageAt, boolean inbound) {
         Timestamp at = Timestamp.from(messageAt);
         return jdbc.sql("""
-                insert into conversations (id, office_id, contact_id, wa_account_id, last_inbound_at, last_message_at)
-                values (?, ?, ?, ?::uuid, ?::timestamptz, ?)
+                insert into conversations (id, office_id, contact_id, wa_account_id, first_wa_account_id, last_inbound_at, last_message_at)
+                values (?, ?, ?, ?::uuid, ?::uuid, ?::timestamptz, ?)
                 on conflict (office_id, contact_id) do update set
-                    wa_account_id   = coalesce(excluded.wa_account_id, conversations.wa_account_id),
+                    wa_account_id   = case when conversations.wa_account_id is null
+                                             or excluded.last_inbound_at >= coalesce(conversations.last_inbound_at, '-infinity')
+                                           then coalesce(excluded.wa_account_id, conversations.wa_account_id)
+                                           else conversations.wa_account_id end,
+                    first_wa_account_id = coalesce(conversations.first_wa_account_id, excluded.first_wa_account_id),
                     last_inbound_at = greatest(conversations.last_inbound_at, excluded.last_inbound_at),
                     last_message_at = greatest(conversations.last_message_at, excluded.last_message_at)
                 returning id, wa_account_id, last_inbound_at, agent_paused_until""")
-                .params(UUID.randomUUID(), officeId, contactId, waAccountId, inbound ? at : null, at)
+                .params(UUID.randomUUID(), officeId, contactId, waAccountId, waAccountId, inbound ? at : null, at)
                 .query((rs, n) -> new ConversationRef(
                         rs.getObject("id", UUID.class),
                         rs.getObject("wa_account_id", UUID.class),
@@ -129,8 +138,10 @@ public class ConversationStore {
         return jdbc.sql("""
                 select c.id, k.wa_id, k.profile_name, c.last_message_at, c.last_inbound_at, c.agent_paused_until,
                        (select m.body from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_body,
-                       (select m.sender from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_sender
+                       (select m.sender from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_sender,
+                       a.id as number_id, coalesce(a.label, a.display_phone) as number_label
                 from conversations c join contacts k on k.id = c.contact_id
+                left join wa_accounts a on a.id = c.wa_account_id
                 order by c.last_message_at desc nulls last
                 limit ?""")
                 .param(limit)
@@ -146,6 +157,8 @@ public class ConversationStore {
                     m.put("takenOver", paused != null && paused.equals(TAKEN_OVER));
                     m.put("lastBody", rs.getString("last_body"));
                     m.put("lastSender", rs.getString("last_sender"));
+                    m.put("numberId", rs.getObject("number_id", UUID.class));
+                    m.put("numberLabel", rs.getString("number_label"));
                     return m;
                 })
                 .list();

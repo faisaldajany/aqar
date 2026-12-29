@@ -58,7 +58,7 @@ public class OutboundMessageService {
             throw ApiException.conflict("no_whatsapp", "لا يوجد رقم واتساب مربوط بهذه المحادثة.");
         }
         WaAccounts.Account account = accounts.byId(conv.waAccountId())
-                .orElseThrow(() -> ApiException.conflict("no_whatsapp", "رقم واتساب غير مربوط."));
+                .orElseThrow(() -> ApiException.conflict("number_disconnected", "الرقم الذي راسلكم عليه هذا العميل لم يعد مربوطا. إذا كتب لكم على رقم آخر تقدرون تردون عليه"));
 
         // Send first: if Meta rejects, nothing is stored as sent.
         String wamid = client.sendText(accounts.credentials(account), conv.waId(), text.trim());
@@ -93,7 +93,7 @@ public class OutboundMessageService {
             return storeSandbox(conversationId, type, description, mediaRef, Sender.AGENT, now);
         }
         WaAccounts.Account account = accounts.byId(conv.waAccountId())
-                .orElseThrow(() -> ApiException.conflict("no_whatsapp", "رقم واتساب غير مربوط."));
+                .orElseThrow(() -> ApiException.conflict("number_disconnected", "الرقم الذي راسلكم عليه هذا العميل لم يعد مربوطا. إذا كتب لكم على رقم آخر تقدرون تردون عليه"));
         String wamid = send.apply(accounts.credentials(account), conv.waId());
         return tx.execute(s -> {
             UUID id = store.insertMessage(account.officeId(), conversationId, wamid, "OUT", Sender.AGENT, type,

@@ -147,9 +147,10 @@ public class HandoffRouting {
     private void alertMarketer(UUID waAccountId, MarketerStore.Marketer m, String customer, String summary) {
         if (waAccountId == null) return;
         try {
-            Optional<WaTemplates.Resolved> t = templates.resolve(waAccountId, WaTemplates.Kind.HANDOFF);
+            WaAccounts.Account acct = accounts.forTemplates(waAccountId).orElse(null);
+            if (acct == null) return;
+            Optional<WaTemplates.Resolved> t = templates.resolve(acct.id(), WaTemplates.Kind.HANDOFF);
             if (t.isEmpty()) return;
-            WaAccounts.Account acct = accounts.byId(waAccountId).orElseThrow();
             outbound.client().sendTemplate(accounts.credentials(acct), m.waPhone(), t.get().name(), t.get().language(),
                     List.of(customer, summary.replaceAll("\\s+", " ").trim()));
         } catch (RuntimeException e) {

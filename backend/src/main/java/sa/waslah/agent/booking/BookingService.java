@@ -92,11 +92,16 @@ public class BookingService {
     // ---- slots -----------------------------------------------------------------------------
 
     public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, String mode, LocalDate date, Instant now) {
+        return slots(officeId, listingId, mode, date, now, null);
+    }
+
+    /** @param conversationId whose marketer the slots are for, when the customer's number belongs to one */
+    public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, String mode, LocalDate date, Instant now, UUID conversationId) {
         ListingStore.Listing l = listing(listingId);
         BookingSettings s = settings.get(officeId);
         boolean self = SELF_VISIT.equals(mode);
         if (self) checkSelfVisitAllowed(s, l, null);
-        UUID marketer = self ? null : marketerFor(l).id();
+        UUID marketer = self ? null : marketerFor(l, conversationId).id();
         Instant to = now.plus(Duration.ofDays(15));
         return SlotEngine.free(s, self, now, bookings.busy(marketer, l.id(), now, to), date, 7, 6);
     }
@@ -109,7 +114,7 @@ public class BookingService {
         BookingSettings s = settings.get(officeId);
         boolean self = SELF_VISIT.equals(mode);
         if (self) checkSelfVisitAllowed(s, l, conversationId);
-        MarketerStore.Marketer m = marketerFor(l);
+        MarketerStore.Marketer m = marketerFor(l, conversationId);
 
         List<SlotEngine.Slot> free = SlotEngine.free(s, self, now,
                 bookings.busy(self ? null : m.id(), l.id(), now, now.plus(Duration.ofDays(15))),
@@ -253,9 +258,10 @@ public class BookingService {
             return false;
         }
         try {
-            java.util.Optional<WaTemplates.Resolved> template = templates.resolve(conv.waAccountId(), templateOutsideWindow);
+            WaAccounts.Account a = accounts.forTemplates(conv.waAccountId()).orElse(null);
+            if (a == null) return false;
+            java.util.Optional<WaTemplates.Resolved> template = templates.resolve(a.id(), templateOutsideWindow);
             if (template.isEmpty()) return false;
-            WaAccounts.Account a = accounts.byId(conv.waAccountId()).orElseThrow();
             List<String> params = templateParams.stream().map(p -> p == null ? "" : p.replaceAll("\\s+", " ").trim()).toList();
             String wamid = whatsapp.sendTemplate(accounts.credentials(a), conv.waId(), template.get().name(),
                     template.get().language(), params);
@@ -287,10 +293,11 @@ public class BookingService {
         }
     }
 
-    private MarketerStore.Marketer marketerFor(ListingStore.Listing l) {
+    /** The listing's own marketer, else the one the customer's number belongs to, else who covers the district. */
+    private MarketerStore.Marketer marketerFor(ListingStore.Listing l, UUID conversationId) {
         Optional<MarketerStore.Marketer> m = l.marketerId() != null ? marketers.find(l.marketerId()).filter(MarketerStore.Marketer::active)
                 : Optional.empty();
-        return m.or(() -> marketers.forDistrict(l.district()))
+        return m.or(() -> marketers.ofNumber(conversationId)).or(() -> marketers.forDistrict(l.district()))
                 .orElseThrow(() -> new BookingRefused("no_marketer", "لا يوجد مسوّق مسجّل لدى المكتب؛ حوّل العميل للمكتب."));
     }
 

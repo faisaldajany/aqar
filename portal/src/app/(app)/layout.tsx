@@ -12,6 +12,7 @@ import { demoOn, stopDemo } from "@/lib/demo";
 
 const NAV: { href: string; label: string; icon: string; group: "work" | "setup" }[] = [
   { href: "/dashboard", label: "الرئيسية", icon: "home", group: "work" },
+  { href: "/analytics", label: "التحليلات", icon: "chart", group: "work" },
   { href: "/inbox", label: "المحادثات", icon: "chat", group: "work" },
   { href: "/customers", label: "العملاء", icon: "person", group: "work" },
   { href: "/handoffs", label: "التحويلات", icon: "handoff", group: "work" },
@@ -20,7 +21,7 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/listings", label: "العقارات", icon: "building", group: "setup" },
   { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
-  { href: "/whatsapp", label: "ربط واتساب", icon: "phone", group: "setup" },
+  { href: "/whatsapp", label: "أرقام واتساب", icon: "phone", group: "setup" },
   { href: "/billing", label: "الاشتراك", icon: "card", group: "setup" },
   { href: "/settings", label: "الإعدادات", icon: "gear", group: "setup" },
 ];
@@ -64,7 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const status = !me.whatsapp.connected ? { text: "واتساب غير مربوط", ok: false }
-    : me.whatsapp.verifiedName === "مكتب تجريبي" ? { text: "واتساب تجريبي", ok: false } : { text: "واتساب مربوط", ok: true };
+    : me.whatsapp.verifiedName === "مكتب تجريبي" ? { text: "واتساب تجريبي", ok: false } : { text: (me.whatsapp.numbers ?? 1) > 1 ? `${me.whatsapp.numbers} أرقام مربوطة`.replace("2 أرقام مربوطة", "رقمين مربوطة") : "واتساب مربوط", ok: true };
 
   return (
     <SessionContext.Provider value={{ me, refresh }}>

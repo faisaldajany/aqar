@@ -201,7 +201,8 @@ public class OpsController {
             // Where the office is in the WhatsApp setup, for support calls ("I'm stuck at…").
             o.put("waSetup", waSetup.state());
             o.put("waAccounts", jdbc.sql("""
-                            select phone_number_id, waba_id, display_phone, verified_name, connected_at from wa_accounts
+                            select phone_number_id, waba_id, display_phone, verified_name, connected_at, label, is_main from wa_accounts
+                            where disconnected_at is null
                             order by connected_at""")
                     .query((rs, n) -> {
                         Map<String, Object> a = new LinkedHashMap<>();
@@ -210,6 +211,8 @@ public class OpsController {
                         a.put("displayPhone", rs.getString(3));
                         a.put("verifiedName", rs.getString(4));
                         a.put("connectedAt", iso(rs.getTimestamp(5)));
+                        a.put("label", rs.getString(6));
+                        a.put("main", rs.getBoolean(7));
                         return a;
                     }).list());
         });
@@ -534,7 +537,7 @@ public class OpsController {
         return TenantContext.call(office, () -> jdbc.sql("""
                         select o.name, o.fal_license, o.fal_status, o.fal_note, o.subscription_status, o.plan, o.billing_cycle,
                                o.trial_ends_at, o.paid_until, o.created_at, o.suspended_at, o.suspended_reason, o.owner_phone,
-                               (select count(*) from wa_accounts) as wa, (select count(*) from listings) as listings,
+                               (select count(*) from wa_accounts where disconnected_at is null) as wa, (select count(*) from listings) as listings,
                                (select code from promo_codes p where p.id = o.promo_code_id) as promo
                         from offices o""")
                 .query((rs, n) -> {

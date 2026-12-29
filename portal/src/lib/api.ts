@@ -91,7 +91,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 export type Me = {
   user: { id: string; email: string; fullName: string; role: string; emailVerified?: boolean };
   office: { id: string; name: string; falLicense: string; status: string };
-  whatsapp: { connected: boolean; displayPhone?: string; verifiedName?: string; coexistence?: boolean; status?: string };
+  whatsapp: { connected: boolean; displayPhone?: string; verifiedName?: string; coexistence?: boolean; status?: string; numbers?: number };
 };
 
 export type Conversation = {
@@ -104,6 +104,23 @@ export type Conversation = {
   takenOver: boolean;
   lastBody: string | null;
   lastSender: string | null;
+  /** The office's number replies go out from. */
+  numberId: string | null;
+  numberLabel: string | null;
+};
+
+export type WaNumber = {
+  id: string; displayPhone: string | null; verifiedName: string | null; label: string | null; marketerId: string | null; marketer: string | null;
+  main: boolean; coexistence: boolean; connectedAt: string; templatesApproved: number; customers30d: number; lastMessageAt: string | null;
+};
+export type WaNumbers = { limit: number; planName: string; templatesTotal: number; numbers: WaNumber[] };
+
+/** Each step includes the ones after it. */
+export type Funnel = { customers: number; serious: number; viewings: number; deals: number; value: number };
+export type Analytics = {
+  days: 7 | 30 | 90; funnel: Funnel; previous: Funnel; numbers: (Funnel & { id: string; name: string; phone: string | null; connected: boolean })[];
+  lostReasons: { reason: string | null; count: number }[]; hoursToViewing: number | null; daysToDeal: number | null;
+  gaps: { district: string; type: string; purpose: "SALE" | "RENT"; customers: number; budget: number | null; cheapest: number | null }[];
 };
 
 export type Message = {

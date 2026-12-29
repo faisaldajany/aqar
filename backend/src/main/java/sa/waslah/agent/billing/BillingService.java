@@ -84,6 +84,11 @@ public class BillingService {
             throw ApiException.conflict("too_many_marketers",
                     "باقة " + plan.arabicName + " تسمح بـ " + plan.marketers + " مسوّقين. عطّل بعض المسوّقين أولاً.");
         }
+        int numbers = jdbc.sql("select count(*) from wa_accounts where disconnected_at is null").query(Integer.class).single();
+        if (numbers > plan.whatsappNumbers) {
+            throw ApiException.conflict("too_many_numbers", "عندك " + numbers + " أرقام واتساب مربوطة، وباقة " + plan.arabicName
+                    + (plan.whatsappNumbers == 1 ? " فيها رقم واحد" : " فيها " + plan.whatsappNumbers) + ". افصل الأرقام الزائدة أولا من صفحة ربط واتساب");
+        }
         BigDecimal price = "ANNUAL".equals(cycle) ? plan.annualSar : plan.monthlySar;
         long gross = halalas(price);
         Optional<PromoService.Applied> promo = promos.current();

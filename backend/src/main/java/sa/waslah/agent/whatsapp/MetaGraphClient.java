@@ -58,6 +58,13 @@ public class MetaGraphClient {
                 .retrieve().body(JsonNode.class));
     }
 
+    /** Stops this account's webhooks reaching us. */
+    public void unsubscribeApp(String wabaId, String token) {
+        call(() -> http.delete().uri("/{waba}/subscribed_apps", wabaId)
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve().body(JsonNode.class));
+    }
+
     public PhoneInfo phoneInfo(String phoneNumberId, String token) {
         JsonNode res = call(() -> http.get()
                 .uri(b -> b.path("/{id}").queryParam("fields", "display_phone_number,verified_name").build(phoneNumberId))

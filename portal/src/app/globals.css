@@ -475,3 +475,28 @@ html:has(#home) { scroll-behavior: smooth; }
 .demo .btn:not(.primary) { background: none; color: #fff; border-color: rgb(255 255 255 / .35); }
 .demo :focus-visible { outline-color: #fff; }
 @media (prefers-color-scheme: dark) { .demo { box-shadow: inset 0 0 0 1px var(--line); } }
+
+/* the office's WhatsApp numbers */
+.numlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.numlist > li { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.numhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 20px; }
+.numfacts { display: flex; flex-wrap: wrap; gap: 10px 44px; margin: 0; }
+.numfacts dt { color: var(--muted); font-size: .82rem; } .numfacts dd { margin: 0; font-weight: 600; }
+.numpick { border-width: 0 0 1px !important; border-radius: 0 !important; }
+.onnumber { display: block; font-size: .76rem; color: var(--muted); }
+
+/* analytics */
+.analytics { display: flex; flex-direction: column; gap: 18px; transition: opacity .2s; }
+.analytics h2 { margin-bottom: 14px; }
+.funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.funnel li { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 3em 11em 4.5em; align-items: center; gap: 4px 16px; }
+.fn-bar { display: block; height: 30px; }
+.fn-bar i { display: block; height: 100%; border-radius: 6px; background: var(--viz-1); }
+.funnel b { font: 500 1.35rem/1.3 var(--f-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .funnel li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .fn-bar { grid-column: 1 / -1; grid-row: 2; height: 14px; }
+  .funnel li > .muted { grid-column: 1 / -1; grid-row: 3; }
+}
+.analytics td:first-child { min-width: 10.5em; } .analytics td.num, .analytics td .mono { white-space: nowrap; }
+.analytics .barlist li { grid-template-columns: minmax(9em, 16em) minmax(0, 1fr); }

@@ -185,6 +185,7 @@ function BillingView() {
                 <li>{fmt(p.includedConversations)} محادثة بالشهر</li>
                 <li>بعد الحد: {p.overageSar == null ? "يحول لك المحادثات الجديدة" : `${p.overageSar} ريال للمحادثة`}</li>
                 <li>{p.marketers === 1 ? "موظف واحد يستلم العملاء" : `حتى ${p.marketers} موظفين يستلمون العملاء`}</li>
+                <li>{p.whatsappNumbers === 1 ? "رقم واتساب واحد" : `حتى ${p.whatsappNumbers} أرقام واتساب`}</li>
                 <li>حجز المعاينة والتذكير، وتقرير يومي على جوالك</li>
                 <li>بلا رسوم تأسيس وبلا عقد</li>
               </ul>

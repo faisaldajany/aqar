@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { Notice } from "@/lib/errors";
 import { ErrorNote } from "@/components/Form";
 import { useSession } from "../session";
+import { Numbers } from "./Numbers";
 import { TemplateStatus, type TemplateRow } from "@/components/TemplateStatus";
 import { FirstMessageStep, WhatsAppSetupGuide, type WaSetup } from "@/components/WhatsAppSetup";
 
@@ -109,6 +110,7 @@ export default function WhatsAppPage() {
     setError(null);
     try {
       await api("/whatsapp/connect", { method: "POST", json: { code, ...info.current } });
+      info.current = { coexistence: true };
       await refresh();
     } catch (e) {
       setError(e);
@@ -139,11 +141,10 @@ export default function WhatsAppPage() {
   if (me.whatsapp.connected) {
     return (
       <>
-        <div className="card">
-          <h1>رقم واتساب مربوط</h1>
-          <p><span className="mono">{me.whatsapp.displayPhone}</span> · {me.whatsapp.verifiedName}</p>
-          <p className="small muted">يبقى المسوّقون يردون من تطبيق واتساب للأعمال، ويتوقف الوكيل في أي محادثة يرد فيها أحدهم.</p>
-        </div>
+        {/* Counted again after Meta's window closes on another number. */}
+        <Numbers key={me.whatsapp.numbers} onChanged={refresh}
+          add={<button type="button" className="btn primary" disabled={busy || !config} onClick={() => (config?.mode === "mock" ? void finish(null) : connectWithMeta())}>{busy ? "جار الربط…" : "أضف رقم"}</button>} />
+        {error != null && <ErrorNote error={error} />}
         {setup && <FirstMessageStep state={setup} />}
         <TemplateStatus rows={templates} busy={syncing} onSync={syncTemplates} />
       </>

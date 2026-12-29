@@ -1,0 +1,42 @@
+package sa.waslah.agent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** Rules that have one home. Writing one again somewhere else fails here, with the name of the class to use. */
+class OnePlaceTest {
+
+    static List<String> filesWith(String text) throws IOException {
+        try (Stream<Path> all = Files.walk(Path.of("src/main/java"))) {
+            return all.filter(p -> p.toString().endsWith(".java")).filter(p -> {
+                try {
+                    return Files.readString(p).contains(text);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }).map(p -> p.getFileName().toString()).toList();
+        }
+    }
+
+    @Test
+    void theRiyadhClock() throws IOException {
+        assertThat(filesWith("ZoneId.of(\"Asia/Riyadh\")")).as("use Riyadh.ZONE").isEmpty();
+        assertThat(filesWith("LocalDate.now()")).as("the server's date is UTC: use Riyadh.today()").isEmpty();
+    }
+
+    @Test
+    void theListOfOffices() throws IOException {
+        assertThat(filesWith("select distinct office_id from users")).as("use Offices.each or Offices.ids").containsExactly("Offices.java");
+    }
+
+    @Test
+    void whatCustomersMayBeShown() throws IOException {
+        assertThat(filesWith(".licenseValid(")).as("use Listing.available()").isEmpty();
+    }
+}

@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import sa.waslah.agent.common.Riyadh;
 
 /** Listings under the current office (RLS). Search returns only active listings with a valid ad license. */
 @Repository
@@ -28,6 +29,19 @@ public class ListingStore {
 
         public boolean hasLocation() {
             return latitude != null && longitude != null;
+        }
+
+        public boolean active() {
+            return "ACTIVE".equals(status);
+        }
+
+        /** What customers may be shown: on the market, and its ad license not over. */
+        public boolean available() {
+            return active() && licenseValid(Riyadh.today());
+        }
+
+        public PriceType pricing() {
+            return PriceType.of(priceType);
         }
 
         public boolean licenseValid(LocalDate today) {

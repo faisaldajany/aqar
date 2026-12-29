@@ -3,8 +3,6 @@ package sa.waslah.agent.agent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +19,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
@@ -41,7 +40,6 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 public class AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
-    private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     private final WaslahProperties props;
     private final AgentBrain brain;
@@ -155,7 +153,7 @@ public class AgentService {
             alerts.raise(e.officeId(), "AGENT_STOPPED", null, state.suspendedAt() != null
                             ? "الوكيل متوقف لأن حساب المكتب موقوف من فريق حداء، ورسائل العملاء تنتظر ردكم في واتساب المكتب. تواصل مع الدعم: support@hidaaco.com"
                             : "الوكيل متوقف لأن الاشتراك غير فعّال، ورسائل العملاء تنتظر ردكم في المحادثات. فعّل الاشتراك من صفحة الاشتراك.",
-                    "stopped-" + LocalDate.now(RIYADH));
+                    "stopped-" + Riyadh.today());
             return;
         }
         List<Msg> history = recent(e.conversationId(), props.agent().historyLimit());
@@ -186,7 +184,7 @@ public class AgentService {
             send(e.conversationId(), AgentPrompt.VOICE_NOTE_REPLY);
             alerts.raise(e.officeId(), "VOICE_NOTE", e.conversationId(),
                     "عميل أرسل رسالة صوتية لم يفهمها حداء، وطلب منه يعيدها أو يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب",
-                    "voice-" + e.conversationId() + "-" + LocalDate.now(RIYADH));
+                    "voice-" + e.conversationId() + "-" + Riyadh.today());
             recordRun(e, "none", heard, 0, json.createArrayNode(), "voice_note", null);
             return;
         }
@@ -212,7 +210,7 @@ public class AgentService {
 
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
                 .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
-        AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, LocalDate.now(RIYADH), facts), turns, tools, prior);
+        AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, Riyadh.today(), facts), turns, tools, prior);
         boolean firstReply = history.stream().noneMatch(m -> "AGENT".equals(m.sender()));
         send(e.conversationId(), AgentPrompt.withIntro(out.reply(), firstReply, officeName, fal));
 
@@ -312,7 +310,7 @@ public class AgentService {
      */
     private boolean limited(InboundMessageEvent e, List<Msg> history) {
         if (plans.mustHandOver(e.conversationId())) {
-            String month = LocalDate.now(RIYADH).toString().substring(0, 7);
+            String month = Riyadh.today().toString().substring(0, 7);
             alerts.raise(e.officeId(), "PLAN_LIMIT", null,
                     "وصلت حد محادثات باقة البداية هذا الشهر، فصار حداء يحوّل لك المحادثات الجديدة. رقِّ الباقة ليكمل الرد عنك.",
                     "plan-limit-" + month);
@@ -322,7 +320,7 @@ public class AgentService {
         }
         int cap = props.agent().dailyReplyCap();
         if (cap > 0 && plans.repliesTodayInConversation(e.conversationId()) >= cap) {
-            String key = "cap-" + e.conversationId() + "-" + LocalDate.now(RIYADH);
+            String key = "cap-" + e.conversationId() + "-" + Riyadh.today();
             if (alerts.raise(e.officeId(), "REPLY_CAP", e.conversationId(),
                     "عميل تجاوز " + cap + " رداً آلياً اليوم؛ توقف الوكيل في محادثته حتى الغد.", key)) {
                 handoffQuietly(e, "تجاوز العميل الحد اليومي للردود الآلية (" + cap + "). راجع المحادثة.");

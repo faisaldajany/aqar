@@ -6,7 +6,6 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
@@ -21,7 +20,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
@@ -36,7 +37,6 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 public class OwnerReports {
 
     private static final Logger log = LoggerFactory.getLogger(OwnerReports.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     /** How long after a report a message from that phone counts as an answer to it. */
     static final Duration ANSWER = Duration.ofHours(72);
 
@@ -61,6 +61,7 @@ public class OwnerReports {
     record Owned(UUID id, String title, String ownerName) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final WaAccounts accounts;
     private final WhatsAppClient whatsapp;
@@ -68,8 +69,9 @@ public class OwnerReports {
     private final Subscription subscription;
     private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public OwnerReports(JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription,
+    public OwnerReports(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription,
             sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.accounts = accounts;
@@ -79,18 +81,11 @@ public class OwnerReports {
     }
 
     /** Cloud Scheduler: the daily-report job. */
-    @Scheduled(cron = "0 5 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 5 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        ZonedDateTime now = ZonedDateTime.now(RIYADH);
+        ZonedDateTime now = Riyadh.now();
         if (now.getDayOfWeek() != DayOfWeek.SUNDAY || now.getHour() < 10 || now.getHour() >= 20) return;
-        // The offices table shows nothing outside an office, so the list comes from users.
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> weekly(now.toLocalDate()));
-            } catch (RuntimeException e) {
-                log.warn("Owner reports failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Owner reports", office -> weekly(now.toLocalDate()));
     }
 
     /** Sends this week's reports not sent yet. Returns how many went out. */
@@ -117,7 +112,7 @@ public class OwnerReports {
                         select exists(select 1 from owner_reports where owner_phone = ? and status = 'SENT'
                                       and created_at > now() - interval '20 hours')""").param(phone).query(Boolean.class).single();
         if (today) throw ApiException.conflict("sent_today", "وصل المالك تقرير اليوم. أرسل التالي غدا");
-        return deliver(phone, build(phone), week(LocalDate.now(RIYADH)), true);
+        return deliver(phone, build(phone), week(Riyadh.today()), true);
     }
 
     static LocalDate week(LocalDate day) {

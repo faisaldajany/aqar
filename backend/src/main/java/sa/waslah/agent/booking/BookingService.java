@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
@@ -118,7 +119,7 @@ public class BookingService {
 
         List<SlotEngine.Slot> free = SlotEngine.free(s, self, now,
                 bookings.busy(self ? null : m.id(), l.id(), now, now.plus(Duration.ofDays(15))),
-                start.atZone(SlotEngine.RIYADH).toLocalDate(), 1, 100);
+                start.atZone(Riyadh.ZONE).toLocalDate(), 1, 100);
         SlotEngine.Slot slot = free.stream().filter(x -> x.start().equals(start)).findFirst()
                 .orElseThrow(() -> new BookingRefused("slot_unavailable",
                         "هذا الموعد غير متاح. استدعِ get_viewing_slots واعرض على العميل المواعيد المتاحة."));
@@ -204,9 +205,9 @@ public class BookingService {
 
     private void confirm(UUID officeId, BookingStore.Booking b, ListingStore.Listing l, BookingSettings s, String method, String code) {
         boolean self = SELF_VISIT.equals(b.mode());
-        LocalDate today = LocalDate.now(SlotEngine.RIYADH);
-        ZonedDateTime start = b.startsAt().atZone(SlotEngine.RIYADH);
-        ZonedDateTime end = b.endsAt().atZone(SlotEngine.RIYADH);
+        LocalDate today = Riyadh.today();
+        ZonedDateTime start = b.startsAt().atZone(Riyadh.ZONE);
+        ZonedDateTime end = b.endsAt().atZone(Riyadh.ZONE);
         Map<String, String> v = new HashMap<>();
         v.put("العميل", b.customerName() == null || b.customerName().isBlank() ? "حياك الله" : b.customerName());
         v.put("العقار", l.title());
@@ -304,7 +305,7 @@ public class BookingService {
     private ListingStore.Listing listing(UUID id) {
         ListingStore.Listing l = listings.find(id)
                 .orElseThrow(() -> new BookingRefused("no_listing", "العقار غير موجود؛ استخدم معرّفاً من search_listings."));
-        if (!"ACTIVE".equals(l.status()) || !l.licenseValid(LocalDate.now(SlotEngine.RIYADH))) {
+        if (!l.available()) {
             throw new BookingRefused("listing_unavailable", "العقار غير متاح للحجز حالياً.");
         }
         return l;

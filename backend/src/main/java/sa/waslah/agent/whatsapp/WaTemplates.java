@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.report.ReportProperties;
 import sa.waslah.agent.tenant.TenantContext;
@@ -160,7 +161,7 @@ public class WaTemplates {
     }
 
     /** Every 3 hours (Cloud Scheduler calls /internal/jobs/templates when scaled to zero). */
-    @Scheduled(cron = "0 20 */3 * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 20 */3 * * *", zone = Riyadh.ID)
     public void syncAll() {
         for (UUID office : jdbc.sql("select distinct office_id from wa_phone_routes").query(UUID.class).list()) {
             try {

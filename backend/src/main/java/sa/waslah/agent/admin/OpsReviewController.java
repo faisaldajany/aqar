@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
+import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -44,7 +45,6 @@ import sa.waslah.agent.tenant.TenantContext;
 public class OpsReviewController {
 
     private static final Logger log = LoggerFactory.getLogger(OpsReviewController.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final int MAX_DAYS = 92;
     static final int MAX_CONVERSATIONS = 3000;
     static final int MAX_BATCH = 5;
@@ -58,11 +58,11 @@ public class OpsReviewController {
 
     record Range(LocalDate from, LocalDate to) {
         Instant start() {
-            return from.atStartOfDay(RIYADH).toInstant();
+            return from.atStartOfDay(Riyadh.ZONE).toInstant();
         }
 
         Instant end() {
-            return to.plusDays(1).atStartOfDay(RIYADH).toInstant();
+            return to.plusDays(1).atStartOfDay(Riyadh.ZONE).toInstant();
         }
     }
 
@@ -81,13 +81,15 @@ public class OpsReviewController {
         }
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final OpsAuth ops;
     private final ConversationArchive archive;
     private final AgentReviewService reviews;
     private final ObjectMapper json;
 
-    public OpsReviewController(JdbcClient jdbc, OpsAuth ops, ConversationArchive archive, AgentReviewService reviews, ObjectMapper json) {
+    public OpsReviewController(Offices offices, JdbcClient jdbc, OpsAuth ops, ConversationArchive archive, AgentReviewService reviews, ObjectMapper json) {
+        this.offices = offices;
         this.jdbc = jdbc;
         this.ops = ops;
         this.archive = archive;
@@ -303,7 +305,7 @@ public class OpsReviewController {
                 List<String> tools = new ArrayList<>();
                 if (r != null && r.tools() != null) for (JsonNode t : r.tools()) tools.add(t.path("name").asText());
                 List<String> cells = List.of(v.office(), v.id().toString().substring(0, 8), v.customer(), String.valueOf(m.n()),
-                        TIME.format(m.at().atZone(RIYADH)), from(m.sender()), m.type(), m.text() == null ? "" : m.text(),
+                        TIME.format(m.at().atZone(Riyadh.ZONE)), from(m.sender()), m.type(), m.text() == null ? "" : m.text(),
                         r == null ? "" : r.outcome(), r == null ? "" : String.valueOf(r.latencyMs()), String.join("; ", tools),
                         r == null || r.error() == null ? "" : r.error(),
                         first ? String.join(" ", c.flags().stream().map(AgentReviewService.Flag::code).distinct().toList()) : "",
@@ -367,7 +369,7 @@ public class OpsReviewController {
     }
 
     private Range range(String from, String to) {
-        LocalDate today = LocalDate.now(RIYADH);
+        LocalDate today = Riyadh.today();
         LocalDate t, f;
         try {
             t = to == null || to.isBlank() ? today : LocalDate.parse(to);
@@ -381,7 +383,7 @@ public class OpsReviewController {
     }
 
     private List<Office> offices(UUID only) {
-        List<UUID> ids = only != null ? List.of(only) : jdbc.sql("select distinct office_id from users").query(UUID.class).list();
+        List<UUID> ids = only != null ? List.of(only) : offices.ids();
         List<Office> out = new ArrayList<>();
         for (UUID id : ids) {
             Optional<String> name = TenantContext.call(id, () -> jdbc.sql("select name from offices").query(String.class).optional());

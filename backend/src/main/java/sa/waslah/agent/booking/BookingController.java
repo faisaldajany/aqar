@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -71,9 +72,9 @@ public class BookingController {
     /** Bookings from yesterday through the next 14 days (or the given range). */
     @GetMapping("/api/bookings")
     List<BookingStore.Booking> list(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
-        LocalDate start = from != null ? from : LocalDate.now(SlotEngine.RIYADH).minusDays(1);
+        LocalDate start = from != null ? from : Riyadh.today().minusDays(1);
         LocalDate end = to != null ? to : start.plusDays(15);
-        return bookings.between(start.atStartOfDay(SlotEngine.RIYADH).toInstant(), end.atStartOfDay(SlotEngine.RIYADH).toInstant());
+        return bookings.between(start.atStartOfDay(Riyadh.ZONE).toInstant(), end.atStartOfDay(Riyadh.ZONE).toInstant());
     }
 
     @GetMapping("/api/bookings/pending")

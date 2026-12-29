@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -152,7 +153,7 @@ public class AgentKnowledgeController {
                     m.put("photos", rs.getInt(6));
                     return m;
                 }).list();
-        LocalDate soon = LocalDate.now(CustomersController.RIYADH).plusDays(14);
+        LocalDate soon = Riyadh.today().plusDays(14);
         int noInterest = 0, licence = 0, noCard = 0;
         List<String> noInterestIds = new java.util.ArrayList<>();
         for (Map<String, Object> l : active) {

@@ -3,7 +3,6 @@ package sa.waslah.agent.listing.importing;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -16,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.importing.ListingRowParser.Field;
 import sa.waslah.agent.tenant.TenantContext;
@@ -27,7 +27,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @Service
 public class ImportService {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final int PREVIEW_ROWS = 50;
 
     public static final Map<Field, String> LABELS = labels();
@@ -80,7 +79,7 @@ public class ImportService {
         Map<Field, Integer> mapping = mappingOrNull == null ? ListingRowParser.autoMap(b.table().headers()) : mappingOrNull;
         requireMapped(mapping);
         UUID office = TenantContext.require();
-        LocalDate today = LocalDate.now(RIYADH);
+        LocalDate today = Riyadh.today();
 
         // Last row wins when the same license appears twice in one file.
         Map<String, Integer> lastRowForLicense = new LinkedHashMap<>();
@@ -118,7 +117,7 @@ public class ImportService {
     }
 
     private Preview preview(UUID id, String fileName, SheetReader.Table t, Map<Field, Integer> mapping) {
-        LocalDate today = LocalDate.now(RIYADH);
+        LocalDate today = Riyadh.today();
         int ready = 0, warn = 0, bad = 0;
         List<RowResult> rows = new ArrayList<>();
         for (int i = 0; i < t.rows().size(); i++) {

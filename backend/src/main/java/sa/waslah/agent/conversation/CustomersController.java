@@ -6,7 +6,6 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -28,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -39,7 +39,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @RestController
 public class CustomersController {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final List<String> STAGES = List.of("NEW", "CONTACTED", "VIEWING", "WON", "LOST");
     static final int MAX = 3000;
 
@@ -113,7 +112,7 @@ public class CustomersController {
                     num(c.dealValue()), c.lostReason(), c.marketer(), String.valueOf(c.bookings()), day(c.createdAt()),
                     day(c.lastMessageAt()), c.notes()).map(v -> v == null ? "" : v).toList());
         }
-        String name = "hidaa-customers-" + LocalDate.now(RIYADH) + ".csv";
+        String name = "hidaa-customers-" + Riyadh.today() + ".csv";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -151,14 +150,14 @@ public class CustomersController {
     @GetMapping("/api/customers/summary")
     Map<String, Object> summary() {
         List<Customer> all = all();
-        YearMonth now = YearMonth.now(RIYADH);
+        YearMonth now = YearMonth.now(Riyadh.ZONE);
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Integer> stages = new LinkedHashMap<>();
         for (String s : STAGES) stages.put(s, (int) all.stream().filter(c -> s.equals(c.stage())).count());
         out.put("stages", stages);
         for (var e : Map.of("thisMonth", now, "lastMonth", now.minusMonths(1)).entrySet()) {
             List<Customer> won = all.stream().filter(c -> "WON".equals(c.stage()) && c.stageAt() != null
-                    && YearMonth.from(c.stageAt().atZone(RIYADH)).equals(e.getValue())).toList();
+                    && YearMonth.from(c.stageAt().atZone(Riyadh.ZONE)).equals(e.getValue())).toList();
             out.put(e.getKey(), Map.of("deals", won.size(), "value",
                     won.stream().map(Customer::dealValue).filter(v -> v != null).reduce(BigDecimal.ZERO, BigDecimal::add)));
         }
@@ -269,7 +268,7 @@ public class CustomersController {
     }
 
     private static String day(Instant t) {
-        return t == null ? null : LocalDate.ofInstant(t, RIYADH).toString();
+        return t == null ? null : LocalDate.ofInstant(t, Riyadh.ZONE).toString();
     }
 
     /** "عميل واحد", "عميلين", "5 عملاء", "12 عميلا". */

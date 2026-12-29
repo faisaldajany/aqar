@@ -6,8 +6,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +26,7 @@ import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.RateLimiter;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
 
@@ -203,7 +202,7 @@ public class ListingLinks {
     }
 
     private static boolean open(ListingStore.Listing l) {
-        return "ACTIVE".equals(l.status()) && l.licenseValid(LocalDate.now(ZoneId.of("Asia/Riyadh")));
+        return l.available();
     }
 
     private static ApiException gone() {

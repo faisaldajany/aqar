@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
@@ -41,7 +42,7 @@ class BookingFlowTest extends IntegrationTest {
     UUID office, conversation, villa, apartment;
     String phoneNumberId, customer = "966551112233";
     // A Sunday morning in the future, so default hours (Sun–Thu, Sat; 16:00–22:00) apply.
-    final Instant now = nextSunday().atTime(9, 0).atZone(SlotEngine.RIYADH).toInstant();
+    final Instant now = nextSunday().atTime(9, 0).atZone(Riyadh.ZONE).toInstant();
 
     static LocalDate nextSunday() {
         LocalDate d = LocalDate.now().plusDays(7);

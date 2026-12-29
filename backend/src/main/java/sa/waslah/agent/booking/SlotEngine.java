@@ -4,10 +4,10 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import sa.waslah.agent.common.Riyadh;
 
 /**
  * Pure slot calculation in Riyadh time. A slot is free when it is inside the office's hours for
@@ -16,7 +16,6 @@ import java.util.List;
  */
 public final class SlotEngine {
 
-    public static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final String[] DAY_NAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
 
     public record Interval(Instant start, Instant end) {
@@ -38,13 +37,13 @@ public final class SlotEngine {
         LocalTime close = selfVisit ? s.selfEndTime() : s.endTime();
         int step = s.slotMinutes() + s.bufferMinutes();
         Instant earliest = now.plusSeconds(s.minLeadMinutes() * 60L);
-        LocalDate today = now.atZone(RIYADH).toLocalDate();
+        LocalDate today = now.atZone(Riyadh.ZONE).toLocalDate();
         LocalDate first = onlyDate != null ? onlyDate : today;
         int span = onlyDate != null ? 1 : daysAhead;
         for (int d = 0; d < span && out.size() < max; d++) {
             LocalDate date = first.plusDays(d);
             if (!s.days().contains(dayIndex(date.getDayOfWeek()))) continue;
-            for (ZonedDateTime t = date.atTime(open).atZone(RIYADH);
+            for (ZonedDateTime t = date.atTime(open).atZone(Riyadh.ZONE);
                  !t.toLocalTime().plusMinutes(s.slotMinutes()).isAfter(close) && t.toLocalDate().equals(date) && out.size() < max;
                  t = t.plusMinutes(step)) {
                 Instant start = t.toInstant();
@@ -66,7 +65,7 @@ public final class SlotEngine {
 
     /** "اليوم 5:00 م", "غداً الأحد 7:30 م", "الثلاثاء 28/10 4:00 م". */
     public static String label(Instant start, LocalDate today) {
-        ZonedDateTime z = start.atZone(RIYADH);
+        ZonedDateTime z = start.atZone(Riyadh.ZONE);
         LocalDate date = z.toLocalDate();
         String day = DAY_NAMES[dayIndex(date.getDayOfWeek())];
         String prefix = date.equals(today) ? "اليوم" : date.equals(today.plusDays(1)) ? "غداً " + day
@@ -80,7 +79,7 @@ public final class SlotEngine {
     }
 
     public static String dayLabel(Instant start, LocalDate today) {
-        ZonedDateTime z = start.atZone(RIYADH);
+        ZonedDateTime z = start.atZone(Riyadh.ZONE);
         LocalDate date = z.toLocalDate();
         String day = DAY_NAMES[dayIndex(date.getDayOfWeek())];
         if (date.equals(today)) return "اليوم " + day;

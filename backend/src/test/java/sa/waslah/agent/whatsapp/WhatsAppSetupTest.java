@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** The WhatsApp setup steps, from no WhatsApp Business account to the first customer message. */
@@ -61,7 +62,7 @@ class WhatsAppSetupTest extends IntegrationTest {
         assertThat(s.get("current")).isEqualTo("registered");
 
         // The registration date cannot be in the future; 7 days of use are counted from it.
-        LocalDate today = LocalDate.now(WhatsAppSetup.RIYADH);
+        LocalDate today = Riyadh.today();
         assertThatThrownBy(() -> as(() -> setup.confirm("registered", today.plusDays(1).toString(), today)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("بعد اليوم");
         s = as(() -> setup.confirm("registered", today.minusDays(2).toString(), today));
@@ -86,7 +87,7 @@ class WhatsAppSetupTest extends IntegrationTest {
     @Test
     void undoOpensTheStepAgain() {
         as(() -> setup.confirm("number", "0551234567"));
-        as(() -> setup.confirm("registered", LocalDate.now(WhatsAppSetup.RIYADH).minusDays(10).toString()));
+        as(() -> setup.confirm("registered", Riyadh.today().minusDays(10).toString()));
         Map<String, Object> s = as(() -> setup.undo("number"));
         assertThat(s.get("phone")).isNull();
         assertThat(step(s, "number").get("done")).isEqualTo(false);

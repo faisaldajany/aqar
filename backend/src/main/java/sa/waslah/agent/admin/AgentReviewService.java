@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,6 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.AgentPrompt;
 import sa.waslah.agent.agent.llm.Llm;
+import sa.waslah.agent.common.Riyadh;
 
 /**
  * Is the agent replying well? Two kinds of check on a customer conversation:
@@ -36,7 +36,6 @@ import sa.waslah.agent.agent.llm.Llm;
 @Service
 public class AgentReviewService {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final Duration SLOW = Duration.ofSeconds(20);
     static final Duration UNANSWERED_AFTER = Duration.ofMinutes(10);
     static final int LONG_REPLY = 700;
@@ -166,11 +165,11 @@ public class AgentReviewService {
                             .append(compact(call.path("args"), 300)).append(" ← ").append(toolResult(call.path("result"))).append(")\n");
                 }
             }
-            b.append('[').append(m.n()).append("] ").append(who(m)).append(" (").append(TIME.format(m.at().atZone(RIYADH))).append("): ")
+            b.append('[').append(m.n()).append("] ").append(who(m)).append(" (").append(TIME.format(m.at().atZone(Riyadh.ZONE))).append("): ")
                     .append(m.text() == null || m.text().isBlank() ? "[" + m.type() + "]" : m.text()).append('\n');
         }
         for (ConversationArchive.Handoff h : c.handoffs()) {
-            b.append("\nتحويل لمسوّق ").append(TIME.format(h.at().atZone(RIYADH))).append(": ").append(h.reason()).append('\n');
+            b.append("\nتحويل لمسوّق ").append(TIME.format(h.at().atZone(Riyadh.ZONE))).append(": ").append(h.reason()).append('\n');
         }
         return b.toString();
     }
@@ -206,7 +205,7 @@ public class AgentReviewService {
     }
 
     private String instruction(ConversationArchive.Conv c) {
-        LocalDate day = c.createdAt().atZone(RIYADH).toLocalDate();
+        LocalDate day = c.createdAt().atZone(Riyadh.ZONE).toLocalDate();
         return """
                 You review a WhatsApp conversation between a customer and the AI assistant of a real-estate brokerage office in \
                 Riyadh. Customer personal details are masked ([جوال], عميل-…). Judge only the assistant's messages (الوكيل). \

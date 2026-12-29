@@ -1,8 +1,6 @@
 package sa.waslah.agent.office;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.report.DailyReport;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -23,7 +22,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @RestController
 public class OfficeSettingsController {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record Settings(String name, String falLicense, String falStatus, String falNote, String ownerPhone,
                            boolean reportEnabled, int reportHour) {
@@ -106,14 +104,14 @@ public class OfficeSettingsController {
     /** Today's numbers so far, without sending anything. */
     @GetMapping("/api/reports/today")
     Map<String, Object> today() {
-        DailyReport.Report r = reports.build(LocalDate.now(RIYADH));
+        DailyReport.Report r = reports.build(Riyadh.today());
         return Map.of("date", r.date().toString(), "body", r.text(), "numbers", r.numbers());
     }
 
     /** Sends today's report now (to check the template reaches the owner's phone). */
     @PostMapping("/api/reports/send-now")
     Map<String, Object> sendNow() {
-        DailyReport.Report r = reports.send(TenantContext.require(), LocalDate.now(RIYADH));
+        DailyReport.Report r = reports.send(TenantContext.require(), Riyadh.today());
         return Map.of("date", r.date().toString(), "body", r.text());
     }
 

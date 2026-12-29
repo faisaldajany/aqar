@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,6 +19,7 @@ import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
@@ -219,7 +219,7 @@ public class AqarLinkImporter {
 
         LocalDate expiry = ListingRowParser.date(text(x, "license_expiry"));
         if (expiry == null) expiry = expiryNearLabel(raw);
-        if (expiry != null && expiry.isBefore(LocalDate.now(ZoneId.of("Asia/Riyadh")))) {
+        if (expiry != null && expiry.isBefore(Riyadh.today())) {
             warnings.add("ترخيص الإعلان منتهٍ؛ لن يعرضه الوكيل حتى التجديد.");
         }
         String purpose = ListingRowParser.purpose(text(x, "purpose"));

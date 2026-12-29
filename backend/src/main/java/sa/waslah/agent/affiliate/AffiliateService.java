@@ -3,8 +3,6 @@ package sa.waslah.agent.affiliate;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,6 +21,7 @@ import sa.waslah.agent.billing.PromoService;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -35,7 +34,6 @@ import sa.waslah.agent.tenant.TenantContext;
 public class AffiliateService {
 
     private static final Logger log = LoggerFactory.getLogger(AffiliateService.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     private final JdbcClient jdbc;
     private final PromoService promos;
@@ -257,7 +255,7 @@ public class AffiliateService {
         out.put("clients", clients);
 
         // Totals.
-        Instant monthStart = LocalDate.now(RIYADH).withDayOfMonth(1).atStartOfDay(RIYADH).toInstant();
+        Instant monthStart = Riyadh.today().withDayOfMonth(1).atStartOfDay(Riyadh.ZONE).toInstant();
         long[] t = jdbc.sql("""
                         select coalesce(sum(amount_halalas) filter (where payout_id is null), 0),
                                coalesce(sum(amount_halalas) filter (where payout_id is not null), 0),
@@ -285,7 +283,7 @@ public class AffiliateService {
             m.put("active", p.active());
             m.put("expiresAt", p.expiresAt() == null ? null : p.expiresAt().toString());
             // The last day it can be used (expiresAt is the start of the day after).
-            m.put("expiresOn", p.expiresAt() == null ? null : p.expiresAt().atZone(RIYADH).toLocalDate().minusDays(1).toString());
+            m.put("expiresOn", p.expiresAt() == null ? null : p.expiresAt().atZone(Riyadh.ZONE).toLocalDate().minusDays(1).toString());
             m.put("redemptions", p.redemptions());
             m.put("maxRedemptions", p.maxRedemptions());
             return m;

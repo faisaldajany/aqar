@@ -8,7 +8,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.affiliate.AffiliateLedger;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -44,7 +44,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @Service
 public class PromoService {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record Promo(UUID id, String code, String kind, Integer percentOff, Long amountOffHalalas, Integer trialDays,
                         Integer durationPeriods, List<String> plans, List<String> cycles, boolean newCustomersOnly,
@@ -347,8 +346,8 @@ public class PromoService {
         if (n.maxRedemptions() != null && n.maxRedemptions() < 1) {
             throw ApiException.badRequest("bad_max", "عدد الاستخدامات 1 أو أكثر، أو اتركه فارغاً.");
         }
-        Instant starts = n.startsOn() == null ? null : n.startsOn().atStartOfDay(RIYADH).toInstant();
-        Instant expires = n.expiresOn() == null ? null : n.expiresOn().plusDays(1).atStartOfDay(RIYADH).toInstant();
+        Instant starts = n.startsOn() == null ? null : n.startsOn().atStartOfDay(Riyadh.ZONE).toInstant();
+        Instant expires = n.expiresOn() == null ? null : n.expiresOn().plusDays(1).atStartOfDay(Riyadh.ZONE).toInstant();
         if (starts != null && expires != null && !expires.isAfter(starts)) {
             throw ApiException.badRequest("bad_dates", "تاريخ الانتهاء بعد تاريخ البداية.");
         }

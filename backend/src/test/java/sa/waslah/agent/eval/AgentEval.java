@@ -33,6 +33,7 @@ import sa.waslah.agent.agent.ReplyGuard;
 import sa.waslah.agent.agent.llm.GeminiClient;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.agent.SearchPlan;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PropertyTypes;
 
@@ -311,7 +312,7 @@ class AgentEval {
                     }
                     ObjectNode out = JSON.createObjectNode().put("count", 3);
                     ArrayNode arr = out.putArray("slots");
-                    java.time.ZonedDateTime base = LocalDate.now().plusDays(1).atTime(16, 0).atZone(java.time.ZoneId.of("Asia/Riyadh"));
+                    java.time.ZonedDateTime base = LocalDate.now().plusDays(1).atTime(16, 0).atZone(Riyadh.ZONE);
                     String[] labels = {"غداً 4:00 م", "غداً 5:00 م", "غداً 6:00 م"};
                     for (int i = 0; i < 3; i++) {
                         String st = base.plusHours(i).toInstant().toString();

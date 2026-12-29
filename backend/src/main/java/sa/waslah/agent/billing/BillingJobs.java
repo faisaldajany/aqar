@@ -3,15 +3,15 @@ package sa.waslah.agent.billing;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.OfficeAlerts;
-import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.office.Offices;
 
 /** Daily: trial reminders and expiry, renewals, grace period, and on the 1st the previous month's overage invoice. */
 @Component
@@ -19,6 +19,7 @@ public class BillingJobs {
 
     private static final Logger log = LoggerFactory.getLogger(BillingJobs.class);
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final Subscription subscription;
     private final BillingService billing;
@@ -26,8 +27,9 @@ public class BillingJobs {
     private final BillingProperties props;
     private final BillingMail mail;
 
-    public BillingJobs(JdbcClient jdbc, Subscription subscription, BillingService billing, OfficeAlerts alerts,
+    public BillingJobs(Offices offices, JdbcClient jdbc, Subscription subscription, BillingService billing, OfficeAlerts alerts,
                        BillingProperties props, BillingMail mail) {
+        this.offices = offices;
         this.mail = mail;
         this.jdbc = jdbc;
         this.subscription = subscription;
@@ -36,17 +38,10 @@ public class BillingJobs {
         this.props = props;
     }
 
-    @Scheduled(cron = "0 0 7 * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 0 7 * * *", zone = Riyadh.ID)
     public void daily() {
         Instant now = Instant.now();
-        List<UUID> offices = jdbc.sql("select distinct office_id from users").query(UUID.class).list();
-        for (UUID office : offices) {
-            try {
-                TenantContext.run(office, () -> runFor(office, now));
-            } catch (RuntimeException e) {
-                log.warn("Billing job failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Billing job", office -> runFor(office, now));
     }
 
     /** Must run under the office's tenant. */
@@ -93,7 +88,7 @@ public class BillingJobs {
             default -> {
             }
         }
-        LocalDate today = LocalDate.ofInstant(now, BillingService.RIYADH);
+        LocalDate today = LocalDate.ofInstant(now, Riyadh.ZONE);
         if (today.getDayOfMonth() == 1 && !"TRIAL".equals(s.status())) {
             billing.overage(office, today.minusMonths(1));
         }

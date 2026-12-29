@@ -2,7 +2,6 @@ package sa.waslah.agent.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.report.DailyReport;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -57,7 +57,7 @@ class WaTemplatesTest extends IntegrationTest {
         assertThat(TenantContext.call(office, () -> templates.resolve(account, WaTemplates.Kind.HANDOFF))).isEmpty();
 
         ((MockWhatsAppClient) whatsapp).reset();
-        TenantContext.call(office, () -> reports.send(office, LocalDate.now(java.time.ZoneId.of("Asia/Riyadh"))));
+        TenantContext.call(office, () -> reports.send(office, Riyadh.today()));
         List<MockWhatsAppClient.Sent> sent = ((MockWhatsAppClient) whatsapp).sent().stream()
                 .filter(s -> s.phoneNumberId().equals(phoneNumberId)).toList();
         assertThat(sent).hasSize(1);

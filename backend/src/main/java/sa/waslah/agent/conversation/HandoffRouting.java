@@ -3,8 +3,6 @@ package sa.waslah.agent.conversation;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,8 +15,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
 import sa.waslah.agent.whatsapp.WaAccounts;
@@ -34,8 +34,8 @@ import sa.waslah.agent.whatsapp.WaTemplates;
 public class HandoffRouting {
 
     private static final Logger log = LoggerFactory.getLogger(HandoffRouting.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final sa.waslah.agent.billing.PlanLimits plans;
     private final MarketerStore marketers;
@@ -44,9 +44,10 @@ public class HandoffRouting {
     private final OutboundMessageService outbound;
     private final OfficeAlerts alerts;
 
-    public HandoffRouting(JdbcClient jdbc, MarketerStore marketers, WaTemplates templates, WaAccounts accounts,
+    public HandoffRouting(Offices offices, JdbcClient jdbc, MarketerStore marketers, WaTemplates templates, WaAccounts accounts,
                           OutboundMessageService outbound, OfficeAlerts alerts,
                           sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
@@ -76,23 +77,14 @@ public class HandoffRouting {
     /** Every 5 minutes (Cloud Scheduler: the bookings job). */
     @Scheduled(fixedDelayString = "${waslah.booking.job-interval-ms:300000}", initialDelayString = "${waslah.booking.job-initial-delay-ms:60000}")
     public void tick() {
-        int hour = ZonedDateTime.now(RIYADH).getHour();
+        int hour = Riyadh.now().getHour();
         if (hour < 8 || hour >= 23) return;
         everyOffice();
     }
 
     void everyOffice() {
-        // The offices table shows nothing outside an office (row-level security), so the list comes from users;
         // reassignStale stops at once for an office that has this off.
-        List<UUID> offices = jdbc.sql("select distinct office_id from users")
-                .query(UUID.class).list();
-        for (UUID office : offices) {
-            try {
-                TenantContext.run(office, this::reassignStale);
-            } catch (RuntimeException e) {
-                log.warn("Handoff routing failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Handoff routing", office -> reassignStale());
     }
 
     record Stale(UUID id, UUID conversationId, UUID marketerId, String marketer, String summary, String districts,

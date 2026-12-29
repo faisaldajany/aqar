@@ -5,15 +5,12 @@ import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,9 +23,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Money;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.MessagingWindowPolicy;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
@@ -50,7 +50,6 @@ import sa.waslah.agent.whatsapp.WaTemplates;
 public class CustomerOutreach {
 
     private static final Logger log = LoggerFactory.getLogger(CustomerOutreach.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     /** A customer who got a listing message less than this ago is not ticked by default. */
     static final Duration RECENT_ALERT = Duration.ofDays(3);
     static final BigDecimal OVER_BUDGET = new BigDecimal("1.10");
@@ -75,6 +74,7 @@ public class CustomerOutreach {
                      UUID waAccountId, Instant lastAlertAt) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final ListingStore listings;
     private final OutboundMessageService outbound;
@@ -86,10 +86,11 @@ public class CustomerOutreach {
     private final sa.waslah.agent.billing.Subscription subscription;
     private final sa.waslah.agent.office.OfficeAlerts alerts;
 
-    public CustomerOutreach(JdbcClient jdbc, ListingStore listings, OutboundMessageService outbound, WaTemplates templates,
+    public CustomerOutreach(Offices offices, JdbcClient jdbc, ListingStore listings, OutboundMessageService outbound, WaTemplates templates,
                             WaAccounts accounts, ConversationStore conversations, MessagingWindowPolicy window,
                             sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts,
             sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.subscription = subscription;
         this.alerts = alerts;
@@ -152,7 +153,7 @@ public class CustomerOutreach {
         jdbc.sql("select listing_id, conversation_id from listing_alerts where status = 'SENT'").query((rs, n) ->
                 told.computeIfAbsent(rs.getObject(1, UUID.class), k -> new HashSet<>()).add(rs.getObject(2, UUID.class))).list();
         for (ListingStore.Listing l : listings.all()) {
-            if (!"ACTIVE".equals(l.status())) continue;
+            if (!l.active()) continue;
             Set<UUID> heard = told.getOrDefault(l.id(), Set.of());
             int n = 0;
             for (Candidate c : waiting.wanting(l).customers()) {
@@ -170,7 +171,7 @@ public class CustomerOutreach {
         if (conversationIds.size() > MAX_SEND) throw ApiException.badRequest("too_many", "حتى " + MAX_SEND + " عميل في المرة.");
         ListingStore.Listing l = listings.find(listingId)
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود."));
-        if (!"ACTIVE".equals(l.status())) throw ApiException.conflict("not_active", "العقار غير معروض الآن.");
+        if (!l.active()) throw ApiException.conflict("not_active", "العقار غير معروض الآن.");
         return send(l, matches(l, new Waiting(candidates())), conversationIds);
     }
 
@@ -202,11 +203,11 @@ public class CustomerOutreach {
 
     private Result deliverListing(ListingStore.Listing l, Match m) {
         String name = m.name() == null ? null : m.name().split("\\s+")[0];
-        PriceType type = PriceType.of(l.priceType());
+        PriceType type = l.pricing();
         if (m.windowOpen()) {
             StringBuilder text = new StringBuilder("أهلاً").append(name == null ? "" : " " + name)
                     .append("، وصلنا عقار قد يناسب طلبك: ").append(l.title()).append(" في ").append(l.district())
-                    .append(" ").append(type.phrase(money(l.price())));
+                    .append(" ").append(type.phrase(Money.riyals(l.price())));
             if (l.areaSqm() != null) text.append("، المساحة ").append(l.areaSqm().stripTrailingZeros().toPlainString()).append(" م²");
             if (l.rooms() != null) text.append("، ").append(l.rooms()).append(" غرف");
             text.append(". تحب أرسل لك الصور والموقع، أو أحجز لك موعد معاينة؟");
@@ -217,7 +218,7 @@ public class CustomerOutreach {
                 return new Result(m.conversationId(), false, "TEXT", e.getMessage());
             }
         }
-        String price = type.amount(money(l.price())); // the template Meta approved says «بسعر» itself
+        String price = type.amount(Money.riyals(l.price())); // the template Meta approved says «بسعر» itself
         String text = "أهلاً " + (name == null ? "عميلنا العزيز" : name) + "، وصلنا عقار قد يناسب طلبك: " + l.title()
                 + " في " + l.district() + " بسعر " + price + ".";
         return template(m.conversationId(), WaTemplates.Kind.NEW_LISTING,
@@ -283,27 +284,20 @@ public class CustomerOutreach {
     }
 
     /** Hourly (Cloud Scheduler: the daily-report job). Check-ins only in the daytime, Riyadh. */
-    @Scheduled(cron = "0 10 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 10 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        int hour = ZonedDateTime.now(RIYADH).getHour();
+        int hour = Riyadh.now().getHour();
         if (hour < 10 || hour >= 20) return;
         everyOffice();
     }
 
     void everyOffice() {
-        // The offices table shows nothing outside an office (row-level security), so the list comes from users.
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> {
-                    if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
-                    newListings();
-                    priceDrops();
-                    checkIns();
-                });
-            } catch (RuntimeException e) {
-                log.warn("Customer messages failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Customer messages", office -> {
+            if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
+            newListings();
+            priceDrops();
+            checkIns();
+        });
     }
 
     // ---- Price drops ----
@@ -388,7 +382,7 @@ public class CustomerOutreach {
         List<Result> out = new ArrayList<>();
         for (Match m : to) {
             String name = m.name() == null ? "عميلنا العزيز" : m.name().split("\\s+")[0];
-            String text = "أهلاً " + name + "، نزل سعر " + l.title() + " في " + l.district() + " من " + money(was) + " إلى " + money(l.price());
+            String text = "أهلاً " + name + "، نزل سعر " + l.title() + " في " + l.district() + " من " + Money.riyals(was) + " إلى " + Money.riyals(l.price());
             Result r;
             if (m.windowOpen()) {
                 try {
@@ -398,7 +392,7 @@ public class CustomerOutreach {
                     r = new Result(m.conversationId(), false, "TEXT", e.getMessage());
                 }
             } else {
-                r = template(m.conversationId(), WaTemplates.Kind.PRICE_DROP, List.of(name, l.title(), l.district(), money(was), money(l.price())), text);
+                r = template(m.conversationId(), WaTemplates.Kind.PRICE_DROP, List.of(name, l.title(), l.district(), Money.riyals(was), Money.riyals(l.price())), text);
             }
             jdbc.sql("""
                             insert into listing_alerts (office_id, listing_id, conversation_id, kind, status, via, error)
@@ -608,7 +602,7 @@ public class CustomerOutreach {
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
         for (ListingStore.Listing l : listings.all()) {
             // A bid (سوم) is not what the owner asks, so budgets say nothing about it.
-            if (!"ACTIVE".equals(l.status()) || l.price() == null || "BID".equals(l.priceType())) continue;
+            if (!l.active() || l.price() == null || l.pricing() == PriceType.BID) continue;
             Advice a = advice(l, waiting);
             if (a.withBudget() < ENOUGH) continue;
             Map<String, Object> m = new LinkedHashMap<>();
@@ -710,7 +704,7 @@ public class CustomerOutreach {
         if (price == null) return true;
         if (c.budgetMax() != null && c.budgetMax().signum() > 0 && price.compareTo(c.budgetMax().multiply(OVER_BUDGET)) > 0) return false;
         // A bid still goes up, so a low one rules nobody out.
-        return c.budgetMin() == null || "BID".equals(l.priceType()) || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
+        return c.budgetMin() == null || l.pricing() == PriceType.BID || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
     }
 
     /** Why the listing fits a customer who wants one like it, or null if their budget rules it out. */
@@ -720,7 +714,7 @@ public class CustomerOutreach {
         why.add("يريد " + c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + " في " + l.district());
         BigDecimal price = l.price();
         if (price == null || c.budgetMax() == null || c.budgetMax().signum() <= 0) why.add("لم يذكر ميزانيته");
-        else if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + money(c.budgetMax()) + ")");
+        else if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + Money.riyals(c.budgetMax()) + ")");
         else why.add("أعلى من ميزانيته بـ" + price.subtract(c.budgetMax()).multiply(BigDecimal.valueOf(100))
                     .divide(c.budgetMax(), 0, RoundingMode.CEILING) + "٪");
         return why;
@@ -736,10 +730,5 @@ public class CustomerOutreach {
     private static String need(Candidate c) {
         String first = c.districts() == null ? "" : c.districts().split("[،,;/]")[0].trim();
         return c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + (first.isEmpty() ? "" : " في " + first);
-    }
-
-    static String money(BigDecimal v) {
-        if (v == null) return "";
-        return String.format(Locale.ROOT, "%,d", v.setScale(0, RoundingMode.HALF_UP).longValue()) + " ريال";
     }
 }

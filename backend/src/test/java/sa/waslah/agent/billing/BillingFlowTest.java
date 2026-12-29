@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.report.DailyReport;
@@ -149,8 +150,8 @@ class BillingFlowTest extends IntegrationTest {
 
     @Test
     void overageIsInvoicedOncePerMonth() {
-        LocalDate lastMonth = LocalDate.now(BillingService.RIYADH).withDayOfMonth(1).minusMonths(1);
-        Instant mid = lastMonth.plusDays(14).atTime(12, 0).atZone(BillingService.RIYADH).toInstant();
+        LocalDate lastMonth = Riyadh.today().withDayOfMonth(1).minusMonths(1);
+        Instant mid = lastMonth.plusDays(14).atTime(12, 0).atZone(Riyadh.ZONE).toInstant();
         TenantContext.run(office, () -> {
             jdbc.sql("update offices set subscription_status = 'ACTIVE'").update();
             UUID conv = jdbc.sql("select id from conversations").query(UUID.class).single();
@@ -169,7 +170,7 @@ class BillingFlowTest extends IntegrationTest {
     @Test
     void dailyReportIsKeptEvenWithoutATemplate() {
         TenantContext.run(office, () -> jdbc.sql("update offices set owner_phone = '966551234567'").update());
-        DailyReport.Report r = TenantContext.call(office, () -> reports.send(office, LocalDate.now(BillingService.RIYADH)));
+        DailyReport.Report r = TenantContext.call(office, () -> reports.send(office, Riyadh.today()));
         assertThat(r.numbers().get("inquiries")).isEqualTo(1);
         assertThat(r.text()).contains("استفسارات جديدة: 1");
         String error = TenantContext.call(office, () -> jdbc.sql("select error from daily_reports").query(String.class).single());
@@ -337,7 +338,7 @@ class BillingFlowTest extends IntegrationTest {
         assertThat((String) ((Map<String, Object>) r.get("office")).get("email")).endsWith("@bill.sa");
         assertThat(((Map<String, Object>) r.get("seller")).get("name")).isEqualTo("حداء");
         assertThat(BillingMail.method("mada", "1111")).isEqualTo("مدى •••• 1111");
-        assertThat(BillingMail.money(22885)).isEqualTo("228.85 ريال");
+        assertThat(Money.fromHalalas(22885)).isEqualTo("228.85 ريال");
     }
 
     @Test

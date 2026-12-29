@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +18,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** Which plan has what, the trial that has everything, and the features that came with the split. */
@@ -109,9 +109,9 @@ class PlansTest extends IntegrationTest {
             jdbc.sql("insert into agent_sessions (office_id, conversation_id, started_at) select ?, ?, now() - interval '1 minute' from generate_series(1, 700)")
                     .params(office, c).update();
             // In the same month even when this runs just after midnight on the 1st.
-            assertThat(plans.usageSince(LocalDate.now(PlanLimits.RIYADH).minusDays(1)).conversations()).isEqualTo(700);
+            assertThat(plans.usageSince(Riyadh.today().minusDays(1)).conversations()).isEqualTo(700);
             subscription.activate(PlanLimits.Plan.BASIC, "MONTHLY", Instant.now());
-            PlanLimits.Usage u = plans.usageSince(LocalDate.now(PlanLimits.RIYADH).minusDays(1));
+            PlanLimits.Usage u = plans.usageSince(Riyadh.today().minusDays(1));
             assertThat(u.conversations()).isZero();
             assertThat(u.overageSar()).isEqualByComparingTo("0");
         });

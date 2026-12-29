@@ -6,7 +6,7 @@ import { HOME_STYLE } from "../home-style";
 
 export const metadata: Metadata = {
   title: "Hidaa — an AI agent for real-estate offices",
-  description: "Every message you don't answer is a customer talking to another office. Hidaa answers your customers on WhatsApp around the clock, from your own listings, books the viewing and hands you a ready customer.",
+  description: "Your customers find what they want, and your office doesn't miss one. Hidaa answers your office's WhatsApp 24 hours a day, searches your listings, sends photos and location, books the viewing and hands you a summary.",
   alternates: { languages: { ar: "/" } },
 };
 

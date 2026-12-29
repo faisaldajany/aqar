@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -20,9 +18,7 @@ import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.OutboundMessageService;
-import sa.waslah.agent.whatsapp.WaAccounts;
-import sa.waslah.agent.whatsapp.WaTemplates;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Marketers and their customers. When the office sets a time limit, a handoff nobody from the office answered in time
@@ -33,27 +29,20 @@ import sa.waslah.agent.whatsapp.WaTemplates;
 @Service
 public class HandoffRouting {
 
-    private static final Logger log = LoggerFactory.getLogger(HandoffRouting.class);
-
+    private final WhatsAppSender sender;
     private final Offices offices;
     private final JdbcClient jdbc;
     private final sa.waslah.agent.billing.PlanLimits plans;
     private final MarketerStore marketers;
-    private final WaTemplates templates;
-    private final WaAccounts accounts;
-    private final OutboundMessageService outbound;
     private final OfficeAlerts alerts;
 
-    public HandoffRouting(Offices offices, JdbcClient jdbc, MarketerStore marketers, WaTemplates templates, WaAccounts accounts,
-                          OutboundMessageService outbound, OfficeAlerts alerts,
+    public HandoffRouting(WhatsAppSender sender, Offices offices, JdbcClient jdbc, MarketerStore marketers, OfficeAlerts alerts,
                           sa.waslah.agent.billing.PlanLimits plans) {
+        this.sender = sender;
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
-        this.templates = templates;
-        this.accounts = accounts;
-        this.outbound = outbound;
         this.alerts = alerts;
     }
 
@@ -137,27 +126,13 @@ public class HandoffRouting {
             jdbc.sql("update conversations set assigned_marketer_id = ? where id = ? and assigned_marketer_id = ?")
                     .params(m.id(), h.conversationId(), h.marketerId()).update();
             String note = "حُوّل إليك لأن " + h.marketer() + " لم يرد خلال " + minutes + " دقيقة. " + (h.summary() == null ? "" : h.summary());
-            alertMarketer(h.waAccountId(), m, h.customer(), note);
+            sender.toMarketer(h.waAccountId(), m.waPhone(), h.customer(), note);
             alerts.raise(TenantContext.require(), "HANDOFF_MOVED", h.conversationId(),
                     "حُوّل العميل " + h.customer() + " من " + h.marketer() + " إلى " + m.name() + " لعدم الرد خلال " + minutes + " دقيقة.",
                     "handoff-moved-" + h.id() + "-" + m.id());
             moved++;
         }
         return moved;
-    }
-
-    private void alertMarketer(UUID waAccountId, MarketerStore.Marketer m, String customer, String summary) {
-        if (waAccountId == null) return;
-        try {
-            WaAccounts.Account acct = accounts.forTemplates(waAccountId).orElse(null);
-            if (acct == null) return;
-            Optional<WaTemplates.Resolved> t = templates.resolve(acct.id(), WaTemplates.Kind.HANDOFF);
-            if (t.isEmpty()) return;
-            outbound.client().sendTemplate(accounts.credentials(acct), m.waPhone(), t.get().name(), t.get().language(),
-                    List.of(customer, summary.replaceAll("\\s+", " ").trim()));
-        } catch (RuntimeException e) {
-            log.warn("Could not alert marketer {}: {}", m.id(), e.getMessage());
-        }
     }
 
     // ---- Performance ----

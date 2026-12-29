@@ -39,4 +39,9 @@ class OnePlaceTest {
     void whatCustomersMayBeShown() throws IOException {
         assertThat(filesWith(".licenseValid(")).as("use Listing.available()").isEmpty();
     }
+
+    @Test
+    void alertingAMarketer() throws IOException {
+        assertThat(filesWith("Kind.HANDOFF")).as("use WhatsAppSender.toMarketer").containsExactly("WhatsAppSender.java");
+    }
 }

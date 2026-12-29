@@ -34,58 +34,61 @@ public class WaTemplates {
     static final Duration RECHECK = Duration.ofMinutes(10);
 
     public enum Kind {
-        HANDOFF("hidaa_handoff_v1",
+        HANDOFF("تنبيه المسوق", "hidaa_handoff_v1",
                 "عميل جديد يحتاجك: {{1}}. ملخص طلبه: {{2}}. افتح المحادثة من واتساب المكتب.",
                 List.of("أبو فهد", "يبحث عن فيلا في النرجس بحدود مليونين، الدفع كاش")),
-        REMINDER("hidaa_reminder_v1",
+        REMINDER("تذكير الموعد", "hidaa_reminder_v1",
                 "أهلاً {{1}}، نذكّرك بموعد معاينة {{2}}، والموعد {{3}}. لتغيير الموعد رد على هذه الرسالة.",
                 List.of("أبو فهد", "فيلا درج داخلي في النرجس", "الثلاثاء الساعة 5:00 م")),
-        FOLLOWUP("hidaa_followup_v2",
+        FOLLOWUP("تقييم المعاينة", "hidaa_followup_v2",
                 "أهلاً {{1}}، كيف كانت زيارتك لـ{{2}}؟ قيّمها برقم من 1 إلى 5، وإذا عندك ملاحظة اكتبها معه.",
                 List.of("أبو فهد", "فيلا درج داخلي")),
-        REPORT("hidaa_daily_report_v1",
+        REPORT("التقرير اليومي", "hidaa_daily_report_v1",
                 "تقرير {{1}} ليوم {{2}} من حداء: استفسارات {{3}}، عملاء جادون {{4}}، مواعيد حُجزت {{5}}، مواعيد الغد {{6}}، "
                         + "تحويلات {{7}}، رسائل بعد الدوام {{8}}. التفاصيل في لوحة حداء.",
                 List.of("مكتب الأفق", "الأحد 2 نوفمبر", "14", "5", "3", "2", "1", "6")),
         /** A new listing that fits what a past customer asked for. Marketing: Meta charges it as such. */
-        NEW_LISTING("hidaa_new_listing_v1",
+        NEW_LISTING("عقار جديد", "hidaa_new_listing_v1",
                 "أهلاً {{1}}، وصلنا عقار قد يناسب طلبك: {{2}} في {{3}} بسعر {{4}}. رد على هذه الرسالة ونرسل لك التفاصيل "
                         + "أو نحجز لك موعد معاينة. لإيقاف هذه الرسائل أرسل «إيقاف».",
                 List.of("أبو فهد", "فيلا درج داخلي", "النرجس", "1,900,000 ريال"), "MARKETING"),
         /** A serious customer who stopped replying. */
-        CHECKIN("hidaa_checkin_v1",
+        CHECKIN("المتابعة", "hidaa_checkin_v1",
                 "أهلاً {{1}}، ما زلت تبحث عن {{2}}؟ رد على هذه الرسالة ونرسل لك أحدث ما لدينا. لإيقاف هذه الرسائل أرسل «إيقاف».",
                 List.of("أبو فهد", "فيلا للشراء في النرجس"), "MARKETING"),
         /** To a property's owner, weekly: what happened with it. */
-        OWNER_REPORT("hidaa_owner_report_v1",
+        OWNER_REPORT("تقرير المالك", "hidaa_owner_report_v1",
                 "أهلاً {{1}}، تقرير عقارك {{2}} لآخر 7 أيام. عملاء عرضناه عليهم: {{3}}، عملاء وصلتهم الصور والموقع: {{4}}، "
                         + "معاينات محجوزة: {{5}}. للاستفسار رد على هذه الرسالة، ولإيقاف التقرير أرسل «إيقاف».",
                 List.of("أبو فهد", "فيلا درج داخلي", "12", "5", "2")),
         /** A listing the customer saw is cheaper now. */
-        PRICE_DROP("hidaa_price_drop_v1",
+        PRICE_DROP("نزول السعر", "hidaa_price_drop_v1",
                 "أهلاً {{1}}، نزل سعر {{2}} في {{3}} من {{4}} إلى {{5}}. رد على هذه الرسالة ونرسل لك التفاصيل أو نحجز لك "
                         + "موعد معاينة. لإيقاف هذه الرسائل أرسل «إيقاف».",
                 List.of("أبو فهد", "فيلا درج داخلي", "النرجس", "2,100,000 ريال", "1,950,000 ريال"), "MARKETING"),
         /** To someone who called the office and got no answer. */
-        MISSED_CALL("hidaa_missed_call_v1",
+        MISSED_CALL("مكالمة لم يرد عليها", "hidaa_missed_call_v1",
                 "أهلاً بك، اتصلت على {{1}} وما قدرنا نرد عليك. اكتب لنا هنا وش تحتاج ونخدمك مباشرة.",
                 List.of("مكتب الأفق العقاري")),
         /** To a tenant or an owner before a rent contract ends. */
-        RENEWAL("hidaa_renewal_v1",
+        RENEWAL("تجديد العقد", "hidaa_renewal_v1",
                 "أهلاً {{1}}، عقد إيجار {{2}} ينتهي في {{3}}. هل ترغب في تجديده؟ رد على هذه الرسالة والمكتب يرتب معك.",
                 List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"));
 
+        /** What the office calls it. */
+        public final String label;
         public final String templateName;
         public final String body;
         public final List<String> example;
         /** UTILITY or MARKETING, as Meta classifies it. */
         public final String category;
 
-        Kind(String templateName, String body, List<String> example) {
-            this(templateName, body, example, "UTILITY");
+        Kind(String label, String templateName, String body, List<String> example) {
+            this(label, templateName, body, example, "UTILITY");
         }
 
-        Kind(String templateName, String body, List<String> example, String category) {
+        Kind(String label, String templateName, String body, List<String> example, String category) {
+            this.label = label;
             this.templateName = templateName;
             this.body = body;
             this.example = example;

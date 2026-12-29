@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-import sa.waslah.agent.conversation.CustomerOutreach.Candidate;
+import sa.waslah.agent.conversation.Matching.Candidate;
 import sa.waslah.agent.listing.ListingStore;
 
 /** Looking customers up by what they asked for finds exactly those that checking every one of them does. */
@@ -31,10 +31,10 @@ class MatchingTest {
 
     /** The plain way: one customer against one listing. */
     static boolean wants(Candidate c, ListingStore.Listing l) {
-        String want = CustomerOutreach.key(c.type()), have = CustomerOutreach.key(l.propertyType()), place = CustomerOutreach.key(l.district());
+        String want = Matching.key(c.type()), have = Matching.key(l.propertyType()), place = Matching.key(l.district());
         if (!l.purpose().equals(c.purpose()) || want.isEmpty() || have.isEmpty() || place.isEmpty() || !(want.contains(have) || have.contains(want))) return false;
         for (String d : c.districts().split("[،,;/]")) {
-            String k = CustomerOutreach.key(d);
+            String k = Matching.key(d);
             if (!k.isEmpty() && (k.contains(place) || place.contains(k))) return true;
         }
         return false;
@@ -49,7 +49,7 @@ class MatchingTest {
             all.add(customer(r.nextBoolean() ? "SALE" : "RENT", TYPES[r.nextInt(TYPES.length)], places, null,
                     r.nextInt(4) == 0 ? null : BigDecimal.valueOf(500_000 + r.nextInt(2_000_000))));
         }
-        CustomerOutreach.Waiting waiting = new CustomerOutreach.Waiting(all);
+        Matching.Waiting waiting = new Matching.Waiting(all);
         for (int i = 0; i < 200; i++) {
             ListingStore.Listing l = listing(r.nextBoolean() ? "SALE" : "RENT", TYPES[r.nextInt(TYPES.length)], PLACES[r.nextInt(PLACES.length)],
                     500_000 + r.nextInt(2_000_000), "FIXED");
@@ -57,7 +57,7 @@ class MatchingTest {
             Set<UUID> found = waiting.wanting(l).customers().stream().map(Candidate::conversationId).collect(Collectors.toSet());
             assertThat(found).isEqualTo(plain.stream().map(Candidate::conversationId).collect(Collectors.toSet()));
             List<BigDecimal> budgets = plain.stream().map(Candidate::budgetMax).filter(b -> b != null).sorted().toList();
-            CustomerOutreach.Advice a = CustomerOutreach.advice(l, waiting);
+            Matching.Advice a = Matching.advice(l, waiting);
             assertThat(a.asked()).isEqualTo(plain.size());
             assertThat(a.withBudget()).isEqualTo(budgets.size());
             assertThat(a.below()).isEqualTo((int) budgets.stream().filter(b -> b.compareTo(l.price()) < 0).count());
@@ -68,9 +68,9 @@ class MatchingTest {
     @Test
     void aLowBidRulesNobodyOut() {
         Candidate c = customer("SALE", "أرض", "العارض", BigDecimal.valueOf(2_000_000), BigDecimal.valueOf(2_500_000));
-        assertThat(CustomerOutreach.affords(c, listing("SALE", "أرض", "العارض", 1_000_000, "FIXED"))).isFalse();
-        assertThat(CustomerOutreach.affords(c, listing("SALE", "أرض", "العارض", 1_000_000, "BID"))).isTrue();
-        assertThat(CustomerOutreach.affords(c, listing("SALE", "أرض", "العارض", 2_800_000, "BID"))).isFalse();
+        assertThat(Matching.affords(c, listing("SALE", "أرض", "العارض", 1_000_000, "FIXED"))).isFalse();
+        assertThat(Matching.affords(c, listing("SALE", "أرض", "العارض", 1_000_000, "BID"))).isTrue();
+        assertThat(Matching.affords(c, listing("SALE", "أرض", "العارض", 2_800_000, "BID"))).isFalse();
     }
 
     @Test

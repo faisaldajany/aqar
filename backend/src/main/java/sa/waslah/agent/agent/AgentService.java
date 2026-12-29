@@ -29,8 +29,8 @@ import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
 import sa.waslah.agent.whatsapp.WaAccounts;
-import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Answers new customer messages. Runs off the webhook thread, under the message's office.
@@ -41,6 +41,7 @@ public class AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
 
+    private final WhatsAppSender sender;
     private final WaslahProperties props;
     private final AgentBrain brain;
     private final ConversationStore conversations;
@@ -63,27 +64,25 @@ public class AgentService {
     private final sa.waslah.agent.booking.BookingStore bookingStore;
     private final sa.waslah.agent.office.OfficeAlerts alerts;
     private final sa.waslah.agent.billing.Subscription subscription;
-    private final WaTemplates templates;
     private final sa.waslah.agent.report.OwnerReports ownerReports;
     private final sa.waslah.agent.rental.Rentals rentals;
     private final sa.waslah.agent.booking.ViewingRatings ratings;
     private final sa.waslah.agent.listing.PropertyOffers offers;
     private final sa.waslah.agent.listing.Bids bids;
 
-    public AgentService(WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
+    public AgentService(WhatsAppSender sender, WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
                         WhatsAppClient whatsapp, JdbcClient jdbc, ObjectMapper json,
                         sa.waslah.agent.billing.PlanLimits plans, sa.waslah.agent.office.OfficeAlerts alerts,
                         sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
-                        sa.waslah.agent.billing.Subscription subscription, WaTemplates templates,
-                        sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
+                        sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
                         sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
+        this.sender = sender;
         this.rentals = rentals;
         this.ratings = ratings;
         this.offers = offers;
         this.bids = bids;
         this.ownerReports = ownerReports;
-        this.templates = templates;
         this.subscription = subscription;
         this.bookingService = bookingService;
         this.bookingStore = bookingStore;
@@ -458,17 +457,7 @@ public class AgentService {
         if (conv.waAccountId() == null || ConversationStore.SANDBOX.equals(conv.waId())) {
             return;
         }
-        try {
-            WaAccounts.Account acct = accounts.forTemplates(conv.waAccountId()).orElse(null);
-            if (acct == null) return;
-            Optional<WaTemplates.Resolved> template = templates.resolve(acct.id(), WaTemplates.Kind.HANDOFF);
-            if (template.isEmpty()) return;
-            // Template parameters cannot contain line breaks or runs of spaces.
-            whatsapp.sendTemplate(accounts.credentials(acct), m.waPhone(), template.get().name(), template.get().language(),
-                    List.of(customer, summary.replaceAll("\\s+", " ").trim()));
-        } catch (RuntimeException ex) {
-            log.warn("Could not alert marketer {}: {}", m.id(), ex.getMessage());
-        }
+        sender.toMarketer(conv.waAccountId(), m.waPhone(), customer, summary);
     }
 
     private void recordRun(InboundMessageEvent e, String model, Llm.Usage usage, long latencyMs, ArrayNode calls,

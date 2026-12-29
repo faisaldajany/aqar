@@ -49,7 +49,7 @@ class BidsTest extends IntegrationTest {
     UUID customer(String wa, String name) {
         return TenantContext.call(office, () -> {
             UUID k = jdbc.sql("insert into contacts (office_id, wa_id, profile_name) values (?, ?, ?) returning id").params(office, wa, name).query(UUID.class).single();
-            return jdbc.sql("insert into conversations (office_id, contact_id) values (?, ?) returning id").params(office, k).query(UUID.class).single();
+            return jdbc.sql("insert into conversations (id, office_id, contact_id) values (gen_random_uuid(), ?, ?) returning id").params(office, k).query(UUID.class).single();
         });
     }
 

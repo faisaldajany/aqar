@@ -13,7 +13,9 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import sa.waslah.agent.common.Median;
 import sa.waslah.agent.customers.Matching.Candidate;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.Purpose;
 
 /** Looking customers up by what they asked for finds exactly those that checking every one of them does. */
 class MatchingTest {
@@ -22,12 +24,12 @@ class MatchingTest {
     static final String[] PLACES = {"الملقا", "حي الملقا", "ملقا", "النرجس", "النسيم الشرقي", "النسيم", "العارض", "الياسمين", " "};
 
     static ListingStore.Listing listing(String purpose, String type, String district, long price, String priceType) {
-        return new ListingStore.Listing(UUID.randomUUID(), "عقار", district, type, purpose, BigDecimal.valueOf(price), null, null, "7", LocalDate.now(), true,
-                "ACTIVE", null, null, null, null, List.of(), 0, null, "MANUAL", null, List.of(), null, null, null, priceType, null);
+        return new ListingStore.Listing(UUID.randomUUID(), "عقار", district, type, Purpose.valueOf(purpose), BigDecimal.valueOf(price), null, null, "7", LocalDate.now(), true,
+                ListingStatus.ACTIVE, null, null, null, null, List.of(), 0, null, "MANUAL", null, List.of(), null, null, null, priceType, null);
     }
 
     static Candidate customer(String purpose, String type, String districts, BigDecimal min, BigDecimal max) {
-        return new Candidate(UUID.randomUUID(), null, "966500000000", purpose, type, districts, min, max, null, null, null, null, null);
+        return new Candidate(UUID.randomUUID(), null, "966500000000", Purpose.valueOf(purpose), type, districts, min, max, null, null, null, null, null);
     }
 
     /** The plain way: one customer against one listing. */

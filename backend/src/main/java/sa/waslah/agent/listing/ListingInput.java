@@ -41,7 +41,7 @@ public record ListingInput(
         photoUrls = photoUrls == null ? List.of() : List.copyOf(photoUrls);
         if (source == null) source = "MANUAL";
         // Rents are not bid on.
-        if ("BID".equals(priceType) && !"SALE".equals(purpose)) priceType = "FIXED";
-        if (!"BID".equals(priceType)) limitPrice = null;
+        if (PriceType.BID.name().equals(priceType) && !Purpose.SALE.name().equals(purpose)) priceType = PriceType.FIXED.name();
+        if (!PriceType.BID.name().equals(priceType)) limitPrice = null;
     }
 }

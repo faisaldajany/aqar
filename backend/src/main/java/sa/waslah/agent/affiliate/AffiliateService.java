@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.billing.PromoService;
+import sa.waslah.agent.billing.SubscriptionStatus;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
@@ -241,7 +242,7 @@ public class AffiliateService {
             if (o == null) continue;
             if (c.codeActive()) {
                 names.put(c.office(), (String) o.get("name"));
-                if ("ACTIVE".equals(o.get("status"))) payingClients++;
+                if (SubscriptionStatus.ACTIVE.name().equals(o.get("status"))) payingClients++;
             }
             Map<String, Object> m = new LinkedHashMap<>();
             if (team) m.put("officeId", c.office());

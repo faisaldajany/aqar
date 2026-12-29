@@ -15,8 +15,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingService;
+import sa.waslah.agent.billing.Cycle;
+import sa.waslah.agent.billing.Invoice;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.billing.SubscriptionStatus;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore;
@@ -35,13 +38,12 @@ public class BusinessReports {
     }
 
     /** {@code internal}: a Hidaa team account (confirmed company email, pays in test mode); left out of revenue and the funnel. */
-    record Office(UUID id, String name, String status, PlanLimits.Plan plan, String cycle, boolean suspended, Instant createdAt,
+    record Office(UUID id, String name, SubscriptionStatus status, PlanLimits.Plan plan, Cycle cycle, boolean suspended, Instant createdAt,
                   boolean internal) {
 
         /** What the office pays per month on its plan now: 0 unless subscribed (annual counts as a twelfth), or internal. */
         BigDecimal monthlyRevenue() {
-            if (internal || suspended || !("ACTIVE".equals(status) || "PAST_DUE".equals(status))) return BigDecimal.ZERO;
-            return "ANNUAL".equals(cycle) ? plan.annualSar.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP) : plan.monthlySar;
+            return internal || suspended || !status.subscribed() ? BigDecimal.ZERO : plan.perMonth(cycle);
         }
     }
 
@@ -105,7 +107,7 @@ public class BusinessReports {
                         m.put("subtotal", sar(rs.getLong(7)));
                         m.put("vat", sar(rs.getLong(8)));
                         m.put("total", sar(rs.getLong(9)));
-                        m.put("status", rs.getString(10));
+                        m.put("status", Invoice.Status.valueOf(rs.getString(10)));
                         m.put("provider", rs.getString(11));
                         m.put("createdAt", iso(rs.getTimestamp(12)));
                         m.put("paidAt", iso(rs.getTimestamp(13)));
@@ -126,12 +128,12 @@ public class BusinessReports {
                     }).list());
             for (Map<String, Object> r : rows) {
                 if (Boolean.TRUE.equals(r.get("test"))) continue;
-                if ("DUE".equals(r.get("status"))) {
+                if (r.get("status") == Invoice.Status.DUE) {
                     unpaid = unpaid.add((BigDecimal) r.get("total"));
                     unpaidCount++;
                 }
                 // Collected in the month it was paid; a refund comes off in the month it was refunded (a credit note).
-                if (("PAID".equals(r.get("status")) || "REFUNDED".equals(r.get("status"))) && r.get("paidAt") != null) {
+                if (((Invoice.Status) r.get("status")).collected() && r.get("paidAt") != null) {
                     Instant paid = Instant.parse((String) r.get("paidAt"));
                     Map<String, BigDecimal> m = paid.isBefore(since) ? null : months.get(YearMonth.from(paid.atZone(Riyadh.ZONE)));
                     if (m != null) {
@@ -182,7 +184,7 @@ public class BusinessReports {
         String note = p.note() == null || p.note().isBlank() ? null : p.note().trim();
         if (note == null) throw ApiException.badRequest("no_note", "اكتب مرجع التحويل أو ملاحظة للسجل.");
         boolean changed = TenantContext.call(p.officeId(), () -> billing.markPaidByOperator(id, note));
-        BillingService.Invoice inv = TenantContext.call(p.officeId(), () -> billing.find(id)).orElseThrow();
+        Invoice inv = TenantContext.call(p.officeId(), () -> billing.find(id)).orElseThrow();
         if (changed) {
             audit.record("INVOICE_PAID", p.officeId(), inv.number(), note);
         }
@@ -229,7 +231,7 @@ public class BusinessReports {
             r.put("officeId", o.id());
             r.put("office", o.name());
             r.put("plan", o.plan().name());
-            r.put("status", o.suspended() ? "SUSPENDED" : o.status());
+            r.put("status", o.suspended() ? "SUSPENDED" : o.status().name());
             r.put("aiCost", c);
             r.put("revenue", rev);
             r.put("margin", rev.subtract(c));
@@ -325,8 +327,8 @@ public class BusinessReports {
         for (UUID id : offices.ids()) {
             TenantContext.call(id, () -> jdbc.sql("""
                             select name, subscription_status, plan, billing_cycle, suspended_at, created_at from offices""")
-                    .query((rs, n) -> new Office(id, rs.getString(1), rs.getString(2), PlanLimits.Plan.valueOf(rs.getString(3)),
-                            rs.getString(4), rs.getTimestamp(5) != null, rs.getTimestamp(6).toInstant(),
+                    .query((rs, n) -> new Office(id, rs.getString(1), SubscriptionStatus.valueOf(rs.getString(2)), PlanLimits.Plan.valueOf(rs.getString(3)),
+                            Cycle.valueOf(rs.getString(4)), rs.getTimestamp(5) != null, rs.getTimestamp(6).toInstant(),
                             gateways.mode(id) == PaymentGateways.Mode.TEST))
                     .optional()).ifPresent(out::add);
         }

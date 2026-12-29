@@ -105,7 +105,7 @@ public class MoyasarEvents {
         if (hit.isEmpty()) return Map.of("ok", false);
         UUID office = hit.get()[0], invoice = hit.get()[1];
         return TenantContext.call(office, () -> {
-            BillingService.Invoice inv = billing.find(invoice).orElse(null);
+            Invoice inv = billing.find(invoice).orElse(null);
             PaymentGateway g = inv == null ? null : gateways.byProvider(inv.provider());
             Optional<PaymentGateway.Payment> p = g == null ? Optional.empty() : g.payment(paymentId);
             if (p.isEmpty() || !invoiceRef.equals(p.get().invoiceRef())) return Map.<String, Object>of("ok", false);
@@ -132,7 +132,7 @@ public class MoyasarEvents {
         if (hit.isEmpty()) return Map.of("ok", false);
         UUID office = hit.get()[0], invoice = hit.get()[1];
         return TenantContext.call(office, () -> {
-            BillingService.Invoice inv = billing.find(invoice).orElse(null);
+            Invoice inv = billing.find(invoice).orElse(null);
             PaymentGateway g = inv == null ? null : gateways.byProvider(inv.provider());
             String status = g == null ? null : g.invoiceStatus(ref);
             if (status == null || !GONE.contains(status.toLowerCase(Locale.ROOT))) {
@@ -167,7 +167,7 @@ public class MoyasarEvents {
 
     /** The office sees the refund in its portal; the team gets an email (they made it in Moyasar, this confirms it). */
     private void tell(UUID office, BillingService.Refund r) {
-        BillingService.Invoice inv = r.invoice();
+        Invoice inv = r.invoice();
         String amount = BillingService.sar(r.refundedHalalas()) + " ريال";
         String officeMsg = r.full()
                 ? "استُرد مبلغ الفاتورة " + inv.number() + " كاملاً (" + amount + ")" + (r.periodTakenBack() ? " وأُلغيت فترة الاشتراك التي دفعتها." : ".")

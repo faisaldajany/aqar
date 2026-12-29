@@ -23,6 +23,7 @@ import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Download;
 import sa.waslah.agent.common.Redactor;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
@@ -327,12 +328,12 @@ public class ReplyReviews {
         return b.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    static String from(String sender) {
+    static String from(Sender sender) {
         return switch (sender) {
-            case "CUSTOMER" -> "customer";
-            case "AGENT" -> "agent";
-            case "HUMAN" -> "office_staff";
-            default -> "system";
+            case CUSTOMER -> "customer";
+            case AGENT -> "agent";
+            case HUMAN -> "office_staff";
+            case SYSTEM -> "system";
         };
     }
 

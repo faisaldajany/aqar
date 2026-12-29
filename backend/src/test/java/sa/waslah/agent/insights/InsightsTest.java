@@ -15,6 +15,7 @@ import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.customers.Temperature;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.WebhookProcessor;
@@ -84,8 +85,8 @@ class InsightsTest extends IntegrationTest {
         @SuppressWarnings("unchecked") List<Map<String, Object>> districts = (List<Map<String, Object>>) r.get("topDistricts");
         assertThat(districts.get(0)).containsEntry("name", "النرجس").containsEntry("requests", 2).containsEntry("listings", 0);
         assertThat(districts).anySatisfy(d -> assertThat(d).containsEntry("name", "الملقا").containsEntry("listings", 1));
-        @SuppressWarnings("unchecked") Map<String, Integer> purpose = (Map<String, Integer>) r.get("purpose");
-        assertThat(purpose).containsEntry("SALE", 1).containsEntry("RENT", 1);
+        @SuppressWarnings("unchecked") Map<Purpose, Integer> purpose = (Map<Purpose, Integer>) r.get("purpose");
+        assertThat(purpose).containsEntry(Purpose.SALE, 1).containsEntry(Purpose.RENT, 1);
         @SuppressWarnings("unchecked") Map<Temperature, Integer> temp = (Map<Temperature, Integer>) r.get("temperature");
         assertThat(temp.get(Temperature.HOT) + temp.get(Temperature.WARM) + temp.get(Temperature.COLD)).isEqualTo(2);
         @SuppressWarnings("unchecked") Map<String, Object> hours = (Map<String, Object>) r.get("hours");

@@ -71,7 +71,7 @@ class PromoFlowTest extends IntegrationTest {
         PromoService.Promo p = percent("LAUNCH", 30, 2);
         as(office, () -> promos.apply(" " + p.code().toLowerCase() + " "));
 
-        BillingService.Invoice first = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice first = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         assertThat(first.discountHalalas()).isEqualTo(14_970);
         assertThat(first.subtotalHalalas()).isEqualTo(34_930);
         assertThat(first.vatHalalas()).as("VAT on the discounted amount").isEqualTo(5_240);
@@ -81,11 +81,11 @@ class PromoFlowTest extends IntegrationTest {
         as(office, () -> billing.mockPay(first.id()));
         assertThat(promos.find(p.code()).orElseThrow().redemptions()).isEqualTo(1);
 
-        BillingService.Invoice second = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice second = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         assertThat(second.discountHalalas()).isEqualTo(14_970);
         as(office, () -> billing.mockPay(second.id()));
 
-        BillingService.Invoice third = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice third = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         assertThat(third.discountHalalas()).isZero();
         assertThat(third.subtotalHalalas()).isEqualTo(49_900);
         assertThat(as(office, () -> promos.current().orElseThrow().usedUp())).isTrue();
@@ -96,12 +96,12 @@ class PromoFlowTest extends IntegrationTest {
     void fullDiscountActivatesWithoutAPaymentAndRenewsByItself() {
         PromoService.Promo free = percent("FREE", 100, 2);
         as(office, () -> promos.apply(free.code()));
-        BillingService.Invoice inv = as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, "MONTHLY"));
-        assertThat(inv.status()).isEqualTo("PAID");
+        Invoice inv = as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, Cycle.MONTHLY));
+        assertThat(inv.status()).isEqualTo(Invoice.Status.PAID);
         assertThat(inv.totalHalalas()).isZero();
         assertThat(inv.payUrl()).isNull();
         Subscription.State s = as(office, () -> subscription.state());
-        assertThat(s.status()).isEqualTo("ACTIVE");
+        assertThat(s.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(s.plan()).isEqualTo(PlanLimits.Plan.GROWTH);
 
         // At the end of the paid month the second free month renews on its own: no PAST_DUE.
@@ -111,7 +111,7 @@ class PromoFlowTest extends IntegrationTest {
             return null;
         });
         Subscription.State after = as(office, () -> subscription.state());
-        assertThat(after.status()).isEqualTo("ACTIVE");
+        assertThat(after.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(after.paidUntil()).isAfter(s.paidUntil());
     }
 
@@ -121,9 +121,9 @@ class PromoFlowTest extends IntegrationTest {
                 null, null, List.of("GROWTH"), List.of("MONTHLY"), true, null, null, null, "حملة النمو", null));
         assertThat(p.summary()).contains("100 ريال").contains("النمو").contains("كل الدفعات");
         as(office, () -> promos.apply(p.code()));
-        assertThat(as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY")).discountHalalas()).isZero();
-        assertThat(as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, "ANNUAL")).discountHalalas()).isZero();
-        BillingService.Invoice g = as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, "MONTHLY"));
+        assertThat(as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY)).discountHalalas()).isZero();
+        assertThat(as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, Cycle.ANNUAL)).discountHalalas()).isZero();
+        Invoice g = as(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, Cycle.MONTHLY));
         assertThat(g.subtotalHalalas()).isEqualTo(89_900);
         // Only one open subscription invoice: the earlier ones were voided.
         long due = as(office, () -> jdbc.sql("select count(*) from invoices where status = 'DUE'").query(Long.class).single());
@@ -157,7 +157,7 @@ class PromoFlowTest extends IntegrationTest {
         PromoService.Promo once = promos.create(new PromoService.NewPromo("ONCE" + tag, "PERCENT", 10, null, null, 1,
                 List.of(), List.of(), false, 1, null, null, null, null));
         as(office, () -> promos.apply(once.code()));
-        BillingService.Invoice inv = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice inv = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         as(office, () -> billing.mockPay(inv.id()));
         UUID other = newOffice();
         assertThatThrownBy(() -> as(other, () -> promos.apply(once.code())))
@@ -176,7 +176,7 @@ class PromoFlowTest extends IntegrationTest {
         as(fresh, () -> promos.apply(a.code()));
         as(fresh, () -> promos.apply(b.code()));   // a was not used yet: replaced
         assertThat(as(fresh, () -> promos.current().orElseThrow().promo().code())).isEqualTo(b.code());
-        BillingService.Invoice paid = as(fresh, () -> billing.checkout(fresh, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice paid = as(fresh, () -> billing.checkout(fresh, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         as(fresh, () -> billing.mockPay(paid.id()));
         PromoService.Promo c = promos.create(new PromoService.NewPromo("CCC" + tag, "PERCENT", 50, null, null, 1,
                 List.of(), List.of(), false, null, null, null, null, null));
@@ -194,7 +194,7 @@ class PromoFlowTest extends IntegrationTest {
         UUID other = newOffice();
         assertThatThrownBy(() -> as(other, () -> promos.apply(one.code()))).hasMessageContaining("عدد مرات");
 
-        BillingService.Invoice due = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice due = as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         assertThat(due.discountHalalas()).isPositive();
         as(office, () -> {
             promos.remove();
@@ -212,8 +212,8 @@ class PromoFlowTest extends IntegrationTest {
         PromoService.Promo free = percent("ONEFREE", 100, 1);
         as(office, () -> promos.apply(free.code()));
         Instant trialEnd = as(office, () -> subscription.state().trialEndsAt());
-        List<Object> results = parallel(6, () -> as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY")));
-        assertThat(results).allMatch(r -> r instanceof BillingService.Invoice);
+        List<Object> results = parallel(6, () -> as(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY)));
+        assertThat(results).allMatch(r -> r instanceof Invoice);
         long free100 = as(office, () -> jdbc.sql("select count(*) from invoices where status = 'PAID' and total_halalas = 0")
                 .query(Long.class).single());
         assertThat(free100).isEqualTo(1);
@@ -278,7 +278,7 @@ class PromoFlowTest extends IntegrationTest {
         PromoService.Promo e = promos.update(p.id(), new PromoService.NewPromo(" edited" + tag.toLowerCase() + " ", "FIXED", null,
                 new BigDecimal("50"), null, 2, List.of("GROWTH"), List.of(), false, 5, null, LocalDate.now().plusDays(30), "معرض", null));
         assertThat(e.code()).isEqualTo("EDITED" + tag);
-        assertThat(e.kind()).isEqualTo("FIXED");
+        assertThat(e.kind()).isEqualTo(PromoService.Promo.Kind.FIXED);
         assertThat(e.amountOffHalalas()).isEqualTo(5_000L);
         assertThat(e.percentOff()).isNull();
         assertThat(e.durationPeriods()).isEqualTo(2);

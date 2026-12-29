@@ -22,6 +22,7 @@ import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.Median;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.customers.CustomerOutreach;
+import sa.waslah.agent.customers.Stage;
 
 /**
  * The analytics page, about the customers who first wrote in the last 7, 30 or 90 days: how far they got (serious, a
@@ -47,14 +48,14 @@ public class Analytics {
     }
 
     record Row(Instant createdAt, UUID number, String purpose, String type, String districts, BigDecimal budget, String payment,
-               String stage, Instant stageAt, BigDecimal dealValue, String lostReason, Instant bookedAt) {
+               Stage stage, Instant stageAt, BigDecimal dealValue, String lostReason, Instant bookedAt) {
 
         boolean won() {
-            return "WON".equals(stage);
+            return stage == Stage.WON;
         }
 
         boolean viewing() {
-            return bookedAt != null || "VIEWING".equals(stage) || won();
+            return bookedAt != null || stage == Stage.VIEWING || won();
         }
 
         /** Said a budget and how they pay (as on the dashboard), or got further than that. */
@@ -108,7 +109,7 @@ public class Analytics {
                         where c.created_at >= ?""")
                 .param(Timestamp.from(since))
                 .query((rs, i) -> new Row(rs.getTimestamp(1).toInstant(), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getBigDecimal(6), rs.getString(7), rs.getString(8), instant(rs.getTimestamp(9)),
+                        rs.getString(5), rs.getBigDecimal(6), rs.getString(7), Stage.valueOf(rs.getString(8)), instant(rs.getTimestamp(9)),
                         rs.getBigDecimal(10), rs.getString(11), instant(rs.getTimestamp(12))))
                 .list();
     }
@@ -152,7 +153,7 @@ public class Analytics {
         Insights.Tally tally = new Insights.Tally();
         int unsaid = 0;
         for (Row r : rows) {
-            if (!"LOST".equals(r.stage())) continue;
+            if (r.stage() != Stage.LOST) continue;
             if (r.lostReason() == null || r.lostReason().isBlank()) unsaid++;
             else tally.add(r.lostReason());
         }

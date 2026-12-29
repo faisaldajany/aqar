@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
@@ -64,7 +65,7 @@ public class PropertyOffers {
      */
     public List<String> save(UUID office, UUID conversation, Details d) {
         if (!plans.has(PlanLimits.Feature.OFFERS)) return null;
-        String purpose = "SALE".equals(d.purpose()) || "RENT".equals(d.purpose()) ? d.purpose() : null;
+        String purpose = Stored.name(Purpose.of(d.purpose()));
         record Row(UUID id, boolean created, String purpose, String type, String district, BigDecimal price, BigDecimal area) {
         }
         Row r = jdbc.sql("""

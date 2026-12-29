@@ -48,9 +48,9 @@ public class BillingJobs {
     public void runFor(UUID office, Instant now) {
         Subscription.State s = subscription.state();
         switch (s.status()) {
-            case "TRIAL" -> {
+            case TRIAL -> {
                 if (!s.trialEndsAt().isAfter(now)) {
-                    subscription.setStatus("EXPIRED");
+                    subscription.setStatus(SubscriptionStatus.EXPIRED);
                     alerts.raise(office, "TRIAL_ENDED", null,
                             "انتهت التجربة المجانية وتوقف الوكيل عن الرد. اشترك من صفحة الاشتراك ليعود فوراً.", "trial-ended");
                 } else if (Duration.between(now, s.trialEndsAt()).toDays() < 3) {
@@ -59,45 +59,45 @@ public class BillingJobs {
                             "trial-ending");
                 }
             }
-            case "ACTIVE" -> {
+            case ACTIVE -> {
                 if (s.paidUntil() != null && !s.paidUntil().isAfter(now)) {
-                    BillingService.Invoice renewal = renewal(office, s);
+                    Invoice renewal = renewal(office, s);
                     // A 100% promo period renews by itself: nothing to pay, nothing overdue.
-                    if (renewal == null || !"PAID".equals(renewal.status())) {
-                        subscription.setStatus("PAST_DUE");
+                    if (renewal == null || !renewal.paid()) {
+                        subscription.setStatus(SubscriptionStatus.PAST_DUE);
                         alerts.raise(office, "RENEWAL_DUE", null,
                                 "حان تجديد الاشتراك. لديكم " + props.graceDays() + " أيام قبل توقف الوكيل."
                                         + (renewal == null ? "" : " ادفع من صفحة الاشتراك."),
                                 "renewal-" + s.paidUntil());
                     }
                 } else if (s.paidUntil() != null && Duration.between(now, s.paidUntil()).toDays() < 3) {
-                    BillingService.Invoice renewal = renewal(office, s);
-                    if (renewal == null || !"PAID".equals(renewal.status())) {
+                    Invoice renewal = renewal(office, s);
+                    if (renewal == null || !renewal.paid()) {
                         alerts.raise(office, "RENEWAL_SOON", null, "يتجدد الاشتراك خلال أيام. فاتورة التجديد في صفحة الاشتراك.",
                                 "renewal-soon-" + s.paidUntil());
                     }
                 }
             }
-            case "PAST_DUE" -> {
+            case PAST_DUE -> {
                 if (s.paidUntil() == null || s.paidUntil().plus(Duration.ofDays(props.graceDays())).isBefore(now)) {
-                    subscription.setStatus("EXPIRED");
+                    subscription.setStatus(SubscriptionStatus.EXPIRED);
                     alerts.raise(office, "SUBSCRIPTION_EXPIRED", null,
                             "توقف الوكيل لعدم تجديد الاشتراك. ادفع فاتورة التجديد ليعود فوراً.", "expired-" + s.paidUntil());
                 }
             }
-            default -> {
+            case EXPIRED, CANCELLED -> {
             }
         }
         LocalDate today = LocalDate.ofInstant(now, Riyadh.ZONE);
-        if (today.getDayOfMonth() == 1 && !"TRIAL".equals(s.status())) {
+        if (today.getDayOfMonth() == 1 && s.status() != SubscriptionStatus.TRIAL) {
             billing.overage(office, today.minusMonths(1));
         }
     }
 
     /** The renewal invoice (reused while unpaid), emailed to the owners once. */
-    private BillingService.Invoice renewal(UUID office, Subscription.State s) {
+    private Invoice renewal(UUID office, Subscription.State s) {
         try {
-            BillingService.Invoice inv = billing.checkout(office, s.plan(), s.cycle());
+            Invoice inv = billing.checkout(office, s.plan(), s.cycle());
             mail.due(inv);
             return inv;
         } catch (RuntimeException e) {

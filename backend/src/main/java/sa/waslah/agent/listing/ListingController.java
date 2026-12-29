@@ -117,7 +117,7 @@ public class ListingController {
     @PostMapping("/api/listings/{id}/status")
     Map<String, Object> status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r) {
         require(id);
-        listings.setStatus(id, r.status());
+        listings.setStatus(id, ListingStatus.valueOf(r.status()));
         return Map.of("status", r.status());
     }
 

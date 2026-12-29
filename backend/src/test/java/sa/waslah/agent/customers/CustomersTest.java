@@ -89,7 +89,7 @@ class CustomersTest extends IntegrationTest {
         assertThat(khalid.name()).isEqualTo("أبو خالد");
         assertThat(khalid.phone()).isEqualTo("0551112233");
         assertThat(khalid.temperature()).isEqualTo(Temperature.HOT);
-        assertThat(khalid.stage()).isEqualTo("NEW");
+        assertThat(khalid.stage()).isEqualTo(Stage.NEW);
 
         // Filters: seriousness, a district spelled without «ال», a phone typed in Arabic digits, a name.
         assertThat(list(null, Temperature.HOT, null, null)).extracting(Customers.Customer::conversationId).containsExactly(a);
@@ -112,7 +112,7 @@ class CustomersTest extends IntegrationTest {
 
         // The office closes the deal with its value; the other one did not go through.
         Customers.Customer won = as(() -> customers.setStage(a, new Customers.StageChange("WON", new BigDecimal("1850000"), "x")));
-        assertThat(won.stage()).isEqualTo("WON");
+        assertThat(won.stage()).isEqualTo(Stage.WON);
         assertThat(won.dealValue()).isEqualByComparingTo("1850000");
         assertThat(won.lostReason()).isNull();
         Customers.Customer lost = as(() -> customers.setStage(b, new Customers.StageChange("LOST", new BigDecimal("5"), "اشترى من مكتب آخر")));

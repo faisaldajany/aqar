@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.billing.Invoice;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.Referrals;
 import sa.waslah.agent.tenant.TenantContext;
@@ -85,13 +86,12 @@ public class AffiliateLedger implements Referrals {
     @Override
     public void onPaid(UUID invoiceId) {
         UUID office = TenantContext.require();
-        record Inv(String kind, String provider, long subtotal) {
+        record Inv(Invoice.Kind kind, String provider, long subtotal) {
         }
         Optional<Inv> inv = jdbc.sql("select kind, provider, subtotal_halalas from invoices where id = ? and status = 'PAID'")
-                .param(invoiceId).query((rs, n) -> new Inv(rs.getString(1), rs.getString(2), rs.getLong(3))).optional();
+                .param(invoiceId).query((rs, n) -> new Inv(Invoice.Kind.valueOf(rs.getString(1)), rs.getString(2), rs.getLong(3))).optional();
         if (inv.isEmpty() || inv.get().subtotal() <= 0) return;
-        if (!"SUBSCRIPTION".equals(inv.get().kind()) && !"OVERAGE".equals(inv.get().kind())) return;
-        if (PaymentGateways.TEST.equals(inv.get().provider())) return;
+        if (!inv.get().kind().earnsCommission() || PaymentGateways.TEST.equals(inv.get().provider())) return;
         Optional<Link> link = link(office);
         if (link.isEmpty()) return;
         long base = inv.get().subtotal();
@@ -100,7 +100,7 @@ public class AffiliateLedger implements Referrals {
                                                            base_halalas, percent, amount_halalas)
                         values (?, ?, ?, ?, 'EARNED', ?, ?, ?, ?)
                         on conflict (invoice_id) where entry = 'EARNED' do nothing""")
-                .params(link.get().affiliateId(), office, invoiceId, link.get().promoCodeId(), inv.get().kind(), base,
+                .params(link.get().affiliateId(), office, invoiceId, link.get().promoCodeId(), inv.get().kind().name(), base,
                         link.get().percent(), share(base, link.get().percent()))
                 .update();
     }

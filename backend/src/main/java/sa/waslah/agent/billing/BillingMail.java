@@ -69,8 +69,8 @@ public class BillingMail {
     }
 
     /** An invoice to pay, once per invoice. */
-    public void due(BillingService.Invoice inv) {
-        if (inv == null || !"DUE".equals(inv.status()) || inv.totalHalalas() <= 0) return;
+    public void due(Invoice inv) {
+        if (inv == null || !inv.payable()) return;
         int claimed = jdbc.sql("update invoices set due_emailed_at = now() where id = ? and due_emailed_at is null").param(inv.id()).update();
         if (claimed == 0) return;
         Office o = office();
@@ -83,7 +83,7 @@ public class BillingMail {
     }
 
     /** The receipt, after the payment is confirmed. Asks Moyasar how it was paid and keeps that on the invoice. */
-    public void paid(BillingService.Invoice inv) {
+    public void paid(Invoice inv) {
         if (inv == null || inv.totalHalalas() <= 0) return;
         Office o = office();
         UUID office = o.id();
@@ -101,7 +101,7 @@ public class BillingMail {
                 String paidUntil = jdbc.sql("select paid_until from offices").query(Timestamp.class).optional()
                         .map(t -> DAY.format(t.toInstant().atZone(Riyadh.ZONE))).orElse(null);
                 List<String> text = new ArrayList<>(List.of("وصلتنا دفعتك، شكراً لك. هذا إيصال الدفع لمكتب «" + o.name() + "»."));
-                if ("SUBSCRIPTION".equals(inv.kind()) && paidUntil != null) text.add("اشتراكك فعّال حتى " + paidUntil + ".");
+                if (inv.kind() == Invoice.Kind.SUBSCRIPTION && paidUntil != null) text.add("اشتراكك فعّال حتى " + paidUntil + ".");
                 if (o.test()) text.add(TEST_NOTE);
                 List<Email.Line> lines = lines(inv, true);
                 lines.add(new Email.Line("طريقة الدفع", method(how[0], how[1])));
@@ -118,7 +118,7 @@ public class BillingMail {
 
     /** A refund from Moyasar: how much, and what it changed. */
     public void refunded(BillingService.Refund r) {
-        BillingService.Invoice inv = r.invoice();
+        Invoice inv = r.invoice();
         Office o = office();
         List<String> text = new ArrayList<>();
         text.add(r.full() ? "استرددنا مبلغ الفاتورة " + inv.number() + " كاملاً." : "استرددنا جزءاً من مبلغ الفاتورة " + inv.number() + ".");
@@ -139,7 +139,7 @@ public class BillingMail {
 
     static final String TEST_NOTE = "دفع تجريبي لحساب داخلي لفريق حداء (بطاقات اختبار ميسّر): لم يُخصم أي مبلغ.";
 
-    private List<Email.Line> lines(BillingService.Invoice inv, boolean paid) {
+    private List<Email.Line> lines(Invoice inv, boolean paid) {
         List<Email.Line> l = new ArrayList<>();
         l.add(new Email.Line(paid ? "رقم الإيصال" : "رقم الفاتورة", inv.number()));
         l.add(new Email.Line("البيان", inv.description()));

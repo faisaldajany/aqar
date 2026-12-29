@@ -49,7 +49,7 @@ public class BookingJobs {
         LocalDate today = Riyadh.today();
         for (BookingStore.Booking b : bookings.dueReminders(now)) {
             String when = SlotEngine.dayLabel(b.startsAt(), today) + " الساعة " + SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
-            String text = "تذكير: موعد " + ("SELF_VISIT".equals(b.mode()) ? "زيارتك الذاتية" : "معاينتك") + " لـ" + b.listingTitle()
+            String text = "تذكير: موعد " + (b.mode().self() ? "زيارتك الذاتية" : "معاينتك") + " لـ" + b.listingTitle()
                     + " في " + b.listingDistrict() + " " + when + ". لو احتجت تغيّر الموعد رد على هذه الرسالة.";
             boolean sent = service.sendToCustomer(b.conversationId(), text, WaTemplates.Kind.REMINDER,
                     List.of(name(b), b.listingTitle(), when));

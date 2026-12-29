@@ -23,7 +23,9 @@ import sa.waslah.agent.common.Digits;
 import sa.waslah.agent.common.Download;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.common.SaudiNumbers;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -35,12 +37,11 @@ import sa.waslah.agent.tenant.TenantContext;
 @Service
 public class Customers {
 
-    static final List<String> STAGES = List.of("NEW", "CONTACTED", "VIEWING", "WON", "LOST");
     static final int MAX = 3000;
 
-    public record Customer(UUID conversationId, String name, String phone, String purpose, String propertyType,
-                           String districts, BigDecimal budgetMin, BigDecimal budgetMax, String payment, String timeline,
-                           String notes, Temperature temperature, String stage, boolean stageAuto, Instant stageAt,
+    public record Customer(UUID conversationId, String name, String phone, Purpose purpose, String propertyType,
+                           String districts, BigDecimal budgetMin, BigDecimal budgetMax, Payment payment, String timeline,
+                           String notes, Temperature temperature, Stage stage, boolean stageAuto, Instant stageAt,
                            BigDecimal dealValue, String lostReason, UUID marketerId, String marketer, Instant createdAt,
                            Instant lastMessageAt, int bookings) {
     }
@@ -49,7 +50,7 @@ public class Customers {
     }
 
     /** The list's filters, all optional. */
-    record Filter(String q, Temperature temperature, String purpose, String type, String district, String marketer,
+    record Filter(String q, Temperature temperature, Purpose purpose, String type, String district, String marketer,
                   BigDecimal minBudget, BigDecimal maxBudget) {
     }
 
@@ -59,16 +60,15 @@ public class Customers {
         this.jdbc = jdbc;
     }
 
-    Map<String, Object> list(String q, Temperature temperature, String purpose, String type, String district, String marketer, BigDecimal minBudget, BigDecimal maxBudget, String stage) {
+    Map<String, Object> list(String q, Temperature temperature, Purpose purpose, String type, String district, String marketer, BigDecimal minBudget, BigDecimal maxBudget, String stage) {
         List<Customer> all = all();
         Filter f = new Filter(q, temperature, purpose, type, district, marketer, minBudget, maxBudget);
         List<Customer> matching = all.stream().filter(c -> matches(c, f)).toList();
         // Counts per stage for the tabs, within the other filters.
         Map<String, Integer> stages = new LinkedHashMap<>();
         stages.put("ALL", matching.size());
-        for (String s : STAGES) stages.put(s, (int) matching.stream().filter(c -> s.equals(c.stage())).count());
-        List<Customer> shown = stage == null || stage.isBlank() || "ALL".equals(stage) ? matching
-                : matching.stream().filter(c -> stage.equals(c.stage())).toList();
+        for (Stage s : Stage.values()) stages.put(s.name(), (int) matching.stream().filter(c -> c.stage() == s).count());
+        List<Customer> shown = matching.stream().filter(c -> in(stage, c)).toList();
 
         Set<String> types = new LinkedHashSet<>();
         all.stream().map(Customer::propertyType).filter(t -> t != null && !t.isBlank()).map(String::trim).sorted().forEach(types::add);
@@ -84,17 +84,17 @@ public class Customers {
     }
 
     /** The list as a spreadsheet (CSV, opens in Excel with Arabic intact), with the same filters. */
-    Download export(String q, Temperature temperature, String purpose, String type, String district, String marketer, BigDecimal minBudget, BigDecimal maxBudget, String stage) {
+    Download export(String q, Temperature temperature, Purpose purpose, String type, String district, String marketer, BigDecimal minBudget, BigDecimal maxBudget, String stage) {
         Filter f = new Filter(q, temperature, purpose, type, district, marketer, minBudget, maxBudget);
         List<Customer> rows = all().stream().filter(c -> matches(c, f))
-                .filter(c -> stage == null || stage.isBlank() || "ALL".equals(stage) || stage.equals(c.stage())).toList();
+                .filter(c -> in(stage, c)).toList();
         StringBuilder b = new StringBuilder("﻿");
         row(b, List.of("الاسم", "الجوال", "الطلب", "النوع", "الأحياء", "الميزانية من", "الميزانية إلى", "الدفع", "متى",
                 "الجدية", "المرحلة", "قيمة الصفقة", "سبب عدم الإتمام", "المسوّق", "المواعيد", "أول تواصل", "آخر رسالة", "ملاحظات"));
         for (Customer c : rows) {
             // The phone starts with an invisible direction mark, so Excel keeps it as text (and its leading 0).
-            row(b, Stream.of(c.name(), c.phone() == null ? null : "\u200E" + c.phone(), purposeAr(c.purpose()), c.propertyType(), c.districts(), num(c.budgetMin()),
-                    num(c.budgetMax()), paymentAr(c.payment()), c.timeline(), c.temperature().arabic, stageAr(c.stage()),
+            row(b, Stream.of(c.name(), c.phone() == null ? null : "\u200E" + c.phone(), c.purpose() == null ? null : c.purpose().wants, c.propertyType(), c.districts(), num(c.budgetMin()),
+                    num(c.budgetMax()), c.payment() == null ? null : c.payment().arabic, c.timeline(), c.temperature().arabic, c.stage().arabic,
                     num(c.dealValue()), c.lostReason(), c.marketer(), String.valueOf(c.bookings()), day(c.createdAt()),
                     day(c.lastMessageAt()), c.notes()).map(v -> v == null ? "" : v).toList());
         }
@@ -103,26 +103,24 @@ public class Customers {
 
     /** The office moves a customer: contacted, viewed, deal closed (with its value) or not (with why). */
     Customer setStage(UUID id, StageChange s) {
-        if (s == null || s.stage() == null || !STAGES.contains(s.stage())) {
-            throw ApiException.badRequest("bad_stage", "اختر مرحلة العميل.");
-        }
+        Stage stage = Stage.chosen(s == null ? null : s.stage());
         boolean exists = jdbc.sql("""
                         select exists(select 1 from conversations c join contacts k on k.id = c.contact_id
                                       where c.id = ? and k.wa_id <> ? and k.erased_at is null)""")
                 .params(id, ConversationStore.SANDBOX).query(Boolean.class).single();
         if (!exists) throw ApiException.notFound("no_customer", "العميل غير موجود.");
-        BigDecimal value = "WON".equals(s.stage()) ? s.dealValue() : null;
+        BigDecimal value = stage == Stage.WON ? s.dealValue() : null;
         if (value != null && (value.signum() < 0 || value.compareTo(new BigDecimal("1000000000000")) >= 0)) {
             throw ApiException.badRequest("bad_value", "«قيمة الصفقة»: رقم بالريال.");
         }
-        String reason = "LOST".equals(s.stage()) && s.lostReason() != null && !s.lostReason().isBlank()
+        String reason = stage == Stage.LOST && s.lostReason() != null && !s.lostReason().isBlank()
                 ? s.lostReason().trim().substring(0, Math.min(300, s.lostReason().trim().length())) : null;
         jdbc.sql("""
                         insert into leads (conversation_id, office_id, stage, stage_at, deal_value, lost_reason)
                         values (?, ?, ?, now(), ?, ?)
                         on conflict (conversation_id) do update set stage = excluded.stage, stage_at = now(),
                             deal_value = excluded.deal_value, lost_reason = excluded.lost_reason""")
-                .params(id, TenantContext.require(), s.stage(), value, reason).update();
+                .params(id, TenantContext.require(), stage.name(), value, reason).update();
         return all(id).stream().findFirst().orElseThrow();
     }
 
@@ -132,10 +130,10 @@ public class Customers {
         YearMonth now = YearMonth.now(Riyadh.ZONE);
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Integer> stages = new LinkedHashMap<>();
-        for (String s : STAGES) stages.put(s, (int) all.stream().filter(c -> s.equals(c.stage())).count());
+        for (Stage s : Stage.values()) stages.put(s.name(), (int) all.stream().filter(c -> c.stage() == s).count());
         out.put("stages", stages);
         for (var e : Map.of("thisMonth", now, "lastMonth", now.minusMonths(1)).entrySet()) {
-            List<Customer> won = all.stream().filter(c -> "WON".equals(c.stage()) && c.stageAt() != null
+            List<Customer> won = all.stream().filter(c -> c.stage() == Stage.WON && c.stageAt() != null
                     && YearMonth.from(c.stageAt().atZone(Riyadh.ZONE)).equals(e.getValue())).toList();
             out.put(e.getKey(), Map.of("deals", won.size(), "value",
                     won.stream().map(Customer::dealValue).filter(v -> v != null).reduce(BigDecimal.ZERO, BigDecimal::add)));
@@ -171,30 +169,27 @@ public class Customers {
                         limit :max""")
                 .param("sandbox", ConversationStore.SANDBOX).param("only", only).param("max", MAX)
                 .query((rs, n) -> {
-                    String manual = rs.getString(12);
-                    String stage = effective(manual, rs.getBoolean(22), rs.getBoolean(21));
-                    return new Customer(rs.getObject(1, UUID.class), rs.getString(2), SaudiNumbers.forReading(rs.getString(3)), rs.getString(4),
-                            rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9),
+                    Purpose purpose = Stored.as(Purpose.class, rs.getString(4));
+                    Payment payment = Payment.of(rs.getString(9));
+                    Stage manual = Stage.valueOf(rs.getString(12)), stage = manual.atLeast(rs.getBoolean(22), rs.getBoolean(21));
+                    return new Customer(rs.getObject(1, UUID.class), rs.getString(2), SaudiNumbers.forReading(rs.getString(3)), purpose,
+                            rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), payment,
                             rs.getString(10), rs.getString(11),
-                            Temperature.of(rs.getString(4), rs.getBigDecimal(8), rs.getString(9), rs.getString(10)),
-                            stage, !stage.equals(manual), ts(rs.getTimestamp(13)), rs.getBigDecimal(14), rs.getString(15),
+                            Temperature.of(purpose, rs.getBigDecimal(8), payment, rs.getString(10)),
+                            stage, stage != manual, ts(rs.getTimestamp(13)), rs.getBigDecimal(14), rs.getString(15),
                             rs.getObject(16, UUID.class), rs.getString(17), ts(rs.getTimestamp(18)), ts(rs.getTimestamp(19)),
                             rs.getInt(20));
                 }).list();
     }
 
-    /** What the office set, or further along if what happened says so; a closed deal (won or lost) stays as set. */
-    static String effective(String manual, boolean contacted, boolean viewed) {
-        String m = manual == null ? "NEW" : manual;
-        if ("WON".equals(m) || "LOST".equals(m)) return m;
-        int set = STAGES.indexOf(m);
-        int seen = viewed ? 2 : contacted ? 1 : 0;
-        return STAGES.get(Math.max(set, seen));
+    /** @param stage a stage's name; nothing or ALL for every one */
+    private static boolean in(String stage, Customer c) {
+        return !has(stage) || "ALL".equals(stage) || c.stage().name().equals(stage);
     }
 
     static boolean matches(Customer c, Filter f) {
         if (f.temperature() != null && f.temperature() != c.temperature()) return false;
-        if (has(f.purpose()) && !f.purpose().equals(c.purpose())) return false;
+        if (f.purpose() != null && f.purpose() != c.purpose()) return false;
         if (has(f.type()) && (c.propertyType() == null || !norm(c.propertyType()).equals(norm(f.type())))) return false;
         if (has(f.district()) && (c.districts() == null || !norm(c.districts()).contains(norm(f.district())))) return false;
         if (has(f.marketer())) {
@@ -246,22 +241,6 @@ public class Customers {
     /** "عميل واحد", "عميلين", "5 عملاء", "12 عميلا". */
     static String customersAr(int n) {
         return n == 1 ? "عميل واحد" : n == 2 ? "عميلين" : n <= 10 ? n + " عملاء" : n + " عميلا";
-    }
-
-    static String purposeAr(String p) {
-        return p == null ? null : switch (p) { case "SALE" -> "شراء"; case "RENT" -> "إيجار"; default -> p; };
-    }
-
-    static String paymentAr(String p) {
-        return p == null ? null : switch (p) {
-            case "CASH" -> "كاش"; case "FINANCE" -> "تمويل"; case "INSTALLMENTS" -> "أقساط"; case "UNKNOWN" -> null; default -> p;
-        };
-    }
-
-    static String stageAr(String s) {
-        return switch (s) {
-            case "CONTACTED" -> "تواصلنا"; case "VIEWING" -> "عاين"; case "WON" -> "تمت الصفقة"; case "LOST" -> "لم تتم"; default -> "جديد";
-        };
     }
 
     /** One CSV line; a cell that Excel would read as a formula (=, +, -, @) is kept as text. */

@@ -20,7 +20,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import sa.waslah.agent.IntegrationTest;
+import sa.waslah.agent.billing.Cycle;
 import sa.waslah.agent.billing.Subscription;
+import sa.waslah.agent.billing.SubscriptionStatus;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantContext;
@@ -127,7 +129,7 @@ class OpsFlowTest extends IntegrationTest {
         ResponseEntity<Map> paid = opsPost("/api/ops/invoices/" + invoice + "/paid", Map.of("officeId", office.toString(), "note", "تحويل بنكي 7781"));
         assertThat(paid.getBody()).containsEntry("status", "PAID").containsEntry("changed", true);
         Subscription.State s = TenantContext.call(office, () -> subscription.state());
-        assertThat(s.status()).isEqualTo("ACTIVE");
+        assertThat(s.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(s.plan().name()).isEqualTo("BASIC");
         String provider = TenantContext.call(office, () -> jdbc.sql("select provider from invoices where id = ?::uuid")
                 .param(invoice).query(String.class).single());
@@ -166,7 +168,7 @@ class OpsFlowTest extends IntegrationTest {
         ResponseEntity<Map> comp = opsPost("/api/ops/offices/" + office + "/comp", Map.of("months", 2, "plan", "GROWTH", "reason", "عميل تأسيس"));
         assertThat(comp.getStatusCode().value()).isEqualTo(200);
         Subscription.State s = TenantContext.call(office, () -> subscription.state());
-        assertThat(s.status()).isEqualTo("ACTIVE");
+        assertThat(s.status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(s.plan().name()).isEqualTo("GROWTH");
         assertThat(Duration.between(s.trialEndsAt(), s.paidUntil()).toDays()).isBetween(58L, 62L);
         String kind = TenantContext.call(office, () -> jdbc.sql("select kind from invoices").query(String.class).single());
@@ -190,7 +192,7 @@ class OpsFlowTest extends IntegrationTest {
                 .update());
         assertThat(opsPost("/api/ops/offices/" + office + "/comp", Map.of("months", 1)).getStatusCode().value()).isEqualTo(200);
         Subscription.State s = TenantContext.call(office, () -> subscription.state());
-        assertThat(s.cycle()).isEqualTo("ANNUAL");
+        assertThat(s.cycle()).isEqualTo(Cycle.ANNUAL);
         assertThat(Duration.between(Instant.now(), s.paidUntil()).toDays()).isBetween(226L, 232L);
     }
 

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.office.OfficeAlerts;
 
 /** Invoices and payments. Everything except {@link #officeForProviderRef} runs under the office's tenant. */
@@ -28,13 +29,6 @@ import sa.waslah.agent.office.OfficeAlerts;
 public class BillingService {
 
     private static final Logger log = LoggerFactory.getLogger(BillingService.class);
-
-    public record Invoice(UUID id, String number, String kind, String plan, String cycle, String description,
-                          LocalDate periodStart, LocalDate periodEnd, long subtotalHalalas, long vatHalalas,
-                          long totalHalalas, String status, String provider, String providerRef, String payUrl,
-                          Instant createdAt, Instant paidAt, long discountHalalas, String promoCode,
-                          long refundedHalalas, Instant refundedAt, String lastFailureReason, Instant lastFailureAt) {
-    }
 
     /** What a refund changed: the total refunded so far, whether it was all of it, and whether the period was taken back. */
     public record Refund(Invoice invoice, long refundedHalalas, boolean full, boolean periodTakenBack) {
@@ -71,10 +65,7 @@ public class BillingService {
     }
 
     /** Creates a subscription invoice and its hosted payment page. */
-    public Invoice checkout(UUID officeId, PlanLimits.Plan plan, String cycle) {
-        if (!"MONTHLY".equals(cycle) && !"ANNUAL".equals(cycle)) {
-            throw ApiException.badRequest("bad_cycle", "اختر الدفع الشهري أو السنوي.");
-        }
+    public Invoice checkout(UUID officeId, PlanLimits.Plan plan, Cycle cycle) {
         // One checkout at a time per office (row lock): parallel requests cannot each take a discounted or free period.
         return tx.execute(status -> {
             promos.lockOffice();
@@ -82,7 +73,7 @@ public class BillingService {
         });
     }
 
-    private Invoice checkoutLocked(UUID officeId, PlanLimits.Plan plan, String cycle) {
+    private Invoice checkoutLocked(UUID officeId, PlanLimits.Plan plan, Cycle cycle) {
         int activeMarketers = jdbc.sql("select count(*) from marketers where active").query(Integer.class).single();
         if (activeMarketers > plan.marketers) {
             throw ApiException.conflict("too_many_marketers",
@@ -93,8 +84,7 @@ public class BillingService {
             throw ApiException.conflict("too_many_numbers", "عندك " + numbers + " أرقام واتساب مربوطة، وباقة " + plan.arabicName
                     + (plan.whatsappNumbers == 1 ? " فيها رقم واحد" : " فيها " + plan.whatsappNumbers) + ". افصل الأرقام الزائدة أولا من صفحة ربط واتساب");
         }
-        BigDecimal price = "ANNUAL".equals(cycle) ? plan.annualSar : plan.monthlySar;
-        long gross = halalas(price);
+        long gross = halalas(plan.price(cycle));
         Optional<PromoService.Applied> promo = promos.current();
         long discount = promo.map(a -> promos.discountHalalas(a, plan, cycle, gross)).orElse(0L);
         UUID promoId = discount > 0 ? promo.get().promo().id() : null;
@@ -106,13 +96,13 @@ public class BillingService {
         long vatNow = Math.round(subtotalNow * props.vatPercent() / 100.0);
         Optional<Invoice> open = jdbc.sql(SELECT + " where kind = 'SUBSCRIPTION' and status = 'DUE' and plan = ? and cycle = ? "
                         + "and discount_halalas = ? and vat_halalas = ? and provider = ? and " + PAGE_STILL_GOOD + " order by created_at desc limit 1")
-                .params(plan.name(), cycle, discount, vatNow, gateways.forOffice(officeId).name()).query(BillingService::map).optional();
+                .params(plan.name(), cycle.name(), discount, vatNow, gateways.forOffice(officeId).name()).query(BillingService::map).optional();
         if (open.isPresent() && open.get().payUrl() != null) return open.get();
 
-        String desc = "اشتراك حداء — باقة " + plan.arabicName + ("ANNUAL".equals(cycle) ? " (سنوي)" : " (شهري)")
+        String desc = "اشتراك حداء — باقة " + plan.arabicName + " (" + cycle.arabic + ")"
                 + (discount > 0 ? " — خصم " + promoCode : "");
         long subtotal = gross - discount;
-        Invoice inv = create(officeId, "SUBSCRIPTION", plan.name(), cycle, desc, null, null, subtotal, discount, promoId,
+        Invoice inv = create(officeId, Invoice.Kind.SUBSCRIPTION, plan.name(), cycle, desc, null, null, subtotal, discount, promoId,
                 promoCode, subtotal > 0);
         // One open subscription invoice at a time: older unpaid ones are voided (paying one anyway still counts).
         jdbc.sql("update invoices set status = 'VOID' where kind = 'SUBSCRIPTION' and status = 'DUE' and id <> ?")
@@ -134,8 +124,8 @@ public class BillingService {
         String desc = "أشهر مجانية من فريق حداء — باقة " + plan.arabicName + " (" + months + (months == 1 ? " شهر)" : " أشهر)")
                 + (reason == null || reason.isBlank() ? "" : " — " + reason.trim());
         // The office keeps its billing cycle: free months on an annual subscription do not turn it monthly.
-        String cycle = subscription.state().cycle();
-        Invoice inv = create(officeId, "COMP", plan.name(), cycle, desc, null, null, 0, 0, null, null, false);
+        Cycle cycle = subscription.state().cycle();
+        Invoice inv = create(officeId, Invoice.Kind.COMP, plan.name(), cycle, desc, null, null, 0, 0, null, null, false);
         jdbc.sql("update invoices set status = 'PAID', paid_at = now() where id = ?").param(inv.id()).update();
         subscription.activateFor(plan, cycle, months, Instant.now());
         return find(inv.id()).orElseThrow();
@@ -144,16 +134,11 @@ public class BillingService {
     /** Called after the customer returns from the payment page, or from the provider's notification. */
     public Invoice confirm(UUID invoiceId) {
         Invoice inv = find(invoiceId).orElseThrow(() -> ApiException.notFound("no_invoice", "الفاتورة غير موجودة."));
-        if ("PAID".equals(inv.status()) || inv.providerRef() == null) return inv;
+        if (inv.paid() || inv.providerRef() == null) return inv;
         if (!gateways.isPaid(inv.provider(), inv.providerRef())) return inv;
         boolean changed = markPaid(inv);
         if (changed) mail.paid(find(invoiceId).orElseThrow());
-        if (changed && "OVERAGE".equals(inv.kind())) {
-            Subscription.State s = subscription.state();
-            if ("PAST_DUE".equals(s.status()) && s.paidUntil() != null && s.paidUntil().isAfter(Instant.now())) {
-                subscription.setStatus("ACTIVE");
-            }
-        }
+        if (changed && inv.kind() == Invoice.Kind.OVERAGE) subscription.settled();
         return find(invoiceId).orElseThrow();
     }
 
@@ -168,7 +153,7 @@ public class BillingService {
     /** @param reference the transfer reference the team recorded, shown on the receipt */
     public boolean markPaidByOperator(UUID invoiceId, String reference) {
         Invoice inv = find(invoiceId).orElseThrow(() -> ApiException.notFound("no_invoice", "الفاتورة غير موجودة."));
-        if ("PAID".equals(inv.status())) return false;
+        if (inv.paid()) return false;
         String ref = reference == null || reference.isBlank() ? null : reference.trim().substring(0, Math.min(100, reference.trim().length()));
         boolean changed = tx.execute(status -> {
             promos.lockOffice();
@@ -180,12 +165,7 @@ public class BillingService {
             return c;
         });
         if (changed) mail.paid(find(invoiceId).orElseThrow());
-        if (changed && "OVERAGE".equals(inv.kind())) {
-            Subscription.State s = subscription.state();
-            if ("PAST_DUE".equals(s.status()) && s.paidUntil() != null && s.paidUntil().isAfter(Instant.now())) {
-                subscription.setStatus("ACTIVE");
-            }
-        }
+        if (changed && inv.kind() == Invoice.Kind.OVERAGE) subscription.settled();
         return changed;
     }
 
@@ -193,7 +173,7 @@ public class BillingService {
     private boolean markPaid(Invoice inv) {
         int changed = jdbc.sql("update invoices set status = 'PAID', paid_at = now() where id = ? and status in ('DUE', 'VOID')")
                 .param(inv.id()).update();
-        if (changed == 1 && "SUBSCRIPTION".equals(inv.kind())) {
+        if (changed == 1 && inv.kind() == Invoice.Kind.SUBSCRIPTION) {
             subscription.activate(PlanLimits.Plan.valueOf(inv.plan()), inv.cycle(), Instant.now());
             UUID promoId = jdbc.sql("select promo_code_id from invoices where id = ?").param(inv.id())
                     .query((rs, n) -> rs.getObject(1, UUID.class)).optional().orElse(null);
@@ -214,7 +194,7 @@ public class BillingService {
         if (exists) return Optional.empty();
         String desc = "محادثات إضافية لشهر " + monthStart.toString().substring(0, 7) + ": " + u.overage() + " محادثة × "
                 + u.plan().overagePerConversationSar.stripTrailingZeros().toPlainString() + " ريال";
-        Invoice inv = create(officeId, "OVERAGE", u.plan().name(), null, desc, monthStart, next.minusDays(1),
+        Invoice inv = create(officeId, Invoice.Kind.OVERAGE, u.plan().name(), null, desc, monthStart, next.minusDays(1),
                 halalas(u.overageSar()), 0, null, null, true);
         alerts.raise(officeId, "INVOICE_DUE", inv.id(), "فاتورة المحادثات الإضافية لشهر " + monthStart.toString().substring(0, 7)
                 + " جاهزة: " + sar(inv.totalHalalas()) + " ريال" + (inv.vatHalalas() > 0 ? " شامل الضريبة." : "."), "invoice-" + inv.id());
@@ -280,7 +260,7 @@ public class BillingService {
         return confirm(invoiceId);
     }
 
-    private Invoice create(UUID officeId, String kind, String plan, String cycle, String description, LocalDate from,
+    private Invoice create(UUID officeId, Invoice.Kind kind, String plan, Cycle cycle, String description, LocalDate from,
                            LocalDate to, long subtotal, long discount, UUID promoId, String promoCode, boolean withPayPage) {
         long vat = Math.round(subtotal * props.vatPercent() / 100.0);
         UUID id = UUID.randomUUID();
@@ -290,7 +270,7 @@ public class BillingService {
                 insert into invoices (id, office_id, number, kind, plan, cycle, description, period_start, period_end,
                                       subtotal_halalas, vat_halalas, total_halalas, discount_halalas, promo_code_id, promo_code)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-                .params(id, officeId, number, kind, plan, cycle, description,
+                .params(id, officeId, number, kind.name(), plan, Stored.name(cycle), description,
                         from == null ? null : Date.valueOf(from), to == null ? null : Date.valueOf(to),
                         subtotal, vat, subtotal + vat, discount, promoId, promoCode)
                 .update();
@@ -299,7 +279,7 @@ public class BillingService {
                 attachPayPage(officeId, id, number, subtotal + vat, description);
             } catch (RuntimeException e) {
                 log.warn("Payment page for invoice {} not created: {}", id, e.getMessage());
-                if ("SUBSCRIPTION".equals(kind)) {
+                if (kind == Invoice.Kind.SUBSCRIPTION) {
                     throw ApiException.badGateway("payment_unavailable", "تعذّر فتح صفحة الدفع الآن. حاول بعد قليل.");
                 }
             }
@@ -329,7 +309,7 @@ public class BillingService {
      */
     public Invoice payPage(UUID invoiceId) {
         Invoice inv = confirm(invoiceId);
-        if (!"DUE".equals(inv.status()) || inv.totalHalalas() <= 0) return inv;
+        if (!inv.payable()) return inv;
         boolean good = jdbc.sql("select " + PAGE_STILL_GOOD + " from invoices where id = ?").param(invoiceId)
                 .query(Boolean.class).single();
         if (good) return inv;
@@ -368,15 +348,15 @@ public class BillingService {
             promos.lockOffice();
             Invoice inv = find(invoiceId).orElse(null);
             if (inv == null || inv.totalHalalas() <= 0) return Optional.<Refund>empty();
-            if (!"PAID".equals(inv.status()) && !"REFUNDED".equals(inv.status())) return Optional.<Refund>empty();
+            if (!inv.status().collected()) return Optional.<Refund>empty();
             long amount = Math.min(refundedHalalas, inv.totalHalalas());
             if (amount <= inv.refundedHalalas()) return Optional.<Refund>empty();
             jdbc.sql("update invoices set refunded_halalas = ?, refunded_at = now() where id = ?").params(amount, invoiceId).update();
             boolean full = amount >= inv.totalHalalas();
             boolean takenBack = false;
             if (full && jdbc.sql("update invoices set status = 'REFUNDED' where id = ? and status = 'PAID'").param(invoiceId).update() == 1
-                    && "SUBSCRIPTION".equals(inv.kind())) {
-                subscription.takeBack("ANNUAL".equals(inv.cycle()) ? 12 : 1);
+                    && inv.kind() == Invoice.Kind.SUBSCRIPTION) {
+                subscription.takeBack(inv.cycle().months);
                 takenBack = true;
             }
             referrals.onRefund(invoiceId);
@@ -401,10 +381,10 @@ public class BillingService {
         Date ps = rs.getDate("period_start"), pe = rs.getDate("period_end");
         Timestamp paid = rs.getTimestamp("paid_at"), refunded = rs.getTimestamp("refunded_at"),
                 failed = rs.getTimestamp("last_failure_at");
-        return new Invoice(rs.getObject("id", UUID.class), rs.getString("number"), rs.getString("kind"), rs.getString("plan"),
-                rs.getString("cycle"), rs.getString("description"), ps == null ? null : ps.toLocalDate(),
+        return new Invoice(rs.getObject("id", UUID.class), rs.getString("number"), Invoice.Kind.valueOf(rs.getString("kind")), rs.getString("plan"),
+                Stored.as(Cycle.class, rs.getString("cycle")), rs.getString("description"), ps == null ? null : ps.toLocalDate(),
                 pe == null ? null : pe.toLocalDate(), rs.getLong("subtotal_halalas"), rs.getLong("vat_halalas"),
-                rs.getLong("total_halalas"), rs.getString("status"), rs.getString("provider"), rs.getString("provider_ref"),
+                rs.getLong("total_halalas"), Invoice.Status.valueOf(rs.getString("status")), rs.getString("provider"), rs.getString("provider_ref"),
                 rs.getString("pay_url"), rs.getTimestamp("created_at").toInstant(), paid == null ? null : paid.toInstant(),
                 rs.getLong("discount_halalas"), rs.getString("promo_code"), rs.getLong("refunded_halalas"),
                 refunded == null ? null : refunded.toInstant(), rs.getString("last_failure_reason"),

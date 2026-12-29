@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.common.Redactor;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.conversation.ConversationStore.Sender;
 
 /**
  * Customer conversations as the Hidaa team sees them for quality review and export: messages in order, each agent
@@ -33,7 +34,7 @@ public class ConversationArchive {
     }
 
     /** One message; {@code run} is the agent turn that produced this reply (or that this customer message got, when it had no reply). */
-    public record Msg(int n, UUID id, Instant at, String direction, String sender, String type, String text, Run run) {
+    public record Msg(int n, UUID id, Instant at, String direction, Sender sender, String type, String text, Run run) {
     }
 
     public record Handoff(Instant at, String reason, String summary) {
@@ -44,7 +45,7 @@ public class ConversationArchive {
                        int bookings) {
 
         public long agentReplies() {
-            return messages.stream().filter(m -> "AGENT".equals(m.sender())).count();
+            return messages.stream().filter(m -> m.sender() == Sender.AGENT).count();
         }
     }
 
@@ -84,14 +85,14 @@ public class ConversationArchive {
                 .optional();
         if (head.isEmpty()) return Optional.empty();
 
-        record Row(UUID id, Instant at, String direction, String sender, String type, String body) {
+        record Row(UUID id, Instant at, String direction, Sender sender, String type, String body) {
         }
         List<Row> rows = new ArrayList<>(jdbc.sql("""
                         select id, created_at, direction, sender, type, body from messages
                         where conversation_id = ? order by created_at desc, id limit ?""")
                 .params(conversationId, MAX_MESSAGES)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), rs.getString(3),
-                        rs.getString(4), rs.getString(5), rs.getString(6)))
+                        Sender.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6)))
                 .list());
         Collections.reverse(rows);
 
@@ -115,7 +116,7 @@ public class ConversationArchive {
             if (r == null) continue;
             int target = i;
             for (int j = i + 1; j < rows.size() && "OUT".equals(rows.get(j).direction()); j++) {
-                if ("AGENT".equals(rows.get(j).sender())) {
+                if (rows.get(j).sender() == Sender.AGENT) {
                     target = j;
                     break;
                 }

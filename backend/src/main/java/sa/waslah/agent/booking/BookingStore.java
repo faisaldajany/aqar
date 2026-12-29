@@ -9,13 +9,14 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import sa.waslah.agent.common.Stored;
 
 /** Viewing appointments under the current office (RLS). */
 @Repository
 public class BookingStore {
 
-    public record Booking(UUID id, UUID conversationId, UUID listingId, UUID marketerId, String mode, Instant startsAt,
-                          Instant endsAt, String status, String accessMethod, String accessCode, String customerName,
+    public record Booking(UUID id, UUID conversationId, UUID listingId, UUID marketerId, VisitMode mode, Instant startsAt,
+                          Instant endsAt, BookingStatus status, EntryMethod accessMethod, String accessCode, String customerName,
                           String note, String confirmation, Instant reminderSentAt, Instant followUpAt, Instant createdAt,
                           String listingTitle, String listingDistrict, String customerWaId, String marketerName,
                           Integer rating, String ratingNote) {
@@ -38,14 +39,14 @@ public class BookingStore {
         this.jdbc = jdbc;
     }
 
-    public UUID create(UUID officeId, UUID conversationId, UUID listingId, UUID marketerId, String mode, Instant start,
-                       Instant end, String status, String customerName, String note) {
+    public UUID create(UUID officeId, UUID conversationId, UUID listingId, UUID marketerId, VisitMode mode, Instant start,
+                       Instant end, BookingStatus status, String customerName, String note) {
         return jdbc.sql("""
                 insert into bookings (office_id, conversation_id, listing_id, marketer_id, mode, starts_at, ends_at, status,
                                       customer_name, note)
                 values (?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?) returning id""")
-                .params(officeId, conversationId, listingId, marketerId, mode, Timestamp.from(start), Timestamp.from(end),
-                        status, customerName, note)
+                .params(officeId, conversationId, listingId, marketerId, mode.name(), Timestamp.from(start), Timestamp.from(end),
+                        status.name(), customerName, note)
                 .query(UUID.class).single();
     }
 
@@ -80,15 +81,15 @@ public class BookingStore {
                 .list();
     }
 
-    public void decide(UUID id, String status, String accessMethod, String accessCode, String confirmation) {
+    public void decide(UUID id, BookingStatus status, EntryMethod accessMethod, String accessCode, String confirmation) {
         jdbc.sql("""
                 update bookings set status = ?, access_method = coalesce(?, access_method), access_code = coalesce(?, access_code),
                        confirmation = coalesce(?, confirmation), decided_at = now() where id = ?""")
-                .params(status, accessMethod, accessCode, confirmation, id).update();
+                .params(status.name(), Stored.name(accessMethod), accessCode, confirmation, id).update();
     }
 
-    public void setStatus(UUID id, String status) {
-        jdbc.sql("update bookings set status = ? where id = ?").params(status, id).update();
+    public void setStatus(UUID id, BookingStatus status) {
+        jdbc.sql("update bookings set status = ? where id = ?").params(status.name(), id).update();
     }
 
     public List<Booking> dueReminders(Instant now) {
@@ -118,8 +119,8 @@ public class BookingStore {
 
     private static Booking map(ResultSet rs, int n) throws SQLException {
         return new Booking(rs.getObject("id", UUID.class), rs.getObject("conversation_id", UUID.class),
-                rs.getObject("listing_id", UUID.class), rs.getObject("marketer_id", UUID.class), rs.getString("mode"),
-                ts(rs, "starts_at"), ts(rs, "ends_at"), rs.getString("status"), rs.getString("access_method"),
+                rs.getObject("listing_id", UUID.class), rs.getObject("marketer_id", UUID.class), VisitMode.valueOf(rs.getString("mode")),
+                ts(rs, "starts_at"), ts(rs, "ends_at"), BookingStatus.valueOf(rs.getString("status")), Stored.as(EntryMethod.class, rs.getString("access_method")),
                 rs.getString("access_code"), rs.getString("customer_name"), rs.getString("note"),
                 rs.getString("confirmation"), ts(rs, "reminder_sent_at"), ts(rs, "follow_up_at"), ts(rs, "created_at"),
                 rs.getString("title"), rs.getString("district"), rs.getString("wa_id"), rs.getString("marketer_name"),

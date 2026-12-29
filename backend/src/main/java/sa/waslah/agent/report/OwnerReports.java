@@ -24,6 +24,7 @@ import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.common.Words;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.IncomingText;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaTemplates;
@@ -179,10 +180,10 @@ public class OwnerReports implements IncomingText {
     // ---- The owner's box on a listing ----
 
     public Map<String, Object> owner(UUID listing) {
-        record Row(String name, String phone, boolean weekly, String status) {
+        record Row(String name, String phone, boolean weekly, ListingStatus status) {
         }
         Row o = jdbc.sql("select owner_name, owner_phone, owner_weekly, status from listings where id = ?").param(listing)
-                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getString(4))).optional()
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), ListingStatus.valueOf(rs.getString(4)))).optional()
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", o.name());
@@ -191,7 +192,7 @@ public class OwnerReports implements IncomingText {
         out.put("preview", null);
         out.put("last", null);
         if (o.phone() != null) {
-            if ("ACTIVE".equals(o.status())) {
+            if (o.status() == ListingStatus.ACTIVE) {
                 Report r = build(o.phone());
                 out.put("preview", Map.of("text", r.text(), "empty", r.empty()));
             }

@@ -13,9 +13,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.auth.SessionGuard;
 import sa.waslah.agent.billing.BillingService;
+import sa.waslah.agent.billing.Cycle;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.PromoService;
+import sa.waslah.agent.billing.SubscriptionStatus;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.office.OfficeAlerts;
@@ -87,7 +89,7 @@ public class OfficeAdmin {
     Map<String, Object> overview() {
         List<Map<String, Object>> all = allOffices();
         Map<String, Integer> byStatus = new LinkedHashMap<>();
-        for (String s : List.of("TRIAL", "ACTIVE", "PAST_DUE", "EXPIRED", "CANCELLED")) byStatus.put(s, 0);
+        for (SubscriptionStatus s : SubscriptionStatus.values()) byStatus.put(s.name(), 0);
         int suspended = 0, falPending = 0, whatsapp = 0, conversations = 0;
         BigDecimal mrr = BigDecimal.ZERO;
         for (Map<String, Object> o : all) {
@@ -96,11 +98,10 @@ public class OfficeAdmin {
             if ("PENDING_REVIEW".equals(o.get("falStatus"))) falPending++;
             if (Boolean.TRUE.equals(o.get("whatsappConnected"))) whatsapp++;
             conversations += (Integer) o.get("conversationsThisMonth");
-            if (("ACTIVE".equals(o.get("subscription")) || "PAST_DUE".equals(o.get("subscription")))
-                    && !Boolean.TRUE.equals(o.get("suspended")) && !"TEST".equals(o.get("paymentMode"))) {
-                PlanLimits.Plan p = PlanLimits.Plan.valueOf((String) o.get("plan"));
-                mrr = mrr.add("ANNUAL".equals(o.get("cycle"))
-                        ? p.annualSar.divide(BigDecimal.valueOf(12), 0, RoundingMode.HALF_UP) : p.monthlySar);
+            if (SubscriptionStatus.valueOf((String) o.get("subscription")).subscribed()
+                    && !Boolean.TRUE.equals(o.get("suspended")) && !PaymentGateways.Mode.TEST.name().equals(o.get("paymentMode"))) {
+                mrr = mrr.add(PlanLimits.Plan.valueOf((String) o.get("plan")).perMonth(Cycle.valueOf((String) o.get("cycle")))
+                        .setScale(0, RoundingMode.HALF_UP));
             }
         }
         int unforwarded = jdbc.sql("select count(*) from support_messages where forwarded_at is null and created_at > now() - interval '30 days'")
@@ -217,10 +218,10 @@ public class OfficeAdmin {
         if (days < 1 || days > 180) throw ApiException.badRequest("bad_days", "عدد الأيام من 1 إلى 180.");
         requireOffice(id);
         TenantContext.run(id, () -> {
-            String status = jdbc.sql("select subscription_status from offices").query(String.class).single();
+            SubscriptionStatus status = SubscriptionStatus.valueOf(jdbc.sql("select subscription_status from offices").query(String.class).single());
             boolean paid = jdbc.sql("select exists(select 1 from invoices where kind = 'SUBSCRIPTION' and status = 'PAID')")
                     .query(Boolean.class).single();
-            if (paid || !("TRIAL".equals(status) || "EXPIRED".equals(status))) {
+            if (paid || !status.canExtendTrial()) {
                 throw ApiException.conflict("not_trial", "المكتب مشترك. استخدم الأشهر المجانية بدلاً من تمديد التجربة.");
             }
             jdbc.sql("""

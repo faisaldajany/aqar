@@ -1,6 +1,7 @@
 package sa.waslah.agent.billing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -44,6 +45,15 @@ public class PlanLimits {
             this.marketers = marketers;
             this.whatsappNumbers = whatsappNumbers;
             this.overagePerConversationSar = overagePerConversationSar;
+        }
+
+        public BigDecimal price(Cycle cycle) {
+            return cycle == Cycle.ANNUAL ? annualSar : monthlySar;
+        }
+
+        /** What it brings in a month: a year's payment counts as a twelfth. */
+        public BigDecimal perMonth(Cycle cycle) {
+            return cycle == Cycle.MONTHLY ? monthlySar : annualSar.divide(BigDecimal.valueOf(cycle.months), 2, RoundingMode.HALF_UP);
         }
 
         public boolean handsOverAtLimit() {

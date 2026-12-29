@@ -10,8 +10,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** What the office sees around a conversation: the lead card, handoffs, and today's numbers. */
@@ -49,7 +51,7 @@ public class Workspace {
                     m.put("payment", rs.getString(7));
                     m.put("timeline", rs.getString(8));
                     m.put("notes", rs.getString(9));
-                    m.put("temperature", Temperature.of(rs.getString(2), rs.getBigDecimal(6), rs.getString(7), rs.getString(8)));
+                    m.put("temperature", Temperature.of(Stored.as(Purpose.class, rs.getString(2)), rs.getBigDecimal(6), Payment.of(rs.getString(7)), rs.getString(8)));
                     return m;
                 }).optional().orElse(Map.of());
         Map<String, Object> out = new LinkedHashMap<>();

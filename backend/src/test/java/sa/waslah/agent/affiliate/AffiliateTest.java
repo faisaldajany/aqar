@@ -20,6 +20,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.billing.BillingService;
+import sa.waslah.agent.billing.Cycle;
+import sa.waslah.agent.billing.Invoice;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.PromoService;
@@ -60,8 +62,8 @@ class AffiliateTest extends IntegrationTest {
         return auth.signup(new AuthService.Signup("مكتب " + t, "1100012345", "مالك", t + "@aff.sa", "password123", promo)).officeId();
     }
 
-    BillingService.Invoice pay(UUID office) {
-        BillingService.Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+    Invoice pay(UUID office) {
+        Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         TenantContext.call(office, () -> billing.mockPay(inv.id()));
         return TenantContext.call(office, () -> billing.find(inv.id()).orElseThrow());
     }
@@ -85,7 +87,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void aPaymentWithTheCodeEarnsTheMarketerTheirRate() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         assertThat(inv.subtotalHalalas()).as("499 SAR less 10%").isEqualTo(44_910);
 
         Map<String, Object> p = page();
@@ -195,7 +197,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void refundsTakeTheCommissionBack() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         TenantContext.call(office, () -> billing.refunded(inv.id(), inv.totalHalalas() / 2));
         long kept = Math.round(44_910.0 * (inv.totalHalalas() - inv.totalHalalas() / 2) / inv.totalHalalas());
         assertThat(totals(page()).get("pendingHalalas")).isEqualTo(AffiliateLedger.share(kept, new BigDecimal("20")));
@@ -210,7 +212,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void aPayoutSettlesWhatIsPending() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         Map<String, Object> out = affiliates.payout(marketer, "TRX-1", null);
         assertThat(out.get("amountHalalas")).isEqualTo(8_982L);
 
@@ -230,7 +232,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void testPaymentsEarnNothing() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         TenantContext.run(office, () -> jdbc.sql("update invoices set provider = ? where id = ?").params(PaymentGateways.TEST, inv.id()).update());
         assertThat(TenantContext.call(office, () -> billing.markPaidByOperator(inv.id(), null))).isTrue();
         assertThat(rows()).isZero();

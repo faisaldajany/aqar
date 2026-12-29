@@ -78,50 +78,50 @@ class BookingFlowTest extends IntegrationTest {
 
     @Test
     void withMarketerIsConfirmedAndTheSlotIsTaken() {
-        List<SlotEngine.Slot> slots = TenantContext.call(office, () -> service.slots(office, villa, "WITH_MARKETER", null, now));
+        List<SlotEngine.Slot> slots = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now));
         assertThat(slots).isNotEmpty();
         Instant first = slots.get(0).start();
         BookingService.Booked b = TenantContext.call(office, () ->
-                service.book(office, conversation, villa, first, "WITH_MARKETER", "أبو فهد", now));
-        assertThat(b.status()).isEqualTo("CONFIRMED");
+                service.book(office, conversation, villa, first, VisitMode.WITH_MARKETER, "أبو فهد", now));
+        assertThat(b.status()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(lastText()).contains("خالد العتيبي").contains("أبو فهد").contains("maps.google.com");
 
-        List<SlotEngine.Slot> after = TenantContext.call(office, () -> service.slots(office, villa, "WITH_MARKETER", null, now));
+        List<SlotEngine.Slot> after = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now));
         assertThat(after).extracting(SlotEngine.Slot::start).doesNotContain(first);
         assertThatThrownBy(() -> TenantContext.run(office, () ->
-                service.book(office, conversation, apartment, first, "WITH_MARKETER", null, now)))
+                service.book(office, conversation, apartment, first, VisitMode.WITH_MARKETER, null, now)))
                 .isInstanceOf(BookingService.BookingRefused.class)
                 .hasMessageContaining("غير متاح");
     }
 
     @Test
     void selfVisitNeedsQualificationThenApprovalAndSendsTheCode() {
-        Instant slot = TenantContext.call(office, () -> service.slots(office, apartment, "SELF_VISIT", null, now)).get(0).start();
+        Instant slot = TenantContext.call(office, () -> service.slots(office, apartment, VisitMode.SELF_VISIT, null, now)).get(0).start();
         assertThatThrownBy(() -> TenantContext.run(office, () ->
-                service.book(office, conversation, apartment, slot, "SELF_VISIT", null, now)))
+                service.book(office, conversation, apartment, slot, VisitMode.SELF_VISIT, null, now)))
                 .isInstanceOf(BookingService.BookingRefused.class).hasMessageContaining("ميزانيته");
 
         TenantContext.run(office, () -> jdbc.sql("""
                 insert into leads (conversation_id, office_id, budget_max, payment) values (?, ?, 70000, 'CASH')""")
                 .params(conversation, office).update());
         BookingService.Booked b = TenantContext.call(office, () ->
-                service.book(office, conversation, apartment, slot, "SELF_VISIT", null, now));
-        assertThat(b.status()).isEqualTo("PENDING_APPROVAL");
+                service.book(office, conversation, apartment, slot, VisitMode.SELF_VISIT, null, now));
+        assertThat(b.status()).isEqualTo(BookingStatus.PENDING_APPROVAL);
         assertThat(lastText()).isNull();
         assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from office_alerts where kind = 'SELF_VISIT_REQUEST'")
                 .query(Integer.class).single())).isEqualTo(1);
 
         BookingStore.Booking approved = TenantContext.call(office, () -> service.approve(office, b.id(), null, null));
-        assertThat(approved.status()).isEqualTo("CONFIRMED");
+        assertThat(approved.status()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(approved.accessCode()).matches("\\d{6}");
         assertThat(lastText()).contains(approved.accessCode()).contains("قفل على الباب الرئيسي");
     }
 
     @Test
     void remindsBeforeAndFollowsUpAfter() {
-        Instant slot = TenantContext.call(office, () -> service.slots(office, villa, "WITH_MARKETER", null, now)).get(0).start();
+        Instant slot = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now)).get(0).start();
         BookingService.Booked b = TenantContext.call(office, () ->
-                service.book(office, conversation, villa, slot, "WITH_MARKETER", "أبو فهد", now));
+                service.book(office, conversation, villa, slot, VisitMode.WITH_MARKETER, "أبو فهد", now));
         ((MockWhatsAppClient) whatsapp).reset();
 
         TenantContext.run(office, () -> jobs.runFor(office, slot.minusSeconds(30 * 60)));
@@ -131,7 +131,7 @@ class BookingFlowTest extends IntegrationTest {
 
         TenantContext.run(office, () -> jobs.runFor(office, slot.plusSeconds(45 * 60 + 61 * 60)));
         assertThat(lastText()).contains("كيف كانت زيارتك");
-        assertThat(TenantContext.call(office, () -> bookings.find(b.id()).orElseThrow().status())).isEqualTo("DONE");
+        assertThat(TenantContext.call(office, () -> bookings.find(b.id()).orElseThrow().status())).isEqualTo(BookingStatus.DONE);
     }
 
     private String lastText() {

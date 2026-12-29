@@ -110,7 +110,7 @@ class PlansTest extends IntegrationTest {
                     .params(office, c).update();
             // In the same month even when this runs just after midnight on the 1st.
             assertThat(plans.usageSince(Riyadh.today().minusDays(1)).conversations()).isEqualTo(700);
-            subscription.activate(PlanLimits.Plan.BASIC, "MONTHLY", Instant.now());
+            subscription.activate(PlanLimits.Plan.BASIC, Cycle.MONTHLY, Instant.now());
             PlanLimits.Usage u = plans.usageSince(Riyadh.today().minusDays(1));
             assertThat(u.conversations()).isZero();
             assertThat(u.overageSar()).isEqualByComparingTo("0");

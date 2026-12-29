@@ -44,21 +44,34 @@ import sa.waslah.agent.tenant.TenantContext;
 public class PromoService {
 
 
-    public record Promo(UUID id, String code, String kind, Integer percentOff, Long amountOffHalalas, Integer trialDays,
+    public record Promo(UUID id, String code, Kind kind, Integer percentOff, Long amountOffHalalas, Integer trialDays,
                         Integer durationPeriods, List<String> plans, List<String> cycles, boolean newCustomersOnly,
                         Integer maxRedemptions, int redemptions, Instant startsAt, Instant expiresAt, boolean active,
                         String note, Instant createdAt, UUID affiliateId) {
 
+        public enum Kind { PERCENT, FIXED, TRIAL_DAYS }
+
         public boolean discount() {
-            return "PERCENT".equals(kind) || "FIXED".equals(kind);
+            return kind != Kind.TRIAL_DAYS;
+        }
+
+        /** What it takes off this much; never more than all of it. */
+        long off(long grossHalalas) {
+            long off = switch (kind) {
+                case PERCENT -> BigDecimal.valueOf(grossHalalas).multiply(BigDecimal.valueOf(percentOff))
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact();
+                case FIXED -> amountOffHalalas;
+                case TRIAL_DAYS -> 0;
+            };
+            return Math.min(off, grossHalalas);
         }
 
         /** Arabic one-liner for the portal and the admin page, e.g. "خصم 30٪ لأول 3 دفعات على باقة النمو". */
         public String summary() {
             String what = switch (kind) {
-                case "PERCENT" -> "خصم " + percentOff + "٪";
-                case "FIXED" -> "خصم " + BillingService.sar(amountOffHalalas) + " ريال";
-                default -> trialDays + " يوماً إضافية في التجربة المجانية";
+                case PERCENT -> "خصم " + percentOff + "٪";
+                case FIXED -> "خصم " + BillingService.sar(amountOffHalalas) + " ريال";
+                case TRIAL_DAYS -> trialDays + " يوماً إضافية في التجربة المجانية";
             };
             if (discount()) {
                 what += durationPeriods == null ? " على كل الدفعات"
@@ -67,7 +80,7 @@ public class PromoService {
                     what += " على باقة " + String.join(" أو ", plans.stream()
                             .map(p -> PlanLimits.Plan.valueOf(p).arabicName).toList());
                 }
-                if (cycles.size() == 1) what += "ANNUAL".equals(cycles.get(0)) ? " (الدفع السنوي)" : " (الدفع الشهري)";
+                if (cycles.size() == 1) what += " (الدفع ال" + Cycle.valueOf(cycles.get(0)).arabic + ")";
             }
             return what;
         }
@@ -154,9 +167,9 @@ public class PromoService {
                 throw ApiException.badRequest("promo_new_only", "هذا الكود للمشتركين الجدد فقط.");
             }
 
-            if ("TRIAL_DAYS".equals(p.kind())) {
-                String st = jdbc.sql("select subscription_status from offices").query(String.class).single();
-                if (customer || !("TRIAL".equals(st) || "EXPIRED".equals(st))) {
+            if (!p.discount()) {
+                SubscriptionStatus now = SubscriptionStatus.valueOf(jdbc.sql("select subscription_status from offices").query(String.class).single());
+                if (customer || !now.canExtendTrial()) {
                     throw ApiException.badRequest("promo_trial_only", "أيام التجربة الإضافية للحسابات التي لم تشترك بعد.");
                 }
                 claim(office, p);
@@ -212,11 +225,11 @@ public class PromoService {
     }
 
     /** The discount on one subscription invoice, in halalas; 0 when the code does not apply to this plan, cycle or time. */
-    public long discountHalalas(Applied a, PlanLimits.Plan plan, String cycle, long grossHalalas) {
+    public long discountHalalas(Applied a, PlanLimits.Plan plan, Cycle cycle, long grossHalalas) {
         Promo p = a.promo();
         if (!p.discount() || a.usedUp() || grossHalalas <= 0) return 0;
         if (!p.plans().isEmpty() && !p.plans().contains(plan.name())) return 0;
-        if (!p.cycles().isEmpty() && !p.cycles().contains(cycle)) return 0;
+        if (!p.cycles().isEmpty() && !p.cycles().contains(cycle.name())) return 0;
         if (a.periodsUsed() == 0) {
             // Not started yet: the code must still be on and in its window (its use was already taken when applied).
             // Once started, it runs its course.
@@ -226,11 +239,7 @@ public class PromoService {
                 return 0;
             }
         }
-        long off = "PERCENT".equals(p.kind())
-                ? BigDecimal.valueOf(grossHalalas).multiply(BigDecimal.valueOf(p.percentOff()))
-                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact()
-                : p.amountOffHalalas();
-        return Math.min(off, grossHalalas);
+        return p.off(grossHalalas);
     }
 
     /** A discounted subscription invoice was paid: one more period of the office's discount is used. */
@@ -291,7 +300,7 @@ public class PromoService {
     }
 
     /** A code's settings, checked and normalized; shared by create and edit. */
-    private record Fields(String code, String kind, Integer percent, Long amount, Integer trial, Integer duration,
+    private record Fields(String code, Promo.Kind kind, Integer percent, Long amount, Integer trial, Integer duration,
                           List<String> plans, List<String> cycles, boolean newOnly, Integer max, Instant starts, Instant expires,
                           String note) {
     }
@@ -302,31 +311,31 @@ public class PromoService {
         if (!code.matches("[A-Z0-9_-]{3,32}")) {
             throw ApiException.badRequest("bad_code", "الكود من 3 إلى 32 حرفاً إنجليزياً أو رقماً (بدون مسافات).");
         }
-        String kind = n.kind() == null ? "" : n.kind();
+        Promo.Kind kind = Arrays.stream(Promo.Kind.values()).filter(k -> k.name().equals(n.kind())).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("bad_kind", "اختر نوع الكود."));
         Integer percent = null, trial = null;
         Long amount = null;
         switch (kind) {
-            case "PERCENT" -> {
+            case PERCENT -> {
                 if (n.percentOff() == null || n.percentOff() < 1 || n.percentOff() > 100) {
                     throw ApiException.badRequest("bad_percent", "نسبة الخصم من 1 إلى 100.");
                 }
                 percent = n.percentOff();
             }
-            case "FIXED" -> {
+            case FIXED -> {
                 if (n.amountOffSar() == null || n.amountOffSar().signum() <= 0) {
                     throw ApiException.badRequest("bad_amount", "اكتب مبلغ الخصم بالريال.");
                 }
                 amount = BillingService.halalas(n.amountOffSar());
             }
-            case "TRIAL_DAYS" -> {
+            case TRIAL_DAYS -> {
                 if (n.trialDays() == null || n.trialDays() < 1 || n.trialDays() > 180) {
                     throw ApiException.badRequest("bad_days", "أيام التجربة الإضافية من 1 إلى 180.");
                 }
                 trial = n.trialDays();
             }
-            default -> throw ApiException.badRequest("bad_kind", "اختر نوع الكود.");
         }
-        Integer duration = "TRIAL_DAYS".equals(kind) ? null : n.durationPeriods();
+        Integer duration = kind == Promo.Kind.TRIAL_DAYS ? null : n.durationPeriods();
         if (duration != null && (duration < 1 || duration > 36)) {
             throw ApiException.badRequest("bad_duration", "عدد الدفعات المخصومة من 1 إلى 36، أو اتركه فارغاً لكل الدفعات.");
         }
@@ -339,9 +348,7 @@ public class PromoService {
             }
         }
         List<String> cycles = n.cycles() == null ? List.of() : n.cycles().stream().filter(c -> c != null && !c.isBlank()).toList();
-        if (cycles.stream().anyMatch(c -> !"MONTHLY".equals(c) && !"ANNUAL".equals(c))) {
-            throw ApiException.badRequest("bad_cycle", "طريقة الدفع شهري أو سنوي.");
-        }
+        cycles.forEach(Cycle::of);
         if (n.maxRedemptions() != null && n.maxRedemptions() < 1) {
             throw ApiException.badRequest("bad_max", "عدد الاستخدامات 1 أو أكثر، أو اتركه فارغاً.");
         }
@@ -365,7 +372,7 @@ public class PromoService {
                             insert into promo_codes (code, kind, percent_off, amount_off_halalas, trial_days, duration_periods, plans,
                                                      cycles, new_customers_only, max_redemptions, starts_at, expires_at, note, affiliate_id)
                             values (?, ?, ?, ?, ?, ?, string_to_array(?, ','), string_to_array(?, ','), ?, ?, ?, ?, ?, ?) returning id""")
-                    .params(f.code(), f.kind(), f.percent(), f.amount(), f.trial(), f.duration(), String.join(",", f.plans()),
+                    .params(f.code(), f.kind().name(), f.percent(), f.amount(), f.trial(), f.duration(), String.join(",", f.plans()),
                             String.join(",", f.cycles()), f.newOnly(), f.max(),
                             f.starts() == null ? null : Timestamp.from(f.starts()), f.expires() == null ? null : Timestamp.from(f.expires()),
                             f.note(), n.affiliateId())
@@ -387,7 +394,7 @@ public class PromoService {
             Promo old = jdbc.sql("select " + COLUMNS + " from promo_codes where id = ? for update").param(id)
                     .query(PromoService::map).optional()
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "no_promo", "الكود غير موجود."));
-            if (old.redemptions() > 0 && (!f.code().equals(old.code()) || !f.kind().equals(old.kind())
+            if (old.redemptions() > 0 && (!f.code().equals(old.code()) || f.kind() != old.kind()
                     || !Objects.equals(f.percent(), old.percentOff()) || !Objects.equals(f.amount(), old.amountOffHalalas())
                     || !Objects.equals(f.trial(), old.trialDays()) || !Objects.equals(f.duration(), old.durationPeriods()))) {
                 throw ApiException.conflict("promo_in_use", "استُخدم هذا الكود، فلا يتغير الكود ولا الخصم ولا عدد دفعاته حتى لا يتغير السعر "
@@ -409,7 +416,7 @@ public class PromoService {
                                    duration_periods = ?, plans = string_to_array(?, ','), cycles = string_to_array(?, ','),
                                    new_customers_only = ?, max_redemptions = ?, starts_at = ?, expires_at = ?, note = ?, affiliate_id = ?
                             where id = ?""")
-                    .params(f.code(), f.kind(), f.percent(), f.amount(), f.trial(), f.duration(), String.join(",", f.plans()),
+                    .params(f.code(), f.kind().name(), f.percent(), f.amount(), f.trial(), f.duration(), String.join(",", f.plans()),
                             String.join(",", f.cycles()), f.newOnly(), f.max(),
                             f.starts() == null ? null : Timestamp.from(f.starts()), f.expires() == null ? null : Timestamp.from(f.expires()),
                             f.note(), n.affiliateId(), id)
@@ -454,7 +461,7 @@ public class PromoService {
     }
 
     static Promo map(ResultSet rs, int n) throws SQLException {
-        return new Promo(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("kind"),
+        return new Promo(rs.getObject("id", UUID.class), rs.getString("code"), Promo.Kind.valueOf(rs.getString("kind")),
                 (Integer) rs.getObject("percent_off"), rs.getObject("amount_off_halalas") == null ? null : rs.getLong("amount_off_halalas"),
                 (Integer) rs.getObject("trial_days"), (Integer) rs.getObject("duration_periods"),
                 strings(rs.getArray("plans")), strings(rs.getArray("cycles")), rs.getBoolean("new_customers_only"),

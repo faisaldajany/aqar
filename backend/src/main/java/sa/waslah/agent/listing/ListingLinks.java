@@ -152,7 +152,7 @@ public class ListingLinks {
         Link k = find(code);
         String to = TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = waitable(k);
-            return wa(number(), "السلام عليكم، أبي " + l.propertyType() + ("RENT".equals(l.purpose()) ? " للإيجار" : " للشراء") + " في " + l.district()
+            return wa(number(), "السلام عليكم، أبي " + l.propertyType() + " " + l.purpose().looking + " في " + l.district()
                     + ". بلغوني إذا توفر عندكم");
         });
         return URI.create(to);

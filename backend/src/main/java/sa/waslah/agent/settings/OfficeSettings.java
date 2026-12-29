@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.Subscription;
+import sa.waslah.agent.billing.SubscriptionStatus;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.common.SaudiNumbers;
@@ -66,7 +67,7 @@ public class OfficeSettings {
                 exists("select 1 from booking_settings where reviewed_at is not null")));
         steps.add(step("report", "أضف جوالك للتقرير اليومي", "/settings", exists("select 1 from offices where owner_phone is not null")));
         steps.add(step("test", "جرّب الوكيل بمحادثة تجريبية", "/try", exists("select 1 from conversations")));
-        steps.add(step("subscribe", "فعّل الاشتراك", "/billing", "ACTIVE".equals(sub.status())));
+        steps.add(step("subscribe", "فعّل الاشتراك", "/billing", sub.status() == SubscriptionStatus.ACTIVE));
         long done = steps.stream().filter(m -> Boolean.TRUE.equals(m.get("done"))).count();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("steps", steps);

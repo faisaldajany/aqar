@@ -24,8 +24,8 @@ class ArchitectureTest {
             List.of("common", "office"),
             List.of("billing", "privacy"),
             List.of("auth", "whatsapp"),
-            List.of("calls", "dev", "listing", "rental", "report", "support"),
-            List.of("booking", "customers"),
+            List.of("calls", "dev", "listing", "rental", "support"),
+            List.of("booking", "customers", "report"),
             List.of("agent", "insights", "settings", "ops"),
             List.of("admin"),
             List.of("affiliate"));

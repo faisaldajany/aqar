@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
+import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.llm.GeminiClient;
 import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.llm.ScriptedLlmClient;
@@ -215,7 +216,7 @@ class AgentUnitTests {
         }
 
         private AgentService.Msg msg(String dir, String sender, String type, String body) {
-            return new AgentService.Msg(UUID.randomUUID(), dir, sender, type, body);
+            return new AgentService.Msg(UUID.randomUUID(), dir, Sender.valueOf(sender), type, body);
         }
     }
 }

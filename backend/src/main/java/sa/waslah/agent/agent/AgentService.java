@@ -152,7 +152,7 @@ public class AgentService {
         }
     }
 
-    record Msg(UUID id, String direction, String sender, String type, String body) {
+    record Msg(UUID id, String direction, Sender sender, String type, String body) {
     }
 
     void handle(InboundMessageEvent e) {
@@ -205,7 +205,7 @@ public class AgentService {
         List<Llm.Turn> turns = toTurns(history);
         Set<String> prior = new HashSet<>();
         for (Msg m : history) {
-            if ("AGENT".equals(m.sender())) prior.addAll(ReplyGuard.licensesIn(m.body()));
+            if (m.sender() == Sender.AGENT) prior.addAll(ReplyGuard.licensesIn(m.body()));
         }
         record Office(String name, String fal) {
         }
@@ -224,7 +224,7 @@ public class AgentService {
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
                 .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
         AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, Riyadh.today(), facts), turns, tools, prior);
-        boolean firstReply = history.stream().noneMatch(m -> "AGENT".equals(m.sender()));
+        boolean firstReply = history.stream().noneMatch(m -> m.sender() == Sender.AGENT);
         send(e.conversationId(), AgentPrompt.withIntro(out.reply(), firstReply, officeName, fal));
 
         ArrayNode calls = json.createArrayNode();
@@ -421,7 +421,7 @@ public class AgentService {
                         where conversation_id = ? order by created_at desc limit ?""")
                 .params(conversationId, limit)
                 .query((rs, n) -> new Msg(rs.getObject("id", UUID.class), rs.getString("direction"),
-                        rs.getString("sender"), rs.getString("type"), rs.getString("body")))
+                        Sender.valueOf(rs.getString("sender")), rs.getString("type"), rs.getString("body")))
                 .list();
         List<Msg> asc = new ArrayList<>(list);
         Collections.reverse(asc);
@@ -434,14 +434,14 @@ public class AgentService {
         StringBuilder buf = new StringBuilder();
         Boolean user = null;
         for (Msg m : history) {
-            if ("SYSTEM".equals(m.sender())) continue;
-            boolean isUser = "CUSTOMER".equals(m.sender());
+            if (m.sender() == Sender.SYSTEM) continue;
+            boolean isUser = m.sender() == Sender.CUSTOMER;
             String text = switch (m.type() == null ? "" : m.type()) {
                 case "audio" -> "[رسالة صوتية]" + (m.body() == null ? "" : " " + m.body());
                 case "image", "video", "document", "sticker" -> "[" + m.type() + "]" + (m.body() == null ? "" : " " + m.body());
                 default -> m.body() == null ? "" : m.body();
             };
-            if ("HUMAN".equals(m.sender())) text = "[رد من المسوّق] " + text;
+            if (m.sender() == Sender.HUMAN) text = "[رد من المسوّق] " + text;
             if (user != null && user != isUser) {
                 turns.add(user ? new Llm.UserText(buf.toString()) : new Llm.ModelText(buf.toString()));
                 buf.setLength(0);

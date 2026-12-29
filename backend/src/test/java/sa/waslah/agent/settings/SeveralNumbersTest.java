@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.billing.BillingService;
+import sa.waslah.agent.billing.Cycle;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.conversation.ConversationStore;
@@ -112,7 +113,7 @@ class SeveralNumbersTest extends IntegrationTest {
         plan("GROWTH");
         connect(b);
         assertThat(as(accounts::count)).isEqualTo(2);
-        assertThat(code(() -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"))).isEqualTo("too_many_numbers");
+        assertThat(code(() -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY))).isEqualTo("too_many_numbers");
     }
 
     @Test

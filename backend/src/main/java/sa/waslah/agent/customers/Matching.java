@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.listing.Purpose;
 
 /** Which customers a listing suits: what they asked for, where, and what they can pay. Only rules: it reads and sends nothing. */
 final class Matching {
@@ -23,8 +25,8 @@ final class Matching {
     private Matching() {
     }
 
-    record Candidate(UUID conversationId, String name, String waId, String purpose, String type, String districts,
-                     BigDecimal budgetMin, BigDecimal budgetMax, String payment, String timeline, Instant lastInboundAt,
+    record Candidate(UUID conversationId, String name, String waId, Purpose purpose, String type, String districts,
+                     BigDecimal budgetMin, BigDecimal budgetMax, Payment payment, String timeline, Instant lastInboundAt,
                      UUID waAccountId, Instant lastAlertAt) {
     }
 
@@ -75,11 +77,11 @@ final class Matching {
             }
         }
 
-        record Kind(String purpose, String type, String district) {
+        record Kind(Purpose purpose, String type, String district) {
         }
 
         /** purpose → type → district → customers, in the words' {@link #key} form. */
-        private final Map<String, Map<String, Map<String, List<Candidate>>>> asked = new HashMap<>();
+        private final Map<Purpose, Map<String, Map<String, List<Candidate>>>> asked = new EnumMap<>(Purpose.class);
         private final Map<Kind, Group> found = new HashMap<>();
 
         Waiting(List<Candidate> all) {
@@ -131,7 +133,7 @@ final class Matching {
     static List<String> why(Candidate c, ListingStore.Listing l) {
         if (!affords(c, l)) return null;
         List<String> why = new ArrayList<>(2);
-        why.add("يريد " + c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + " في " + l.district());
+        why.add("يريد " + c.type() + " " + c.purpose().looking + " في " + l.district());
         BigDecimal price = l.price();
         if (price == null || c.budgetMax() == null || c.budgetMax().signum() <= 0) why.add("لم يذكر ميزانيته");
         else if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + Money.riyals(c.budgetMax()) + ")");

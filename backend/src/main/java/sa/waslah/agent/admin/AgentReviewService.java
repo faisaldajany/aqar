@@ -21,6 +21,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.AgentPrompt;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.llm.Llm;
 
 /**
@@ -80,12 +82,12 @@ public class AgentReviewService {
                     out.add(new Flag("SLOW", m.n(), Math.round(r.latencyMs() / 1000.0) + " ث"));
                 }
             }
-            if ("AGENT".equals(m.sender()) && m.text() != null) {
+            if (m.sender() == Sender.AGENT && m.text() != null) {
                 String key = norm(m.text());
                 if (!key.isBlank() && replies.merge(key, 1, Integer::sum) == 2) out.add(new Flag("REPEAT", m.n(), null));
                 if (m.text().length() > LONG_REPLY) out.add(new Flag("LONG", m.n(), m.text().length() + " حرفاً"));
             }
-            if ("CUSTOMER".equals(m.sender()) && m.text() != null) {
+            if (m.sender() == Sender.CUSTOMER && m.text() != null) {
                 String t = norm(m.text());
                 if (ASKS_FOR_PERSON.matcher(t).find() && !handedOverAfter(c, m.at())) out.add(new Flag("ASKED_HUMAN", m.n(), null));
                 if (COMPLAINT.matcher(t).find()) out.add(new Flag("COMPLAINT", m.n(), null));
@@ -177,10 +179,10 @@ public class AgentReviewService {
 
     static String who(ConversationArchive.Msg m) {
         return switch (m.sender()) {
-            case "CUSTOMER" -> "العميل";
-            case "AGENT" -> "الوكيل";
-            case "HUMAN" -> "موظف المكتب";
-            default -> "النظام";
+            case CUSTOMER -> "العميل";
+            case AGENT -> "الوكيل";
+            case HUMAN -> "موظف المكتب";
+            case SYSTEM -> "النظام";
         };
     }
 
@@ -190,7 +192,7 @@ public class AgentReviewService {
             List<String> lines = new ArrayList<>();
             for (JsonNode l : result.path("listings")) {
                 lines.add(String.join(" | ", l.path("title").asText(), l.path("district").asText(), l.path("property_type").asText(),
-                        l.path("purpose").asText(), switch (l.path("price_type").asText()) { case "BID" -> "السوم "; case "FINAL" -> "الحد "; default -> "السعر "; } + l.path("price_sar").asText(), "الترخيص " + l.path("ad_license").asText(),
+                        l.path("purpose").asText(), PriceType.of(l.path("price_type").asText()).label + " " + l.path("price_sar").asText(), "الترخيص " + l.path("ad_license").asText(),
                         "ينتهي " + l.path("license_expiry").asText()));
             }
             String note = result.path("note").asText("");

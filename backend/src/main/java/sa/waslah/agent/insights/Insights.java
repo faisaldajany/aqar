@@ -15,8 +15,11 @@ import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.customers.Payment;
 import sa.waslah.agent.customers.Temperature;
+import sa.waslah.agent.listing.Purpose;
 
 /**
  * The office's home dashboard: what came in over the last 7, 30 or 90 days, day by day, against the period before,
@@ -115,7 +118,7 @@ public class Insights {
         return m;
     }
 
-    record LeadRow(String purpose, String type, String districts, BigDecimal budget, String payment, String timeline) {
+    record LeadRow(Purpose purpose, String type, String districts, BigDecimal budget, Payment payment, String timeline) {
     }
 
     /** What customers asked for in the period, next to the office's active listings. */
@@ -123,12 +126,12 @@ public class Insights {
         List<LeadRow> leads = jdbc.sql("select l.purpose, l.property_type, l.districts, l.budget_max, l.payment, l.timeline "
                         + "from leads l join conversations c on c.id = l.conversation_id" + CUSTOMERS + "where c.created_at >= ?")
                 .param(Timestamp.from(from))
-                .query((rs, i) -> new LeadRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
-                        rs.getString(5), rs.getString(6)))
+                .query((rs, i) -> new LeadRow(Stored.as(Purpose.class, rs.getString(1)), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
+                        Payment.of(rs.getString(5)), rs.getString(6)))
                 .list();
 
         Map<Temperature, Integer> temperature = new EnumMap<>(Map.of(Temperature.HOT, 0, Temperature.WARM, 0, Temperature.COLD, 0));
-        Map<String, Integer> purpose = new LinkedHashMap<>(Map.of("SALE", 0, "RENT", 0));
+        Map<Purpose, Integer> purpose = new EnumMap<>(Map.of(Purpose.SALE, 0, Purpose.RENT, 0));
         Tally districts = new Tally(), types = new Tally();
         for (LeadRow l : leads) {
             temperature.merge(Temperature.of(l.purpose(), l.budget(), l.payment(), l.timeline()), 1, Integer::sum);

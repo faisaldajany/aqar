@@ -16,14 +16,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.booking.BookingService;
+import sa.waslah.agent.booking.BookingStatus;
 import sa.waslah.agent.booking.BookingStore;
 import sa.waslah.agent.booking.SlotEngine;
+import sa.waslah.agent.booking.VisitMode;
 import sa.waslah.agent.common.Digits;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.customers.Payment;
 import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.listing.PropertyOffers;
+import sa.waslah.agent.listing.Purpose;
 
 /**
  * Tools backed by the office's data, for one conversation. Runs under the office's tenant
@@ -164,7 +169,7 @@ class DbAgentTools implements AgentTools {
             o.put("title", l.title());
             o.put("district", l.district());
             o.put("property_type", l.propertyType());
-            o.put("purpose", l.purpose());
+            o.put("purpose", l.purpose().name());
             o.put("price_sar", l.price());
             o.put("price_type", l.priceType());
             if (l.areaSqm() != null) o.put("area_sqm", l.areaSqm());
@@ -274,9 +279,9 @@ class DbAgentTools implements AgentTools {
         try {
             BookingService.Booked b = bookings.book(officeId, conversationId, id, start, mode(a),
                     name, Instant.now());
-            ObjectNode out = json.createObjectNode().put("booking_id", b.id().toString()).put("status", b.status())
+            ObjectNode out = json.createObjectNode().put("booking_id", b.id().toString()).put("status", b.status().name())
                     .put("when", b.label());
-            if ("PENDING_APPROVAL".equals(b.status())) {
+            if (b.status() == BookingStatus.PENDING_APPROVAL) {
                 out.put("next_step", "طلب الزيارة الذاتية أُرسل للمكتب؛ يصل العميل التأكيد وطريقة الدخول بعد موافقة المكتب.");
             } else {
                 out.put("next_step", "وصل العميل تأكيد الموعد برسالة منفصلة؛ لا تكرر تفاصيله كاملة.");
@@ -311,8 +316,8 @@ class DbAgentTools implements AgentTools {
         }
     }
 
-    private static String mode(JsonNode a) {
-        return "SELF_VISIT".equals(a.path("mode").asText()) ? "SELF_VISIT" : "WITH_MARKETER";
+    private static VisitMode mode(JsonNode a) {
+        return VisitMode.of(a.path("mode").asText());
     }
 
     private JsonNode handoff(String reason, String summary, UUID listingId) {
@@ -342,15 +347,15 @@ class DbAgentTools implements AgentTools {
         }
     }
 
-    private record Lead(String purpose, String propertyType, String districts, BigDecimal budgetMax,
-                        String payment, String timeline) {
+    private record Lead(Purpose purpose, String propertyType, String districts, BigDecimal budgetMax,
+                        Payment payment, String timeline) {
     }
 
     private Lead lead() {
         return jdbc.sql("select purpose, property_type, districts, budget_max, payment, timeline from leads where conversation_id = ?")
                 .param(conversationId)
-                .query((rs, n) -> new Lead(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
-                        rs.getString(5), rs.getString(6)))
+                .query((rs, n) -> new Lead(Stored.as(Purpose.class, rs.getString(1)), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
+                        Payment.of(rs.getString(5)), rs.getString(6)))
                 .optional()
                 .orElse(new Lead(null, null, null, null, null, null));
     }
@@ -358,16 +363,11 @@ class DbAgentTools implements AgentTools {
     private String leadLine() {
         Lead l = lead();
         List<String> parts = new ArrayList<>();
-        if (l.purpose != null) parts.add("SALE".equals(l.purpose) ? "شراء" : "إيجار");
+        if (l.purpose != null) parts.add(l.purpose.wants);
         if (l.propertyType != null) parts.add(l.propertyType);
         if (l.districts != null) parts.add(l.districts);
         if (l.budgetMax != null) parts.add("حتى " + l.budgetMax.stripTrailingZeros().toPlainString() + " ريال");
-        if (l.payment != null) parts.add(switch (l.payment) {
-            case "CASH" -> "كاش";
-            case "FINANCE" -> "تمويل";
-            case "INSTALLMENTS" -> "تقسيط";
-            default -> "الدفع غير محدد";
-        });
+        if (l.payment != null) parts.add(l.payment.arabic);
         if (l.timeline != null) parts.add(l.timeline);
         return parts.isEmpty() ? "لم تُجمع تفاصيل بعد" : String.join(" · ", parts);
     }

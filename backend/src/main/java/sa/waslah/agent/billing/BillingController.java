@@ -113,8 +113,8 @@ public class BillingController {
             m.put("whatsappNumbers", p.whatsappNumbers);
             m.put("overageSar", p.overagePerConversationSar);
             // Prices after the office's discount, when it applies to this plan and cycle; null otherwise.
-            m.put("discountedMonthlySar", discounted(promo, p, "MONTHLY", p.monthlySar));
-            m.put("discountedAnnualSar", discounted(promo, p, "ANNUAL", p.annualSar));
+            m.put("discountedMonthlySar", discounted(promo, p, Cycle.MONTHLY, p.monthlySar));
+            m.put("discountedAnnualSar", discounted(promo, p, Cycle.ANNUAL, p.annualSar));
             list.add(m);
         }
         out.put("plans", list);
@@ -137,7 +137,7 @@ public class BillingController {
         return state();
     }
 
-    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, String cycle, BigDecimal price) {
+    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, Cycle cycle, BigDecimal price) {
         if (promo.isEmpty()) return null;
         long gross = BillingService.halalas(price);
         long off = promos.discountHalalas(promo.get(), plan, cycle, gross);
@@ -145,28 +145,28 @@ public class BillingController {
     }
 
     @PostMapping("/api/billing/checkout")
-    BillingService.Invoice checkout(@RequestBody CheckoutRequest r) {
+    Invoice checkout(@RequestBody CheckoutRequest r) {
         PlanLimits.Plan plan;
         try {
             plan = PlanLimits.Plan.valueOf(r.plan());
         } catch (RuntimeException e) {
             throw ApiException.badRequest("bad_plan", "باقة غير معروفة.");
         }
-        return billing.checkout(TenantContext.require(), plan, r.cycle() == null ? "MONTHLY" : r.cycle());
+        return billing.checkout(TenantContext.require(), plan, r.cycle() == null ? Cycle.MONTHLY : Cycle.of(r.cycle()));
     }
 
     @GetMapping("/api/billing/invoices")
-    List<BillingService.Invoice> invoices() {
+    List<Invoice> invoices() {
         return billing.list();
     }
 
     @PostMapping("/api/billing/invoices/{id}/confirm")
-    BillingService.Invoice confirm(@PathVariable UUID id) {
+    Invoice confirm(@PathVariable UUID id) {
         return billing.confirm(id);
     }
 
     @PostMapping("/api/billing/invoices/{id}/mock-pay")
-    BillingService.Invoice mockPay(@PathVariable UUID id) {
+    Invoice mockPay(@PathVariable UUID id) {
         if (!app.devToolsEnabled()) {
             throw ApiException.notFound("not_found", "غير متاح.");
         }
@@ -181,7 +181,7 @@ public class BillingController {
 
     /** «ادفع»: the invoice's payment page, renewed if it expired. */
     @PostMapping("/api/billing/invoices/{id}/pay")
-    BillingService.Invoice pay(@PathVariable UUID id) {
+    Invoice pay(@PathVariable UUID id) {
         return billing.payPage(id);
     }
 

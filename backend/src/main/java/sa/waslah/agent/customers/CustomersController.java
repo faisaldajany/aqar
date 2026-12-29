@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.listing.Purpose;
 
 /** The web address of {@link Customers}. */
 @RestController
@@ -24,7 +25,7 @@ class CustomersController {
     @GetMapping("/api/customers")
     Map<String, Object> list(@RequestParam(required = false) String q,
                              @RequestParam(required = false) Temperature temperature,
-                             @RequestParam(required = false) String purpose,
+                             @RequestParam(required = false) Purpose purpose,
                              @RequestParam(required = false) String type,
                              @RequestParam(required = false) String district,
                              @RequestParam(required = false) String marketer,
@@ -37,7 +38,7 @@ class CustomersController {
     @GetMapping("/api/customers/export")
     ResponseEntity<byte[]> export(@RequestParam(required = false) String q,
                                   @RequestParam(required = false) Temperature temperature,
-                                  @RequestParam(required = false) String purpose,
+                                  @RequestParam(required = false) Purpose purpose,
                                   @RequestParam(required = false) String type,
                                   @RequestParam(required = false) String district,
                                   @RequestParam(required = false) String marketer,

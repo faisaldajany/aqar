@@ -30,6 +30,7 @@ import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
@@ -528,8 +529,8 @@ public class CustomerOutreach {
 
     private static Matching.Candidate candidate(ResultSet rs, int n) throws SQLException {
         Timestamp in = rs.getTimestamp(11), alert = rs.getTimestamp(13);
-        return new Matching.Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getString(10),
+        return new Matching.Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), Purpose.valueOf(rs.getString(4)), rs.getString(5),
+                rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), Payment.of(rs.getString(9)), rs.getString(10),
                 in == null ? null : in.toInstant(), rs.getObject(12, UUID.class), alert == null ? null : alert.toInstant());
     }
 
@@ -558,6 +559,6 @@ public class CustomerOutreach {
 
     private static String need(Matching.Candidate c) {
         String first = c.districts() == null ? "" : c.districts().split("[،,;/]")[0].trim();
-        return c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + (first.isEmpty() ? "" : " في " + first);
+        return c.type() + " " + c.purpose().looking + (first.isEmpty() ? "" : " في " + first);
     }
 }

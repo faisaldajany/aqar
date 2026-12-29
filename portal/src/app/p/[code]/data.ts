@@ -1,3 +1,4 @@
+import { apiOrigin } from "@/lib/api-origin";
 import front from "@/assets/demo-front.jpg";
 import gate from "@/assets/demo-gate.jpg";
 import villa from "@/assets/villa.jpg";
@@ -18,7 +19,7 @@ const SAMPLE: PublicListing = {
 /** What a listing that is off the market was, when the office takes requests for another like it. */
 export async function readGone(code: string): Promise<{ title: string; district: string; office: string } | null> {
   if (!/^[a-z0-9]{6,20}$/.test(code)) return null;
-  const res = await fetch(`${process.env.BACKEND_URL}/api/public/p/${code}/gone`, { cache: "no-store" });
+  const res = await fetch(`${apiOrigin()}/api/public/p/${code}/gone`, { cache: "no-store" });
   return res.ok ? res.json() : null;
 }
 
@@ -26,7 +27,7 @@ export async function readGone(code: string): Promise<{ title: string; district:
 export async function readListing(code: string): Promise<PublicListing | null> {
   if (code === "demo") return SAMPLE;
   if (!/^[a-z0-9]{6,20}$/.test(code)) return null;
-  const res = await fetch(`${process.env.BACKEND_URL}/api/public/p/${code}`, { cache: "no-store" });
+  const res = await fetch(`${apiOrigin()}/api/public/p/${code}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Listing page: ${res.status}`);
   return res.json();

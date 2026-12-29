@@ -132,11 +132,11 @@ gcloud run deploy "$API" --image "$IMG/api:$TAG" --region "$REGION" --service-ac
   --set-secrets "DB_APP_PASSWORD=db-app-password:latest,DB_OWNER_PASSWORD=db-owner-password:latest,JWT_SECRET=jwt-secret:latest,TOKEN_ENC_KEY=token-enc-key:latest,JOBS_TOKEN=jobs-token:latest,ADMIN_TOKEN=admin-token:latest,GEMINI_API_KEY=gemini-api-key:latest"
 fi
 if exists gcloud run services describe "$PORTAL" --region "$REGION"; then
-  gcloud run services update "$PORTAL" --region "$REGION" --image "$IMG/portal:$TAG"
+  gcloud run services update "$PORTAL" --region "$REGION" --image "$IMG/portal:$TAG" --update-env-vars "API_ORIGIN=https://$DOMAIN"
 else
   gcloud run deploy "$PORTAL" --image "$IMG/portal:$TAG" --region "$REGION" --service-account "$SA_EMAIL" \
   --allow-unauthenticated --ingress internal-and-cloud-load-balancing --port 3000 \
-  --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi
+  --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --set-env-vars "API_ORIGIN=https://$DOMAIN"
 fi
 
 step "7/9 HTTPS load balancer for $DOMAIN"

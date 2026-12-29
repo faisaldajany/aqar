@@ -45,9 +45,12 @@ public class WebhookProcessor {
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final WaslahProperties props;
+    private final sa.waslah.agent.booking.ViewingRatings ratings;
 
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
-                            ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props) {
+                            ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
+                            sa.waslah.agent.booking.ViewingRatings ratings) {
+        this.ratings = ratings;
         this.json = json;
         this.accounts = accounts;
         this.store = store;
@@ -119,6 +122,7 @@ public class WebhookProcessor {
             // A property owner may say it about their weekly report.
             jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(waId).update();
         }
+        if (messageId.isPresent() && "text".equals(c.type())) ratings.take(officeId, conv.id(), messageId.get(), c.body());
         if (messageId.isEmpty() || !conv.agentActive(Instant.now())) {
             return Optional.empty();
         }

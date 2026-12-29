@@ -19,6 +19,7 @@ public interface AgentTools {
     String CANCEL = "cancel_viewing";
     String HANDOFF = "handoff_to_marketer";
     String SEND_CARD = "send_listing_card";
+    String OFFER = "save_property_offer";
 
     /** Executes one tool call and returns a JSON object for the model. Never throws for bad input. */
     JsonNode call(String name, JsonNode args);
@@ -45,7 +46,8 @@ public interface AgentTools {
                           "max_price":{"type":"number","description":"Maximum price in SAR as a full number (1500000, not 1.5). For RENT it is the annual rent: multiply a monthly amount by 12."},
                           "min_price":{"type":"number","description":"Minimum price in SAR, only when the customer gave a range (بين 40 و 60 ألف)."},
                           "min_rooms":{"type":"integer","description":"Minimum bedrooms"},
-                          "min_area_sqm":{"type":"number","description":"Minimum area in square metres"}}}"""),
+                          "min_area_sqm":{"type":"number","description":"Minimum area in square metres"},
+                          "ad_license":{"type":"string","description":"The ad license number (10 digits starting with 7) when the customer wrote one. Finds that exact listing; send nothing else with it."}}}"""),
                 tool(json, SAVE_LEAD,
                         "Save what you learned about the customer's need. Call it whenever you learn something new; send only known fields.",
                         """
@@ -91,6 +93,20 @@ public interface AgentTools {
                         {"type":"object","properties":{
                           "listing_id":{"type":"string","description":"An id returned by search_listings"}},
                          "required":["listing_id"]}"""),
+                tool(json, OFFER,
+                        "Write down a property the customer OWNS and wants the office to sell or rent out for them. Never use it for "
+                                + "someone looking for a property. Call it as soon as they say so and again with each new detail; "
+                                + "returns what is still missing.",
+                        """
+                        {"type":"object","properties":{
+                          "purpose":{"type":"string","enum":["SALE","RENT"],"description":"SALE: they want to sell it. RENT: they want to rent it out."},
+                          "property_type":{"type":"string"},
+                          "district":{"type":"string"},
+                          "price":{"type":"number","description":"What they ask for, in SAR as a full number; for RENT, a year"},
+                          "area_sqm":{"type":"number"},
+                          "rooms":{"type":"integer"},
+                          "owner_name":{"type":"string"},
+                          "details":{"type":"string","description":"Anything else they said about it, in Arabic"}}}"""),
                 tool(json, HANDOFF,
                         "Hand the conversation to a human marketer. Use for price negotiation, discounts, payment plans, contracts, "
                                 + "legal or financing questions, complaints, anything you cannot answer from the tools, "

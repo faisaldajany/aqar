@@ -171,7 +171,7 @@ public class CustomerOutreach {
             jdbc.sql("""
                             insert into listing_alerts (office_id, listing_id, conversation_id, status, via, error)
                             values (?, ?, ?, ?, ?, ?)
-                            on conflict (listing_id, conversation_id) do update set status = excluded.status, via = excluded.via,
+                            on conflict (listing_id, conversation_id, kind) do update set status = excluded.status, via = excluded.via,
                                 error = excluded.error, created_at = now()""")
                     .params(TenantContext.require(), listingId, id, r.sent() ? "SENT" : "FAILED", r.via(), r.error()).update();
             out.add(r);
@@ -212,7 +212,7 @@ public class CustomerOutreach {
         Optional<WaTemplates.Resolved> t = templates.resolve(a.id(), kind);
         if (t.isEmpty()) {
             return new Result(conversationId, false, "TEMPLATE",
-                    "مضى أكثر من 24 ساعة على آخر رسالة منه، وقالب «" + (kind == WaTemplates.Kind.NEW_LISTING ? "عقار جديد" : "المتابعة")
+                    "مضى أكثر من 24 ساعة على آخر رسالة منه، وقالب «" + (kind == WaTemplates.Kind.NEW_LISTING ? "عقار جديد" : kind == WaTemplates.Kind.PRICE_DROP ? "نزول السعر" : "المتابعة")
                             + "» لم تعتمده Meta بعد. تابع حالته في صفحة ربط واتساب.");
         }
         try {
@@ -243,6 +243,8 @@ public class CustomerOutreach {
                         select count(*) from listing_alerts where status = 'SENT' and created_at > now() - interval '30 days'""")
                 .query(Integer.class).single());
         out.put("listingTemplateStatus", templateStatus(WaTemplates.Kind.NEW_LISTING));
+        out.put("autoPriceDrops", jdbc.sql("select auto_price_drop_since is not null from offices").query(Boolean.class).single());
+        out.put("priceTemplateStatus", templateStatus(WaTemplates.Kind.PRICE_DROP));
         return out;
     }
 
@@ -272,12 +274,142 @@ public class CustomerOutreach {
                 TenantContext.run(office, () -> {
                     if (!subscription.state().serving(Instant.now())) return;
                     newListings();
+                    priceDrops();
                     checkIns();
                 });
             } catch (RuntimeException e) {
                 log.warn("Customer messages failed for office {}: {}", office, e.getMessage());
             }
         }
+    }
+
+    // ---- Price drops ----
+
+    record Drop(UUID id, BigDecimal was) {
+    }
+
+    /**
+     * Customers to tell that this listing is cheaper: they saw it (the agent showed it or it was sent to them) before the
+     * price dropped, it still fits what they asked for, and they have not been told since.
+     */
+    private List<Match> waitingForPrice(UUID listing) {
+        Set<UUID> saw = Set.copyOf(jdbc.sql("""
+                        with d as (select id, price_dropped_at as at from listings where id = :l and price_dropped_at is not null)
+                        select r.conversation_id from d, agent_runs r, jsonb_array_elements(r.tool_calls) t,
+                               jsonb_array_elements(coalesce(t.value->'result'->'listings', '[]')) x
+                        where t.value->>'name' = 'search_listings' and x.value->>'id' = d.id::text
+                          and r.created_at < d.at and r.created_at > d.at - interval '180 days'
+                        union
+                        select a.conversation_id from d, listing_alerts a
+                        where a.listing_id = d.id and a.status = 'SENT' and a.created_at < d.at""")
+                .param("l", listing).query(UUID.class).list());
+        if (saw.isEmpty()) return List.of();
+        Set<UUID> told = Set.copyOf(jdbc.sql("""
+                        select a.conversation_id from listing_alerts a join listings l on l.id = a.listing_id
+                        where a.listing_id = ? and a.kind = 'PRICE' and a.status = 'SENT' and a.created_at >= l.price_dropped_at""")
+                .param(listing).query(UUID.class).list());
+        Set<UUID> withPerson = withPerson();
+        return matches(listing).stream()
+                .filter(m -> saw.contains(m.conversationId()) && !told.contains(m.conversationId()) && !withPerson.contains(m.conversationId()))
+                .toList();
+    }
+
+    private Set<UUID> withPerson() {
+        return Set.copyOf(jdbc.sql("select id from conversations where agent_paused_until > now()").query(UUID.class).list());
+    }
+
+    /** For the listings page: listing id → its old price and how many customers who saw it do not know yet. */
+    public Map<UUID, Map<String, Object>> priceDropCounts() {
+        Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
+        for (Drop d : jdbc.sql("""
+                        select id, previous_price from listings
+                        where status = 'ACTIVE' and license_expiry >= current_date and previous_price is not null
+                          and price_dropped_at > now() - interval '30 days'""")
+                .query((rs, n) -> new Drop(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).list()) {
+            out.put(d.id(), Map.of("was", d.was(), "waiting", waitingForPrice(d.id()).size()));
+        }
+        return out;
+    }
+
+    /** Tells the customers who saw it. Returns how many messages went out, and why the others did not. */
+    public Map<String, Object> sendPriceDrop(UUID listing) {
+        List<Result> results = sendPriceDrop(listing, waitingForPrice(listing).stream().limit(MAX_SEND).toList());
+        Map<String, Object> out = new LinkedHashMap<>();
+        long sent = results.stream().filter(Result::sent).count();
+        out.put("sent", sent);
+        out.put("failed", results.size() - sent);
+        out.put("error", results.stream().map(Result::error).filter(e -> e != null).findFirst().orElse(null));
+        return out;
+    }
+
+    private List<Result> sendPriceDrop(UUID listing, List<Match> to) {
+        ListingStore.Listing l = listings.find(listing).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
+        BigDecimal was = jdbc.sql("select previous_price from listings where id = ? and previous_price is not null").param(listing)
+                .query(BigDecimal.class).optional().orElseThrow(() -> ApiException.conflict("no_drop", "سعر العقار ما نزل"));
+        List<Result> out = new ArrayList<>();
+        for (Match m : to) {
+            String name = m.name() == null ? "عميلنا العزيز" : m.name().split("\\s+")[0];
+            String text = "أهلاً " + name + "، نزل سعر " + l.title() + " في " + l.district() + " من " + money(was) + " إلى " + money(l.price());
+            Result r;
+            if (m.windowOpen()) {
+                try {
+                    outbound.sendText(m.conversationId(), text + ". تحب أحجز لك معاينة؟", Sender.AGENT);
+                    r = new Result(m.conversationId(), true, "TEXT", null);
+                } catch (RuntimeException e) {
+                    r = new Result(m.conversationId(), false, "TEXT", e.getMessage());
+                }
+            } else {
+                r = template(m.conversationId(), WaTemplates.Kind.PRICE_DROP, List.of(name, l.title(), l.district(), money(was), money(l.price())), text);
+            }
+            jdbc.sql("""
+                            insert into listing_alerts (office_id, listing_id, conversation_id, kind, status, via, error)
+                            values (?, ?, ?, 'PRICE', ?, ?, ?)
+                            on conflict (listing_id, conversation_id, kind) do update set status = excluded.status, via = excluded.via,
+                                error = excluded.error, created_at = now()""")
+                    .params(TenantContext.require(), listing, m.conversationId(), r.sent() ? "SENT" : "FAILED", r.via(), r.error()).update();
+            out.add(r);
+        }
+        return out;
+    }
+
+    /** The hourly run, for listings whose price dropped since the office turned this on. Returns how many messages went out. */
+    int priceDrops() {
+        Timestamp since = jdbc.sql("select auto_price_drop_since from offices").query(Timestamp.class).optional().orElse(null);
+        if (since == null) return 0;
+        // Half an hour, so a price typed wrong and corrected is not announced.
+        List<Fresh> dropped = jdbc.sql("""
+                        select id, title from listings
+                        where status = 'ACTIVE' and license_expiry >= current_date and previous_price is not null and price_alerted_at is null
+                          and price_dropped_at >= ? and price_dropped_at > now() - interval '3 days' and price_dropped_at < now() - interval '30 minutes'
+                        order by price_dropped_at limit 20""")
+                .param(since).query((rs, n) -> new Fresh(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        int total = 0, left = leftToday();
+        Instant recent = Instant.now().minus(RECENT_ALERT);
+        for (Fresh l : dropped) {
+            if (left <= 0) break;
+            List<Match> to = waitingForPrice(l.id()).stream().filter(m -> m.lastAlertAt() == null || m.lastAlertAt().isBefore(recent))
+                    .limit(Math.min(AUTO_PER_LISTING, left)).toList();
+            int sent = to.isEmpty() ? 0 : (int) sendPriceDrop(l.id(), to).stream().filter(Result::sent).count();
+            if (!to.isEmpty() && sent == 0) break; // usually the template is not approved yet: try again next hour
+            jdbc.sql("update listings set price_alerted_at = now() where id = ?").param(l.id()).update();
+            if (sent > 0) {
+                alerts.raise(TenantContext.require(), "PRICE_DROP_SENT", l.id(), "بلغ حداء " + CustomersController.customersAr(sent)
+                        + " بنزول سعر «" + l.title() + "»", "price-drop-" + l.id() + "-" + Instant.now().getEpochSecond());
+            }
+            total += sent;
+            left -= sent;
+        }
+        return total;
+    }
+
+    public Map<String, Object> setAutoPriceDrops(boolean on) {
+        jdbc.sql("update offices set auto_price_drop_since = case when ? then coalesce(auto_price_drop_since, now()) end").param(on).update();
+        return followUpSettings();
+    }
+
+    private int leftToday() {
+        return AUTO_PER_DAY - jdbc.sql("select count(*) from listing_alerts where status = 'SENT' and created_at > now() - interval '1 day'")
+                .query(Integer.class).single();
     }
 
     // ---- New listings, by themselves ----
@@ -302,12 +434,11 @@ public class CustomerOutreach {
                         order by created_at limit 20""")
                 .param(since).query((rs, n) -> new Fresh(rs.getObject(1, UUID.class), rs.getString(2))).list();
         if (fresh.isEmpty()) return 0;
-        int left = AUTO_PER_DAY - jdbc.sql("select count(*) from listing_alerts where status = 'SENT' and created_at > now() - interval '1 day'")
-                .query(Integer.class).single();
+        int left = leftToday();
         int total = 0;
         for (Fresh l : fresh) {
             if (left <= 0) break;
-            Set<UUID> withPerson = Set.copyOf(jdbc.sql("select id from conversations where agent_paused_until > now()").query(UUID.class).list());
+            Set<UUID> withPerson = withPerson();
             List<UUID> to = matches(l.id()).stream().filter(Match::suggested).map(Match::conversationId)
                     .filter(id -> !withPerson.contains(id)).limit(Math.min(AUTO_PER_LISTING, left)).toList();
             int sent = to.isEmpty() ? 0 : (int) send(l.id(), to).stream().filter(Result::sent).count();

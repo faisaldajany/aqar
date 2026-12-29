@@ -39,8 +39,8 @@ public class WaTemplates {
         REMINDER("hidaa_reminder_v1",
                 "أهلاً {{1}}، نذكّرك بموعد معاينة {{2}}، والموعد {{3}}. لتغيير الموعد رد على هذه الرسالة.",
                 List.of("أبو فهد", "فيلا درج داخلي في النرجس", "الثلاثاء الساعة 5:00 م")),
-        FOLLOWUP("hidaa_followup_v1",
-                "أهلاً {{1}}، كيف كانت زيارتك لـ{{2}}؟ رد على هذه الرسالة ونساعدك في الخطوة الجاية.",
+        FOLLOWUP("hidaa_followup_v2",
+                "أهلاً {{1}}، كيف كانت زيارتك لـ{{2}}؟ قيّمها برقم من 1 إلى 5، وإذا عندك ملاحظة اكتبها معه.",
                 List.of("أبو فهد", "فيلا درج داخلي")),
         REPORT("hidaa_daily_report_v1",
                 "تقرير {{1}} ليوم {{2}} من حداء: استفسارات {{3}}، عملاء جادون {{4}}، مواعيد حُجزت {{5}}، مواعيد الغد {{6}}، "
@@ -59,7 +59,20 @@ public class WaTemplates {
         OWNER_REPORT("hidaa_owner_report_v1",
                 "أهلاً {{1}}، تقرير عقارك {{2}} لآخر 7 أيام. عملاء عرضناه عليهم: {{3}}، عملاء وصلتهم الصور والموقع: {{4}}، "
                         + "معاينات محجوزة: {{5}}. للاستفسار رد على هذه الرسالة، ولإيقاف التقرير أرسل «إيقاف».",
-                List.of("أبو فهد", "فيلا درج داخلي", "12", "5", "2"));
+                List.of("أبو فهد", "فيلا درج داخلي", "12", "5", "2")),
+        /** A listing the customer saw is cheaper now. */
+        PRICE_DROP("hidaa_price_drop_v1",
+                "أهلاً {{1}}، نزل سعر {{2}} في {{3}} من {{4}} إلى {{5}}. رد على هذه الرسالة ونرسل لك التفاصيل أو نحجز لك "
+                        + "موعد معاينة. لإيقاف هذه الرسائل أرسل «إيقاف».",
+                List.of("أبو فهد", "فيلا درج داخلي", "النرجس", "2,100,000 ريال", "1,950,000 ريال"), "MARKETING"),
+        /** To someone who called the office and got no answer. */
+        MISSED_CALL("hidaa_missed_call_v1",
+                "أهلاً بك، اتصلت على {{1}} وما قدرنا نرد عليك. اكتب لنا هنا وش تحتاج ونخدمك مباشرة.",
+                List.of("مكتب الأفق العقاري")),
+        /** To a tenant or an owner before a rent contract ends. */
+        RENEWAL("hidaa_renewal_v1",
+                "أهلاً {{1}}، عقد إيجار {{2}} ينتهي في {{3}}. هل ترغب في تجديده؟ رد على هذه الرسالة والمكتب يرتب معك.",
+                List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"));
 
         public final String templateName;
         public final String body;
@@ -186,7 +199,7 @@ public class WaTemplates {
             case REMINDER -> props.agent().reminderTemplate();
             case FOLLOWUP -> props.agent().followUpTemplate();
             case REPORT -> report.template();
-            case NEW_LISTING, CHECKIN, OWNER_REPORT -> null; // only the office's own approved templates
+            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL -> null; // only the office's own approved templates
         };
         if (configured == null || configured.isBlank()) return Optional.empty();
         String lang = kind == Kind.REPORT ? report.templateLanguage() : props.agent().handoffTemplateLanguage();

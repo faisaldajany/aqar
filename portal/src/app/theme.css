@@ -19,8 +19,12 @@
   /* the home page's opening */
   --t-open: var(--t-dark); --t-open-ink: white; --t-open-soft: color-mix(in srgb, var(--t-dark) 10%, white);
   --t-open-mist: var(--t-mist); --t-open-bubble: white;
+  --t-open-dot: var(--t-bright);
 }
 
+/* لفتة: very light blue with a brick button. */
+[data-theme="lafta"]    { --t-dark: #101c33; --t-accent: #b8472f; --t-bright: #f08a6c; --t-paper: #e6eff7; --t-mine: color-mix(in srgb, var(--t-accent) 20%, white);
+  --t-open: var(--t-paper); --t-open-ink: var(--t-ink); --t-open-soft: var(--t-soft); --t-open-mist: var(--t-soft); --t-open-dot: var(--t-accent); }
 [data-theme="original"] { --t-dark: #0f1420; --t-accent: #a3192d; --t-bright: #e0574f; --t-paper: #f6f5f2; --t-dark2: #1b2335; --t-rule: #2a3348; }
 [data-theme="indigo"]   { --t-dark: #0c1a33; --t-accent: #1d55b5; --t-bright: #6db3f2; --t-paper: #f3f6fa; }
 [data-theme="palm"]     { --t-dark: #0e251d; --t-accent: #1b7350; --t-bright: #e39a4f; --t-paper: #f3f6f2; }

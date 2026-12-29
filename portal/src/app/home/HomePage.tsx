@@ -25,7 +25,7 @@ export function HomePage({ lang }: { lang: Lang }) {
             <div className={s.bar}>
               <a className={s.logo} href="#home">
                 <svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64">
-                  <circle cx="12" cy="44" r="8" fill="currentColor" /><circle cx="32" cy="44" r="8" fill="currentColor" /><circle cx="52" cy="24" r="9" fill="var(--t-bright)" />
+                  <circle cx="12" cy="44" r="8" fill="currentColor" /><circle cx="32" cy="44" r="8" fill="currentColor" /><circle cx="52" cy="24" r="9" fill="var(--t-open-dot)" />
                 </svg>{c.brand}
               </a>
               <nav aria-label={c.nav.label}>

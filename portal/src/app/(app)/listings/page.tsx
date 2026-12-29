@@ -116,7 +116,7 @@ function Listings() {
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
   const bidsOf = new Map<string, Bid[]>();
-  bids.forEach((b) => bidsOf.set(b.listingId, [...(bidsOf.get(b.listingId) ?? []), b]));
+  bids.forEach((b) => { const on = bidsOf.get(b.listingId); if (on) on.push(b); else bidsOf.set(b.listingId, [b]); });
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
   const shown = listings.filter((l) =>

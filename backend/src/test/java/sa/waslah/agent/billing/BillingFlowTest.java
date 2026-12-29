@@ -145,7 +145,7 @@ class BillingFlowTest extends IntegrationTest {
                 update offices set subscription_status = 'ACTIVE', paid_until = now() - interval '1 hour'""").update());
         TenantContext.run(office, () -> jobs.runFor(office, Instant.now()));
         assertThat(TenantContext.call(office, () -> subscription.state().status())).isEqualTo(SubscriptionStatus.PAST_DUE);
-        assertThat(TenantContext.call(office, () -> billing.list())).extracting(Invoice::kind).contains("SUBSCRIPTION");
+        assertThat(TenantContext.call(office, () -> billing.list())).extracting(Invoice::kind).contains(Invoice.Kind.SUBSCRIPTION);
         assertThat(TenantContext.call(office, () -> subscription.state().serving(Instant.now()))).isTrue();
 
         TenantContext.run(office, () -> jobs.runFor(office, Instant.now().plus(8, ChronoUnit.DAYS)));

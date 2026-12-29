@@ -240,11 +240,13 @@ public class CustomersController {
         return true;
     }
 
+    private static final java.util.regex.Pattern HAY = java.util.regex.Pattern.compile("^حي\\s+"), SPACES = java.util.regex.Pattern.compile("\\s+");
+
     /** Arabic spelling variants count as the same: أ/إ/آ/ا, ة/ه, ى/ي, and a leading «حي». */
     static String norm(String s) {
         if (s == null) return "";
-        return s.trim().toLowerCase(Locale.ROOT).replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي')
-                .replaceAll("^حي\\s+", "").replaceAll("\\s+", " ");
+        String t = s.trim().toLowerCase(Locale.ROOT).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي');
+        return SPACES.matcher(HAY.matcher(t).replaceFirst("")).replaceAll(" ");
     }
 
     private static boolean has(String s) {

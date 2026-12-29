@@ -53,7 +53,13 @@ public class AgentService {
     private final WhatsAppClient whatsapp;
     private final JdbcClient jdbc;
     private final ObjectMapper json;
-    private final ConcurrentHashMap<UUID, ReentrantLock> locks = new ConcurrentHashMap<>();
+    /** One reply at a time per conversation. A lock is dropped when nobody holds or waits for it, so the map stays small. */
+    private final ConcurrentHashMap<UUID, Turn> locks = new ConcurrentHashMap<>();
+
+    private static final class Turn {
+        final ReentrantLock lock = new ReentrantLock();
+        int users;
+    }
     private final sa.waslah.agent.billing.PlanLimits plans;
     private final sa.waslah.agent.booking.BookingService bookingService;
     private final sa.waslah.agent.booking.BookingStore bookingStore;
@@ -64,6 +70,7 @@ public class AgentService {
     private final sa.waslah.agent.rental.Rentals rentals;
     private final sa.waslah.agent.booking.ViewingRatings ratings;
     private final sa.waslah.agent.listing.PropertyOffers offers;
+    private final sa.waslah.agent.listing.Bids bids;
 
     public AgentService(WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
@@ -72,10 +79,11 @@ public class AgentService {
                         sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
                         sa.waslah.agent.billing.Subscription subscription, WaTemplates templates,
                         sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
-                        sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers) {
+                        sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
         this.rentals = rentals;
         this.ratings = ratings;
         this.offers = offers;
+        this.bids = bids;
         this.ownerReports = ownerReports;
         this.templates = templates;
         this.subscription = subscription;
@@ -105,12 +113,17 @@ public class AgentService {
             if (props.agent().debounceMs() > 0) {
                 Thread.sleep(props.agent().debounceMs());
             }
-            ReentrantLock lock = locks.computeIfAbsent(e.conversationId(), k -> new ReentrantLock());
-            lock.lock();
+            Turn turn = locks.compute(e.conversationId(), (k, t) -> {
+                Turn x = t == null ? new Turn() : t;
+                x.users++;
+                return x;
+            });
+            turn.lock.lock();
             try {
                 TenantContext.run(e.officeId(), () -> handle(e));
             } finally {
-                lock.unlock();
+                turn.lock.unlock();
+                locks.computeIfPresent(e.conversationId(), (k, t) -> --t.users == 0 ? null : t);
             }
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
@@ -183,7 +196,11 @@ public class AgentService {
         for (Msg m : history) {
             if ("AGENT".equals(m.sender())) prior.addAll(ReplyGuard.licensesIn(m.body()));
         }
-        String officeName = jdbc.sql("select name from offices").query(String.class).optional().orElse("المكتب");
+        record Office(String name, String fal) {
+        }
+        Office office = jdbc.sql("select name, fal_license from offices").query((rs, n) -> new Office(rs.getString(1), rs.getString(2)))
+                .optional().orElse(new Office("المكتب", null));
+        String officeName = office.name(), fal = office.fal();
         String customer = jdbc.sql("""
                         select coalesce(k.profile_name, '') || ' (' || k.wa_id || ')'
                         from conversations c join contacts k on k.id = c.contact_id where c.id = ?""")
@@ -191,9 +208,8 @@ public class AgentService {
 
         DbAgentTools tools = new DbAgentTools(e.officeId(), e.conversationId(), customer, json, jdbc, listings,
                 marketers, conversations, (m, label, summary) -> alertMarketer(conv.get(), m, label, summary),
-                props.agent().humanPauseHours(), listing -> sendCard(e.conversationId(), listing), bookingService, bookingStore, offers);
+                props.agent().humanPauseHours(), listing -> sendCard(e.conversationId(), listing), bookingService, bookingStore, offers, bids);
 
-        String fal = jdbc.sql("select fal_license from offices").query(String.class).optional().orElse(null);
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
                 .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
         AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, LocalDate.now(RIYADH), facts), turns, tools, prior);

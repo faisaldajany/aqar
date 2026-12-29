@@ -1,3 +1,4 @@
+import type { PriceType } from "./price";
 import { demoOn } from "./demo";
 import { browserLang } from "./i18n";
 
@@ -152,6 +153,9 @@ export function windowOpen(lastInboundAt: string | null): boolean {
   return Date.now() < new Date(lastInboundAt).getTime() + (24 * 60 - 5) * 60 * 1000;
 }
 
+/** A customer's bid (سومة) waiting for the office. */
+export type Bid = { id: string; listingId: string; conversationId: string; customer?: string | null; amount: number; at: string; reachesLimit: boolean };
+
 export type Listing = {
   id: string;
   title: string;
@@ -178,6 +182,8 @@ export type Listing = {
   accessLockNote?: string | null;
   accessGuard?: string | null;
   accessKeyPoint?: string | null;
+  priceType?: PriceType | null;
+  limitPrice?: number | null;
 };
 
 export type ListingForm = Omit<Listing, "id" | "status" | "uploadedPhotos" | "source"> & { source?: string };
@@ -225,6 +231,7 @@ export type CommissionMonth = {
 export type Offer = {
   id: string; conversationId: string; ownerName: string | null; ownerPhone: string; purpose: "SALE" | "RENT" | null; propertyType: string | null;
   district: string | null; price: number | null; areaSqm: number | null; rooms: number | null; details: string | null;
+  priceType?: PriceType | null;
   status: "OPEN" | "ACCEPTED" | "DISMISSED"; listingId: string | null; createdAt: string; photos: string[];
 };
 export type Rental = {

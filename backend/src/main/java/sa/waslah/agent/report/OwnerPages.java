@@ -89,7 +89,7 @@ public class OwnerPages {
         out.put("name", jdbc.sql("select owner_name from listings where owner_phone = ? and owner_name is not null order by created_at limit 1")
                 .param(phone).query(String.class).optional().orElse(null));
         List<Map<String, Object>> list = jdbc.sql("""
-                        select id, title, district, purpose, price, status, created_at, license_expiry from listings
+                        select id, title, district, purpose, price, status, created_at, license_expiry, price_type from listings
                         where owner_phone = ? and (status = 'ACTIVE' or (status = 'SOLD' and updated_at > now() - interval '60 days'))
                         order by (status = 'ACTIVE') desc, created_at""")
                 .param(phone).query((rs, n) -> {
@@ -99,6 +99,7 @@ public class OwnerPages {
                     m.put("district", rs.getString(3));
                     m.put("purpose", rs.getString(4));
                     m.put("price", rs.getBigDecimal(5));
+                    m.put("priceType", rs.getString(9));
                     m.put("sold", "SOLD".equals(rs.getString(6)));
                     m.put("since", rs.getTimestamp(7).toInstant().toString());
                     m.put("licenseExpiry", rs.getDate(8).toLocalDate().toString());

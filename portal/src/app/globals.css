@@ -444,6 +444,10 @@ details > summary { cursor: pointer; }
 .plancard .btn { margin-top: auto; }
 .rowbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .pagelink { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
+.bids { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.bid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bid .btn { padding: 4px 12px; }
+.bid input { width: 130px; }
 .pricedrop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .offer { display: flex; flex-direction: column; gap: 10px; }
 .loginform { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }

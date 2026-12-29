@@ -87,6 +87,7 @@ public class ListingLinks {
             out.put("propertyType", l.propertyType());
             out.put("purpose", l.purpose());
             out.put("price", l.price());
+            out.put("priceType", l.priceType());
             out.put("previousPrice", jdbc.sql("""
                             select previous_price from listings where id = ? and previous_price > price
                               and price_dropped_at > now() - interval '30 days'""").param(l.id())

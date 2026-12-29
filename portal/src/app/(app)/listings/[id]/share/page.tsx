@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { siInstagram, siSnapchat, siX } from "simple-icons";
 import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, fmt, type Listing, type ListingLink } from "@/lib/api";
+import { priceText } from "@/lib/price";
 import { useHas, useOwner, useSession } from "../../../session";
 import { drawPost, FORMATS, qrImage, type PostFormat } from "./post";
 
@@ -148,7 +149,7 @@ function Shot({ f, ...d }: { f: PostFormat; l: Listing; photo: string; url: stri
     const picture = file.current;
     if (!picture) return;
     setNote("");
-    const words = `${l.title} في ${l.district}، ${fmt(l.price)} ريال`;
+    const words = `${l.title} في ${l.district}، ${priceText(l)}`;
     if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [picture] })) {
       try {
         await navigator.share(f.id === "x" ? { files: [picture], text: `${words}\n${url}` } : { files: [picture] });

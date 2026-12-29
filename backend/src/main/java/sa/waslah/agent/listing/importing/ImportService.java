@@ -195,6 +195,7 @@ public class ImportService {
         m.put(Field.TYPE, "نوع العقار");
         m.put(Field.PURPOSE, "الغرض (بيع/إيجار)");
         m.put(Field.PRICE, "السعر");
+        m.put(Field.PRICE_TYPE, "نوع السعر (سعر، سوم، حد)");
         m.put(Field.AREA, "المساحة");
         m.put(Field.ROOMS, "الغرف");
         m.put(Field.LICENSE, "رقم ترخيص الإعلان");

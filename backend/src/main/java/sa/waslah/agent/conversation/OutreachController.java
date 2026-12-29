@@ -50,6 +50,7 @@ public class OutreachController {
         listing.put("propertyType", l.propertyType());
         listing.put("purpose", l.purpose());
         listing.put("price", l.price());
+        listing.put("priceType", l.priceType());
         listing.put("status", l.status());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("listing", listing);

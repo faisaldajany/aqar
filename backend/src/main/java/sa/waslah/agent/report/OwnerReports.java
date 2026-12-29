@@ -170,24 +170,18 @@ public class OwnerReports {
         String ids = "{" + String.join(",", listings.stream().map(UUID::toString).toList()) + "}";
         Timestamp since = Timestamp.from(Instant.now().minus(Duration.ofDays(days)));
         String real = " join conversations c on c.id = r.conversation_id join contacts k on k.id = c.contact_id and k.wa_id <> ? ";
-        int customers = jdbc.sql("""
-                        select count(distinct r.conversation_id) from agent_runs r""" + real + """
-                        , jsonb_array_elements(r.tool_calls) t,
-                             jsonb_array_elements(coalesce(t.value->'result'->'listings', '[]')) x
-                        where t.value->>'name' = 'search_listings' and r.created_at >= ? and x.value->>'id' = any(?::text[])""")
-                .params(ConversationStore.SANDBOX, since, ids).query(Integer.class).single();
-        int cards = jdbc.sql("""
-                        select count(distinct r.conversation_id) from agent_runs r""" + real + """
-                        , jsonb_array_elements(r.tool_calls) t
-                        where t.value->>'name' = 'send_listing_card' and r.created_at >= ?
-                          and t.value->'args'->>'listing_id' = any(?::text[])
-                          and (coalesce((t.value->'result'->>'photos_sent')::int, 0) > 0 or t.value->'result'->>'sent_location' = 'true')""")
-                .params(ConversationStore.SANDBOX, since, ids).query(Integer.class).single();
+        int[] seen = jdbc.sql("""
+                        select count(distinct r.conversation_id) filter (where r.last_shown_at >= :since),
+                               count(distinct r.conversation_id) filter (where r.last_card_at >= :since)
+                        from listing_views r""" + real.replace("?", ":sandbox") + """
+                        where r.listing_id = any(:ids::uuid[])""")
+                .param("since", since).param("sandbox", ConversationStore.SANDBOX).param("ids", ids)
+                .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2)}).single();
         int viewings = jdbc.sql("""
                         select count(*) from bookings r""" + real + """
                         where r.listing_id = any(?::uuid[]) and r.created_at >= ? and r.status not in ('REJECTED', 'CANCELLED')""")
                 .params(ConversationStore.SANDBOX, ids, since).query(Integer.class).single();
-        return new Counts(customers, cards, viewings);
+        return new Counts(seen[0], seen[1], viewings);
     }
 
     /** Meta refuses a parameter with a line break. */

@@ -51,12 +51,14 @@ public class ListingController {
             List<@Pattern(regexp = "^https://.*") String> photoUrls,
             String description,
             @Pattern(regexp = "MANUAL|AQAR_LINK") String source,
-            String sourceUrl) {
+            String sourceUrl,
+            @Pattern(regexp = "FIXED|BID|FINAL") String priceType,
+            @Positive BigDecimal limitPrice) {
 
         ListingInput toInput() {
             return new ListingInput(title.trim(), district.trim(), propertyType, purpose, price, areaSqm, rooms, adLicense,
                     licenseExpiry, vacant, marketerId, latitude, longitude, videoUrl, photoUrls, description,
-                    source == null ? "MANUAL" : source, sourceUrl);
+                    source == null ? "MANUAL" : source, sourceUrl, priceType, limitPrice);
         }
     }
 
@@ -137,8 +139,8 @@ public class ListingController {
     @GetMapping("/api/listings/{id}/photos")
     List<Map<String, Object>> photos(@PathVariable UUID id) {
         require(id);
-        return listings.photos(id, MAX_PHOTOS).stream()
-                .map(p -> Map.<String, Object>of("id", p.id(), "url", "/api/listings/" + id + "/photos/" + p.id()))
+        return listings.photoIds(id, MAX_PHOTOS).stream()
+                .map(p -> Map.<String, Object>of("id", p, "url", "/api/listings/" + id + "/photos/" + p))
                 .toList();
     }
 

@@ -86,6 +86,43 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
+    void aBidInTheChatWaitsForTheOffice() throws Exception {
+        String id = TenantContext.call(office, () -> {
+            jdbc.sql("update listings set price_type = 'BID', limit_price = 2222222").update();
+            return jdbc.sql("select id::text from listings").query(String.class).single();
+        });
+        ((ScriptedLlmClient) llm)
+                .thenCall("search_listings", "{\"purpose\":\"SALE\",\"district\":\"النرجس\"}")
+                .thenCall("place_bid", "{\"listing_id\":\"" + id + "\",\"amount\":2000000}")
+                .thenText("سجلت سومتك 2,000,000 ريال على الفيلا، ترخيص " + license + "، والمكتب بيتواصل معك");
+        inbound("wamid.bid1", "أسوم فيلا النرجس بمليونين");
+
+        assertThat(await(() -> lastSentText())).contains("سجلت سومتك");
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select amount::bigint || status from listing_bids").query(String.class).single())).isEqualTo("2000000PENDING");
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select price::bigint from listings").query(Long.class).single())).as("until the office accepts").isEqualTo(1_950_000L);
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from handoffs").query(Integer.class).single())).as("a bid is not a handoff").isZero();
+        assertThat(((ScriptedLlmClient) llm).requests().toString()).as("the owner's limit is never shown to the model").contains("BID").doesNotContain("2222222");
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from listing_views where first_shown_at is not null").query(Integer.class).single())).isEqualTo(1);
+    }
+
+    @Test
+    void aBidIsNotClaimedWithoutBeingRecorded() {
+        assertThat(ReplyGuard.correction("سجّلت سومتك مليونين", java.util.Set.of("search_listings"), false)).isEqualTo(ReplyGuard.MUST_BID);
+        assertThat(ReplyGuard.correction("سجلت سومتك مليونين", java.util.Set.of("place_bid"), false)).isNull();
+        assertThat(ReplyGuard.correction("واصل السوم مليون وثمانمية، بكم تسومها؟", java.util.Set.of("search_listings"), false)).isNull();
+    }
+
+    @Test
+    void askingForTheLastPriceIsNeverJustAnsweredWithTheAsk() {
+        assertThat(ReplyGuard.haggling("كم آخر سعر للدوبلكس؟", "الدوبلكس بسعر 1,780,000 ريال")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "وش الدوبلكس اللي تقصده بحدود ميزانيتك؟")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("تنزلون السعر؟", "السعر ثابت")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "الحد 6,500,000 ريال")).isNull();
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "المالك ما أعلن حداً، والسوم واصل 3,000,000")).isNull();
+        assertThat(ReplyGuard.haggling("وش أرخص شي عندكم؟", "عندنا شقة بـ42,000 ريال")).isNull();
+    }
+
+    @Test
     void replyWithAnUnknownLicenseIsBlockedAndHandedOff() throws Exception {
         ((ScriptedLlmClient) llm).thenText("فيلا ممتازة ترخيصها 7299999999");
         inbound("wamid.b1", "عندكم فلل؟");

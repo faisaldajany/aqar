@@ -33,7 +33,7 @@ public class RateLimiter {
     /** Whether fewer than {@code max} hits were counted for {@code key} within {@code window}. Counts nothing. */
     public synchronized boolean allowed(String key, int max, Duration window) {
         if (!enabled) return true;
-        return recent(hits.get(key), window) < max;
+        return recent(hits.get(key), window, max) < max;
     }
 
     /** Counts a hit and returns true, or returns false (counting nothing) if {@code key} already has {@code max}. */
@@ -46,7 +46,7 @@ public class RateLimiter {
         if (!enabled) return true;
         sweepSometimes();
         for (Map.Entry<String, Integer> e : maxByKey.entrySet()) {
-            if (recent(hits.get(e.getKey()), window) >= e.getValue()) return false;
+            if (recent(hits.get(e.getKey()), window, e.getValue()) >= e.getValue()) return false;
         }
         long now = System.currentTimeMillis();
         for (String key : maxByKey.keySet()) {
@@ -76,10 +76,13 @@ public class RateLimiter {
         return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "too_many", "محاولات كثيرة. حاول مرة أخرى بعد قليل.");
     }
 
-    private static long recent(Deque<Long> q, Duration window) {
+    /** Hits within the window, newest first, counting no further than {@code max}: enough to know the limit is reached. */
+    private static int recent(Deque<Long> q, Duration window, int max) {
         if (q == null) return 0;
         long cutoff = System.currentTimeMillis() - window.toMillis();
-        return q.stream().filter(t -> t >= cutoff).count();
+        int n = 0;
+        for (java.util.Iterator<Long> i = q.descendingIterator(); n < max && i.hasNext() && i.next() >= cutoff; ) n++;
+        return n;
     }
 
     /** Drops keys with no hit in the last two hours (longer than any window), every 500 counted requests. */

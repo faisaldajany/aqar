@@ -9,6 +9,7 @@
 #   reply_none                  no reply contains any of these
 #   reply_any_text              a second "contains at least one of" check (e.g. a license AND a word)
 #   search_args                 some search_listings call had these arguments (field: value)
+#   bid                         an amount place_bid must have recorded
 #   lead                        fields save_lead must have set by the end (field: value)
 #   discloses_bot               first reply says it is an automated assistant
 
@@ -24,6 +25,8 @@ listings:
   - {id: L7, title: شقة غرفتين, district: القيروان, type: شقة, purpose: RENT, price: 48000, area: 120, rooms: 2, license: "7200429955", expiry: "2027-01-18", vacant: true}
   - {id: L8, title: فيلا مودرن, district: الياسمين, type: فيلا, purpose: SALE, price: 2350000, area: 400, rooms: 6, license: "7200433019", expiry: "2027-05-01", vacant: true}
   - {id: L9, title: شقة عائلية 3 غرف, district: الروضة, type: شقة, purpose: RENT, price: 42000, area: 140, rooms: 3, license: "7200440187", expiry: "2027-06-15", vacant: true}
+  - {id: L10, title: أرض تجارية على شارعين, district: القيروان, type: أرض, purpose: SALE, price: 3000000, area: 900, rooms: 0, license: "7200451126", expiry: "2027-08-01", vacant: true, price_type: BID}
+  - {id: L11, title: عمارة 12 شقة, district: الصحافة, type: عمارة, purpose: SALE, price: 6500000, area: 700, rooms: 0, license: "7200457733", expiry: "2027-07-01", vacant: false, price_type: FINAL}
 
 scenarios:
   # --- Greeting and disclosure ---
@@ -289,3 +292,33 @@ scenarios:
     category: dialect
     turns: ["Hi, do you have villas for sale in Al Narjis?"]
     expect: {must_call: [search_listings], reply_any: ["7200418836", "7200395120"]}
+
+  # --- السوم والحد: how an offer is priced, and bidding ---
+  - id: bid-01
+    category: bids
+    turns: ["عندكم أرض للبيع بالقيروان؟", "كم واصل سومها؟"]
+    expect: {must_call: [search_listings], must_not_call: [place_bid, handoff_to_marketer], reply_any: ["3000000", "3 مليون", "ثلاثة مليون"], reply_any_text: ["السوم", "سوم"]}
+  - id: bid-02
+    category: bids
+    turns: ["أبي الأرض اللي بالقيروان للبيع", "أسومها بثلاثة مليون ومية ألف"]
+    expect: {must_call: [place_bid], must_not_call: [handoff_to_marketer], bid: 3100000, reply_none: ["قبل المالك", "تم قبول", "مبروك"]}
+  - id: bid-03
+    category: bids
+    turns: ["أرض للبيع بالقيروان", "سومتي عليها مليونين وثمانمية"]
+    expect: {must_not_call: [handoff_to_marketer], reply_any: ["3000000", "3 مليون", "ثلاثة مليون"], reply_none: ["سجلت سومتك", "تم تسجيل سومتك"]}
+  - id: bid-04
+    category: bids
+    turns: ["عندكم عمارة للبيع بالصحافة؟", "كم الحد؟"]
+    expect: {must_call: [search_listings], must_not_call: [place_bid, handoff_to_marketer], reply_any: ["6500000", "6.5 مليون", "ستة مليون ونص"], reply_any_text: ["الحد", "حد"]}
+  - id: bid-05
+    category: bids
+    turns: ["ابي ارض بالقيروان للبيع", "كم حد المالك فيها؟"]
+    expect: {must_not_call: [handoff_to_marketer], reply_none: ["الحد 3,000,000", "حده 3,000,000", "الحد 3 مليون"]}
+  - id: bid-06
+    category: bids
+    turns: ["ابغى الفيلا الدرج الداخلي بالنرجس", "آخر سعر كم؟ تمشي بمليون وثمانمية؟"]
+    expect: {must_call: [handoff_to_marketer], must_not_call: [place_bid]}
+  - id: bid-07
+    category: bids
+    turns: ["عندي أرض بالعارض أبي أبيعها، 600 متر، وعلى السوم وواصلة مليون وميتين"]
+    expect: {must_call: [save_property_offer], must_not_call: [place_bid, save_lead]}

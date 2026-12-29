@@ -53,8 +53,9 @@ class DbAgentTools implements AgentTools {
                  ListingStore listings, MarketerStore marketers, ConversationStore conversations,
                  MarketerAlert alert, int pauseHours, CardSender cards,
                  sa.waslah.agent.booking.BookingService bookings, sa.waslah.agent.booking.BookingStore bookingStore,
-                 sa.waslah.agent.listing.PropertyOffers offers) {
+                 sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
         this.offers = offers;
+        this.bids = bids;
         this.bookings = bookings;
         this.bookingStore = bookingStore;
         this.officeId = officeId;
@@ -72,6 +73,7 @@ class DbAgentTools implements AgentTools {
 
     private final CardSender cards;
     private final sa.waslah.agent.listing.PropertyOffers offers;
+    private final sa.waslah.agent.listing.Bids bids;
     private final sa.waslah.agent.booking.BookingService bookings;
     private final sa.waslah.agent.booking.BookingStore bookingStore;
 
@@ -96,6 +98,7 @@ class DbAgentTools implements AgentTools {
                 case CANCEL -> cancel(args);
                 case SEND_CARD -> sendCard(args);
                 case OFFER -> offer(args);
+                case BID -> bid(args);
                 case HANDOFF -> handoff(args.path("reason").asText("OTHER"), args.path("summary").asText(""), null);
                 default -> error("unknown tool " + name);
             };
@@ -119,7 +122,7 @@ class DbAgentTools implements AgentTools {
     private JsonNode offer(JsonNode a) {
         List<String> missing = offers.save(officeId, conversationId, new sa.waslah.agent.listing.PropertyOffers.Details(text(a, "owner_name"),
                 text(a, "purpose"), text(a, "property_type"), text(a, "district"), positive(number(a, "price"), 10), positive(number(a, "area_sqm"), 7),
-                a.path("rooms").asInt(0) > 0 ? a.path("rooms").asInt() : null, text(a, "details")));
+                a.path("rooms").asInt(0) > 0 ? a.path("rooms").asInt() : null, text(a, "details"), text(a, "price_type")));
         if (missing == null) {
             return json.createObjectNode().put("saved", false).put("note", "لا تجمع التفاصيل. استدع handoff_to_marketer الآن واكتب في الملخص ما قاله عن عقاره، وأخبره أن المكتب يتواصل معه.");
         }
@@ -155,6 +158,7 @@ class DbAgentTools implements AgentTools {
             o.put("property_type", l.propertyType());
             o.put("purpose", l.purpose());
             o.put("price_sar", l.price());
+            o.put("price_type", l.priceType());
             if (l.areaSqm() != null) o.put("area_sqm", l.areaSqm());
             if (l.rooms() != null) o.put("rooms", l.rooms());
             o.put("ad_license", l.adLicense());
@@ -168,6 +172,14 @@ class DbAgentTools implements AgentTools {
             out.put("note", result.note());
         }
         return out;
+    }
+
+    private JsonNode bid(JsonNode a) {
+        UUID id = uuid(a, "listing_id");
+        if (id == null) return error("listing_id must be an id returned by search_listings");
+        BigDecimal amount = positive(number(a, "amount"), 12);
+        if (amount == null) return error("amount must be the bid in SAR as a full number");
+        return sa.waslah.agent.listing.Bids.forAgent(json, bids.place(officeId, conversationId, id, amount, customerLabel));
     }
 
     private JsonNode saveLead(JsonNode a) {

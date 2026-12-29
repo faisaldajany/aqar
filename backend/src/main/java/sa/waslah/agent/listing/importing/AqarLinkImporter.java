@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.listing.ListingInput;
+import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
 
 /**
@@ -66,6 +67,9 @@ public class AqarLinkImporter {
             You extract one Saudi real-estate listing from the text of its ad (a web page or text the office pasted).
             Return only values written in the text; use null for anything not stated. Do not guess.
             purpose is SALE or RENT. price is a number in SAR (annual rent for RENT).
+            price_type is BID when the ad is open to bids (على السوم، السوم واصل، سومة) and price is then the bid reached so far;
+            FINAL when it says the price is the owner's last (الحد، حده، سعر نهائي); otherwise FIXED. When it gives both the bid
+            reached and the حد, price_type is BID, price is the bid, and limit_price is the حد.
             ad_license is the advertising license number (رقم ترخيص الإعلان) exactly as written.
             license_expiry is the license end date exactly as written (Hijri or Gregorian).
             district is the Riyadh district name in Arabic without the word حي.""";
@@ -184,7 +188,7 @@ public class AqarLinkImporter {
 
         ListingInput out = new ListingInput(in.title(), in.district(), in.propertyType(), in.purpose(), in.price(),
                 in.areaSqm(), in.rooms(), license, expiry, in.vacant(), in.marketerId(), lat, lng, in.videoUrl(),
-                in.photoUrls(), in.description(), in.source(), in.sourceUrl());
+                in.photoUrls(), in.description(), in.source(), in.sourceUrl(), in.priceType(), in.limitPrice());
         return new Draft(out, warnings, missing);
     }
 
@@ -234,7 +238,7 @@ public class AqarLinkImporter {
                 emptyToNull(text(x, "district").replaceFirst("^حي\\s+", "")),
                 emptyToNull(PropertyTypes.canonical(text(x, "property_type"))),
                 purpose, price, area, rooms, emptyToNull(license), expiry, Boolean.TRUE, null, lat, lng, null,
-                photos, emptyToNull(text(x, "description")), source, sourceUrl);
+                photos, emptyToNull(text(x, "description")), source, sourceUrl, PriceType.of(text(x, "price_type")).name(), number(x, "limit_price"));
 
         List<String> missing = new ArrayList<>();
         if (in.district() == null) missing.add("الحي");
@@ -334,10 +338,10 @@ public class AqarLinkImporter {
     private ObjectNode schema() {
         ObjectNode s = json.createObjectNode().put("type", "object");
         ObjectNode p = s.putObject("properties");
-        for (String f : new String[] {"title", "district", "property_type", "purpose", "ad_license", "license_expiry", "description"}) {
+        for (String f : new String[] {"title", "district", "property_type", "purpose", "ad_license", "license_expiry", "description", "price_type"}) {
             p.putObject(f).put("type", "string").put("nullable", true);
         }
-        for (String f : new String[] {"price", "area_sqm", "latitude", "longitude"}) {
+        for (String f : new String[] {"price", "limit_price", "area_sqm", "latitude", "longitude"}) {
             p.putObject(f).put("type", "number").put("nullable", true);
         }
         p.putObject("rooms").put("type", "integer").put("nullable", true);

@@ -190,7 +190,7 @@ public class AgentReviewService {
             List<String> lines = new ArrayList<>();
             for (JsonNode l : result.path("listings")) {
                 lines.add(String.join(" | ", l.path("title").asText(), l.path("district").asText(), l.path("property_type").asText(),
-                        l.path("purpose").asText(), "السعر " + l.path("price_sar").asText(), "الترخيص " + l.path("ad_license").asText(),
+                        l.path("purpose").asText(), switch (l.path("price_type").asText()) { case "BID" -> "السوم "; case "FINAL" -> "الحد "; default -> "السعر "; } + l.path("price_sar").asText(), "الترخيص " + l.path("ad_license").asText(),
                         "ينتهي " + l.path("license_expiry").asText()));
             }
             String note = result.path("note").asText("");

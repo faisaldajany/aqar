@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/Logo";
 import { apiOrigin } from "@/lib/api-origin";
+import { priceText, type PriceType } from "@/lib/price";
 import s from "./page.module.css";
 
 export const metadata: Metadata = { title: "عقاراتك", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Counts = { customers: number; cards: number; viewings: number };
 type Property = {
-  title: string; district: string; purpose: "SALE" | "RENT"; price: number; sold: boolean; since: string; licenseExpiry: string; week: Counts; month: Counts;
+  title: string; district: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; sold: boolean; since: string; licenseExpiry: string; week: Counts; month: Counts;
   viewings: { at: string; done: boolean }[];
 };
 type OwnerPage = { office: string; name?: string | null; properties: Property[] };
@@ -60,7 +61,7 @@ function PropertyView({ p }: { p: Property }) {
   return (
     <section className={s.property}>
       <h2>{p.title} <span>في {p.district}</span></h2>
-      <p className={s.meta}>{p.sold ? (p.purpose === "SALE" ? "انباع" : "تأجر") : `معروض ${p.purpose === "SALE" ? "للبيع" : "للإيجار"} بـ ${n(p.price)} ريال من ${day(p.since)}`}</p>
+      <p className={s.meta}>{p.sold ? (p.purpose === "SALE" ? "انباع" : "تأجر") : `معروض ${p.purpose === "SALE" ? "للبيع" : "للإيجار"}${p.priceType === "BID" ? " " : p.priceType === "FINAL" ? "، " : " بـ "}${priceText({ price: p.price, priceType: p.priceType })} من ${day(p.since)}`}</p>
       <table>
         <thead><tr><td /><th scope="col">آخر 7 أيام</th><th scope="col">آخر 30 يوم</th></tr></thead>
         <tbody>{rows.map(([label, k]) => <tr key={k}><th scope="row">{label}</th><td>{n(p.week[k])}</td><td>{n(p.month[k])}</td></tr>)}</tbody>

@@ -115,24 +115,27 @@ public class AgentKnowledgeController {
             m.put("viewings", 0);
             return m;
         });
+        Timestamp twoWeeks = Timestamp.from(Instant.now().minusSeconds(14 * 86400L));
+        Map<String, Integer> shownTwoWeeks = new java.util.HashMap<>();
         jdbc.sql("""
-                        select x.value->>'id', count(distinct r.conversation_id)
-                        from agent_runs r, jsonb_array_elements(r.tool_calls) t, jsonb_array_elements(coalesce(t.value->'result'->'listings', '[]')) x
-                        where t.value->>'name' = 'search_listings' and r.created_at >= ?
+                        select listing_id::text, count(*) filter (where last_shown_at >= :since), count(*) filter (where last_card_at >= :since),
+                               count(*) filter (where last_shown_at >= :weeks)
+                        from listing_views where last_shown_at >= :since or last_shown_at >= :weeks or last_card_at >= :since
                         group by 1""")
-                .param(since).query((rs, n) -> { if (rs.getString(1) != null) row.apply(rs.getString(1)).put("shown", rs.getInt(2)); return null; }).list();
-        jdbc.sql("""
-                        select t.value->'args'->>'listing_id', count(distinct r.conversation_id)
-                        from agent_runs r, jsonb_array_elements(r.tool_calls) t
-                        where t.value->>'name' = 'send_listing_card' and r.created_at >= ?
-                        group by 1""")
-                .param(since).query((rs, n) -> { if (rs.getString(1) != null) row.apply(rs.getString(1)).put("cards", rs.getInt(2)); return null; }).list();
+                .param("since", since).param("weeks", twoWeeks).query((rs, n) -> {
+                    if (rs.getInt(2) + rs.getInt(3) > 0) {
+                        Map<String, Integer> m = row.apply(rs.getString(1));
+                        m.put("shown", rs.getInt(2));
+                        m.put("cards", rs.getInt(3));
+                    }
+                    shownTwoWeeks.put(rs.getString(1), rs.getInt(4));
+                    return null;
+                }).list();
         jdbc.sql("select listing_id::text, count(*) from bookings where created_at >= ? group by 1")
                 .param(since).query((rs, n) -> { row.apply(rs.getString(1)).put("viewings", rs.getInt(2)); return null; }).list();
 
         // Active listings to look at: on the market two weeks without being shown to anyone in that time, a licence
         // ending within 14 days, or no photos / no location (the agent cannot send a card).
-        Timestamp twoWeeks = Timestamp.from(Instant.now().minusSeconds(14 * 86400L));
         List<Map<String, Object>> active = jdbc.sql("""
                         select l.id::text, l.title, l.created_at < ?, l.license_expiry,
                                l.latitude is not null and l.longitude is not null,
@@ -149,13 +152,6 @@ public class AgentKnowledgeController {
                     m.put("photos", rs.getInt(6));
                     return m;
                 }).list();
-        Map<String, Integer> shownTwoWeeks = new LinkedHashMap<>();
-        jdbc.sql("""
-                        select x.value->>'id', count(distinct r.conversation_id)
-                        from agent_runs r, jsonb_array_elements(r.tool_calls) t, jsonb_array_elements(coalesce(t.value->'result'->'listings', '[]')) x
-                        where t.value->>'name' = 'search_listings' and r.created_at >= ?
-                        group by 1""")
-                .param(twoWeeks).query((rs, n) -> { shownTwoWeeks.put(rs.getString(1), rs.getInt(2)); return null; }).list();
         LocalDate soon = LocalDate.now(CustomersController.RIYADH).plusDays(14);
         int noInterest = 0, licence = 0, noCard = 0;
         List<String> noInterestIds = new java.util.ArrayList<>();

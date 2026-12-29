@@ -55,6 +55,7 @@ public class AgentBrain {
         Llm.Usage usage = Llm.Usage.NONE;
         String failure;
         int repairs = 0;
+        String asked = !history.isEmpty() && history.get(history.size() - 1) instanceof Llm.UserText t ? t.text() : "";
 
         try {
             for (int step = 0; step < MAX_STEPS; step++) {
@@ -79,6 +80,7 @@ public class AgentBrain {
                 }
                 // Correct the model, unseen by the customer, when its reply depends on a tool it did not call.
                 String correction = ReplyGuard.correction(r.text(), calledNames(calls), tools.handedOff());
+                if (correction == null && !tools.handedOff()) correction = ReplyGuard.haggling(asked, r.text());
                 if (correction != null && repairs < MAX_REPAIRS) {
                     repairs++;
                     turns.add(new Llm.ModelRaw(r.raw()));

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../../../session";
 import { api, ApiError, customersAr, fmt } from "@/lib/api";
+import { priceText, type PriceType } from "@/lib/price";
 
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
@@ -13,7 +14,7 @@ type Match = {
   windowOpen: boolean; suggested: boolean;
 };
 type Data = {
-  listing: { id: string; title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; status: string };
+  listing: { id: string; title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; status: string };
   matches: Match[];
 };
 type Result = { conversationId: string; sent: boolean; via: "TEXT" | "TEMPLATE" | null; error: string | null };
@@ -76,7 +77,7 @@ export default function ListingMatches() {
       <h1>عملاء ينتظرون عقاراً مثل هذا</h1>
       <div className="card">
         <b>{l.title}</b>
-        <div className="small muted">{l.propertyType} {l.purpose === "SALE" ? "للبيع" : "للإيجار"} · {l.district} · {fmt(l.price)} ريال</div>
+        <div className="small muted">{l.propertyType} {l.purpose === "SALE" ? "للبيع" : "للإيجار"} · {l.district} · {priceText(l)}</div>
       </div>
 
       {data.matches.length === 0 ? (

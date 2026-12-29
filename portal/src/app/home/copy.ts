@@ -18,7 +18,7 @@ const ar = {
     chat: ["أهلا أبو فهد، وصلنا عقار قد يناسب طلبك: فيلا في النرجس بسعر 1,950,000 ريال", "أرسل لي صورتها", "أحجز لك معاينة بكرة 4:30 العصر؟"],
     note: "مثال توضيحي، والصورة تصميم ثلاثي الأبعاد",
   },
-  cta: "جربه على عقاراتك", trial: "14 يوم، بدون بطاقة",
+  cta: "سجل مكتبك", demo: "جرب حداء", demoNote: "تفتح لوحة مكتب كاملة ببيانات تجريبية، بدون تسجيل", trial: "14 يوم، بدون بطاقة",
   villa: "واجهة فيلا حديثة وقت المغرب، بسور حجري وباب كراج خشبي ونخيل",
   example: "مثال توضيحي",
   match: {
@@ -108,7 +108,7 @@ const en: HomeCopy = {
     chat: ["Hello Abu Fahad, we have a property that may suit you: a villa in Al Narjis at SAR 1,950,000", "Send me a photo", "Shall I book you a viewing tomorrow at 4:30 pm?"],
     note: "An example, and the photo is a 3D render",
   },
-  cta: "Try it on your listings", trial: "14 days, no card",
+  cta: "Register your office", demo: "Try Hidaa", demoNote: "Opens a full office dashboard with sample data, in Arabic, no sign-up", trial: "14 days, no card",
   villa: "The front of a modern villa at dusk, with a stone wall, a wooden garage door and palm trees",
   example: "An example",
   match: {

@@ -44,7 +44,7 @@ function Inbox() {
     return () => clearInterval(t);
   }, [active, loadThread]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [messages.length]);
+  useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length]);
 
   const conv = list.find((c) => c.id === active);
   const needle = q.trim();

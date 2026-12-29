@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 
 /** Text, or the photo / map pin the agent sent with a listing card. */
 export function MessageBody({ m }: { m: Message }) {
-  if (m.type === "image" && m.mediaId && (m.mediaId.startsWith("https://") || m.mediaId.startsWith("/api/"))) {
+  if (m.type === "image" && m.mediaId && (m.mediaId.startsWith("https://") || m.mediaId.startsWith("/api/") || m.mediaId.startsWith("/_next/static/"))) {
     return (
       <figure className="msgmedia">
         {/* eslint-disable-next-line @next/next/no-img-element */}

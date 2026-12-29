@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Me } from "@/lib/api";
 import { SessionContext } from "./session";
 import { Icon } from "@/components/Icon";
+import { DemoGuide } from "@/components/DemoGuide";
 import { Shell } from "@/components/Shell";
+import { demoOn, stopDemo } from "@/lib/demo";
 
 const NAV: { href: string; label: string; icon: string; group: "work" | "setup" }[] = [
   { href: "/dashboard", label: "الرئيسية", icon: "home", group: "work" },
@@ -48,6 +50,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   async function logout() {
+    if (demoOn()) {
+      stopDemo();
+      window.location.assign("/");
+      return;
+    }
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     router.replace("/login");
   }
@@ -63,6 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <SessionContext.Provider value={{ me, refresh }}>
       <Shell home="/dashboard" name={me.office.name} status={status} navLabel="أقسام البوابة"
         groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g).map((n) => ({ ...n, current: path === n.href })))}
+        notice={demoOn() ? <DemoGuide path={path} /> : undefined}
         foot={<>
           <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>الدعم</Link>
           <button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>خروج</button>

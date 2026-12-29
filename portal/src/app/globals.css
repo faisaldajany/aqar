@@ -129,6 +129,7 @@ label.f > .pill, label.f > span > .pill { align-self: flex-start; }
 .f .lbl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .92rem; cursor: pointer; }
 .grid2 > *, .grid3 > * { align-self: end; }
+.grid2 > .card, .grid3 > .card { align-self: stretch; }
 .err { color: var(--bad); font-size: .85rem; }
 label.f > .err { font-weight: 500; }
 input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
@@ -463,3 +464,14 @@ details > summary { cursor: pointer; }
 
 html:has(#home) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(#home) { scroll-behavior: auto; } }
+
+/* The demo's guide (components/DemoGuide.tsx), above every page while the demo is on. */
+.demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; padding: 16px 20px; border-radius: 16px; background: var(--t-dark); color: #fff; }
+.demo > div:first-child { flex: 1 1 340px; min-width: 0; }
+.demo b { display: block; font-weight: 600; font-size: 1.05rem; }
+.demo p { margin: 0; color: var(--t-mist); }
+.demo .small { margin-top: 4px; }
+.demo .btn { min-height: 44px; }
+.demo .btn:not(.primary) { background: none; color: #fff; border-color: rgb(255 255 255 / .35); }
+.demo :focus-visible { outline-color: #fff; }
+@media (prefers-color-scheme: dark) { .demo { box-shadow: inset 0 0 0 1px var(--line); } }

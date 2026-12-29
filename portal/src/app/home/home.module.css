@@ -97,3 +97,7 @@
 .form .hp{position:absolute;width:1px!important;min-height:0!important;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
 .form .bad{color:#b3261e}.form .fine{color:#1f6b52}
 @media(max-width:620px){.form{grid-template-columns:minmax(0,1fr)}}
+
+/* the second button beside a filled one, and the line under a pair */
+.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}@media(hover:hover){.btn.line:hover{background:rgb(127 127 127/.16)}}
+.open .after{display:block;margin-top:14px;font-size:15px;color:var(--t-open-mist)}

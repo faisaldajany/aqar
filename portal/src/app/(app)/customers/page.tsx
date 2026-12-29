@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, latinDigits } from "@/lib/api";
+import { demoOn } from "@/lib/demo";
 
 type Stage = "NEW" | "CONTACTED" | "VIEWING" | "WON" | "LOST";
 type Temperature = "HOT" | "WARM" | "COLD";
@@ -45,6 +46,16 @@ function ago(iso: string | null): string {
   if (days === 1) return "أمس";
   if (days < 7) return `قبل ${days} أيام`;
   return d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", timeZone: "Asia/Riyadh" });
+}
+
+/** In the demo the file is made in the browser. */
+async function demoDownload(query: string) {
+  const { demoCustomersCsv } = await import("@/lib/demo-office");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(demoCustomersCsv(query));
+  a.download = "hidaa-demo-customers.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 export default function CustomersPage() {
@@ -104,7 +115,7 @@ function Customers() {
           <h1>العملاء</h1>
           <p className="small muted" style={{ margin: 0 }}>كل من راسل المكتب، وما يطلبه، وأين وصل. يحدّث حداء المرحلة من المحادثة، وتغيّرها أنت متى شئت.</p>
         </div>
-        <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download>تنزيل Excel</a>
+        <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download onClick={(e) => { if (demoOn()) { e.preventDefault(); void demoDownload(query); } }}>تنزيل Excel</a>
       </div>
 
       <div className="tabs" role="tablist" aria-label="مرحلة العميل">

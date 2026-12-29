@@ -13,7 +13,7 @@ export type ShellLink = { href: string; label: string; icon: string; current?: b
  * The portal's frame: a dark ground, a slim menu of icons that opens when it is pointed at or tabbed into, and the page
  * on one wide sheet. On a phone the menu is a drawer under a slim bar.
  */
-export function Shell({ home, name, status, navLabel, groups, foot, children }: {
+export function Shell({ home, name, status, navLabel, groups, foot, notice, children }: {
   home: string;
   /** Whose portal this is, under the logo. */
   name: string;
@@ -22,6 +22,8 @@ export function Shell({ home, name, status, navLabel, groups, foot, children }: 
   groups: ShellLink[][];
   /** Rows at the foot of the menu; give each the class "railrow". */
   foot: ReactNode;
+  /** Shown above every page, e.g. the demo's guide. */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -72,7 +74,7 @@ export function Shell({ home, name, status, navLabel, groups, foot, children }: 
         </div>
       </dialog>
       <div className="sheet" ref={sheet}>
-        <main className="view">{children}</main>
+        <main className="view">{notice}{children}</main>
         <SiteFooter lang="ar" />
       </div>
     </div>

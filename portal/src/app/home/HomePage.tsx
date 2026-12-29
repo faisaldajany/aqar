@@ -14,6 +14,7 @@ export function HomePage({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const photo = <img src={villa.src} width={villa.width} height={villa.height} alt={c.villa} />;
   const start = <a className={s.btn} href="/signup">{c.cta}</a>;
+  const demo = (look: string) => <a className={`${s.btn} ${look}`} href="/demo">{c.demo}</a>;
   return (
     <>
       <div id="home" className={s.root} lang={lang} dir={lang === "en" ? "ltr" : "rtl"}>
@@ -27,7 +28,7 @@ export function HomePage({ lang }: { lang: Lang }) {
               </a>
               <nav aria-label={c.nav.label}>
                 <a className={s.m} href="#try">{c.nav.features}</a><a className={s.m} href="#pricing">{c.nav.pricing}</a><a className={s.m} href="#faq">{c.nav.faq}</a>
-                <a href="/login">{c.nav.login}</a>
+                <a href="/demo">{c.demo}</a><a href="/login">{c.nav.login}</a>
               </nav>
             </div>
             <h1>
@@ -37,7 +38,8 @@ export function HomePage({ lang }: { lang: Lang }) {
             <div className={s.under}>
               <div>
                 <p className={s.say}>{c.hero.say}</p>
-                <div className={s.go}>{start}<small>{c.trial}</small></div>
+                <div className={s.go}>{demo("")}<a className={`${s.btn} ${s.line}`} href="/signup">{c.cta}</a></div>
+                <small className={s.after}>{c.demoNote}</small>
               </div>
               <div>
                 <div className={s.wa}>
@@ -90,6 +92,7 @@ export function HomePage({ lang }: { lang: Lang }) {
                 <div><h3>{c.day.needs}</h3>{c.day.needRows.map(([a, b]) => <div key={a} className={s.rw}><time>{a}</time><span>{b}</span></div>)}</div>
               </div>
             </div>
+            <div className={s.go}>{demo("")}<small className={s.note}>{c.demoNote}</small></div>
             <div className={s.why}>{c.day.why.map(([a, b]) => <div key={a}><b>{a}</b><p>{b}</p></div>)}</div>
           </div></section>
 
@@ -131,7 +134,7 @@ export function HomePage({ lang }: { lang: Lang }) {
 
         <section className={s.end}><div className={s.wrap}>
           <h2>{c.close.title}</h2>
-          <div className={s.go}>{start}<small style={{ color: "var(--t-mist)" }}>{c.trial}</small></div>
+          <div className={s.go}>{start}{demo(s.line)}<small style={{ color: "var(--t-mist)" }}>{c.trial}</small></div>
         </div></section>
       </div>
       <SiteFooter lang={lang} other={lang === "en" ? "/" : "/en"} />

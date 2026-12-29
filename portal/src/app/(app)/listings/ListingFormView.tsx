@@ -167,7 +167,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
             {photos.map((p) => (
               <span key={p.id} style={{ position: "relative" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api${p.url.replace(/^\/api/, "")}`} alt="" />
+                <img src={/^(blob:|\/_next\/)/.test(p.url) ? p.url : `/api${p.url.replace(/^\/api/, "")}`} alt="" />
                 <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }} onClick={() => removePhoto(p.id)} aria-label="حذف الصورة">×</button>
               </span>
             ))}

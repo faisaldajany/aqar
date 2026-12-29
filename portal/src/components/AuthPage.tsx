@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import villa from "@/assets/villa.jpg";
+import { stopDemo } from "@/lib/demo";
 import { useLang } from "./LangProvider";
 import { Logo } from "./Logo";
 import { SiteFooter } from "./SiteFooter";
@@ -18,6 +19,8 @@ export function AuthPage({ children, langs = true, home = "/" }: {
   home?: string;
 }) {
   const { t, en } = useLang();
+  // Signing up or in from the demo: from here on it is the person's own office.
+  useEffect(stopDemo, []);
   return (
     <div className="auth">
       <header className="authtop">

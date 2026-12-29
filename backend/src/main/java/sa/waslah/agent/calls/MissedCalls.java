@@ -183,7 +183,7 @@ public class MissedCalls {
 
     /** Turns it on, or makes a new address (the old one stops working). */
     @PostMapping("/api/missed-calls/address")
-    Map<String, Object> newAddress() {
+    public Map<String, Object> newAddress() {
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);
         jdbc.sql("update offices set missed_call_secret = ?").param(Base64.getUrlEncoder().withoutPadding().encodeToString(b)).update();

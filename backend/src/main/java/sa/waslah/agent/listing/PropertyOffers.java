@@ -118,7 +118,7 @@ public class PropertyOffers {
     }
 
     /** Fetches the photos not fetched yet. Runs as the office. */
-    void collect(UUID offer) {
+    public void collect(UUID offer) {
         record Shot(UUID message, String media, UUID account) {
         }
         List<Shot> shots = jdbc.sql("""
@@ -155,7 +155,7 @@ public class PropertyOffers {
     // ---- The office's page ----
 
     @GetMapping("/api/offers")
-    List<Map<String, Object>> list() {
+    public List<Map<String, Object>> list() {
         return jdbc.sql("""
                         select o.id, o.conversation_id, coalesce(o.owner_name, nullif(trim(k.profile_name), '')), k.wa_id, o.purpose, o.property_type,
                                o.district, o.price, o.area_sqm, o.rooms, o.details, o.status, o.listing_id, o.created_at,
@@ -194,7 +194,7 @@ public class PropertyOffers {
 
     /** The office saved it as a listing: its photos and owner go with it. */
     @PostMapping("/api/offers/{id}/accept")
-    Map<String, Object> accept(@PathVariable UUID id, @RequestBody Accept a) {
+    public Map<String, Object> accept(@PathVariable UUID id, @RequestBody Accept a) {
         if (a == null || a.listingId() == null || listings.find(a.listingId()).isEmpty()) throw ApiException.notFound("no_listing", "العقار غير موجود");
         int done = jdbc.sql("update property_offers set status = 'ACCEPTED', listing_id = ?, updated_at = now() where id = ? and status = 'OPEN'")
                 .params(a.listingId(), id).update();

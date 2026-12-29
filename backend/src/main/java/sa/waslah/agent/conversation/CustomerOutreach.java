@@ -340,6 +340,10 @@ public class CustomerOutreach {
         return saw == null ? List.of() : matches(l, waiting).stream().filter(m -> saw.contains(m.conversationId())).toList();
     }
 
+    private Set<UUID> withPerson() {
+        return Set.copyOf(jdbc.sql("select id from conversations where agent_paused_until > now()").query(UUID.class).list());
+    }
+
     /** For the listings page: listing id → its old price and how many customers who saw it do not know yet. */
     public Map<UUID, Map<String, Object>> priceDropCounts() {
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();

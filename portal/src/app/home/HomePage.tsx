@@ -2,6 +2,7 @@ import villa from "@/assets/villa.jpg";
 import { SiteFooter } from "@/components/SiteFooter";
 import type { Lang } from "@/lib/i18n";
 import { COPY } from "./copy";
+import { heroMessage } from "./messages";
 import s from "./home.module.css";
 import { Compare, Matches, Minutes, Pricing, Talk } from "./parts";
 
@@ -12,6 +13,7 @@ const BARS = [["22px", ".18s", "0s"], ["44px", ".4s", ".18s"], ["110px", "1.1s",
 /** The home page, in Arabic at / and in English at /en. Its words are in copy.ts and its colours in app/theme.css. */
 export function HomePage({ lang }: { lang: Lang }) {
   const c = COPY[lang];
+  const say = lang === "ar" ? heroMessage() : [c.hero.say];
   const photo = <img src={villa.src} width={villa.width} height={villa.height} alt={c.villa} />;
   const start = <a className={s.btn} href="/signup">{c.cta}</a>;
   const demo = (look: string) => <a className={`${s.btn} ${look}`} href="/demo">{c.demo}</a>;
@@ -37,7 +39,7 @@ export function HomePage({ lang }: { lang: Lang }) {
             </h1>
             <div className={s.under}>
               <div>
-                <p className={s.say}>{c.hero.say}</p>
+                <p className={s.say}>{say.map((x) => <span key={x}>{x}</span>)}</p>
                 <div className={s.go}>{demo("")}<a className={`${s.btn} ${s.line}`} href="/signup">{c.cta}</a></div>
               </div>
               <div>

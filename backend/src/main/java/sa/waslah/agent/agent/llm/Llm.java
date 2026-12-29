@@ -57,6 +57,10 @@ public final class Llm {
         }
     }
 
+    /** What was said in a voice note, or empty text when no speech was understood. */
+    public record Transcript(String text, Usage usage) {
+    }
+
     public interface Client {
         Response generate(Request request);
 
@@ -65,6 +69,11 @@ public final class Llm {
         /** Structured extraction: returns a JSON object matching {@code schema}. */
         default JsonNode extractJson(String instruction, String input, ObjectNode schema) {
             throw new LlmException("Structured extraction is not supported by " + model());
+        }
+
+        /** Writes out a voice note in the language it was spoken in. */
+        default Transcript transcribe(byte[] audio, String mimeType) {
+            throw new LlmException("Audio is not supported by " + model());
         }
     }
 

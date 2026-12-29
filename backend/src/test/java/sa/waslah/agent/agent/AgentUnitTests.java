@@ -173,6 +173,14 @@ class AgentUnitTests {
         }
 
         @Test
+        void sendsAVoiceNoteInlineWithTheBareType() {
+            // Same shape as every other call, so only the audio part is checked.
+            JsonNode part = client.audioBody(new byte[] {1, 2, 3}, "audio/ogg; codecs=opus", JSON.createObjectNode()).path("contents").get(0).path("parts").get(0).path("inlineData");
+            assertThat(part.path("mimeType").asText()).isEqualTo("audio/ogg");
+            assertThat(part.path("data").asText()).isEqualTo("AQID");
+        }
+
+        @Test
         void parsesCallsTextAndUsageAndSkipsThoughts() throws Exception {
             Llm.Response r = client.parse(JSON.readTree("""
                     {"candidates":[{"content":{"role":"model","parts":[

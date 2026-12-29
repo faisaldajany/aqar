@@ -108,6 +108,44 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
         }
     }
 
+    /** Far above any normal voice note (about 1 MB for 5 minutes). */
+    static final int MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+
+    @Override
+    public Media downloadMedia(Credentials from, String mediaId) {
+        try {
+            JsonNode info = http.get().uri("/{id}?phone_number_id={pn}", mediaId, from.phoneNumberId())
+                    .headers(h -> h.setBearerAuth(from.accessToken()))
+                    .retrieve().body(JsonNode.class);
+            String url = info == null ? "" : info.path("url").asText("");
+            if (!metaHost(url)) throw ApiException.badGateway("wa_media_failed", "تعذر تنزيل الملف من واتساب");
+            if (info.path("file_size").asLong(0) > MAX_MEDIA_BYTES) throw ApiException.badGateway("wa_media_large", "الملف كبير");
+            byte[] bytes = http.get().uri(java.net.URI.create(url))
+                    .headers(h -> {
+                        h.setBearerAuth(from.accessToken());
+                        h.set("User-Agent", "Hidaa/1.0");
+                        h.setAccept(List.of(MediaType.ALL));
+                    })
+                    .retrieve().body(byte[].class);
+            if (bytes == null || bytes.length == 0) throw ApiException.badGateway("wa_media_failed", "تعذر تنزيل الملف من واتساب");
+            return new Media(bytes, info.path("mime_type").asText("audio/ogg"));
+        } catch (RestClientResponseException e) {
+            throw ApiException.badGateway("wa_media_failed", "رفض واتساب تنزيل الملف: " + e.getStatusCode().value());
+        }
+    }
+
+    /** The download carries the office's token, so it only ever goes to Meta. */
+    static boolean metaHost(String url) {
+        try {
+            java.net.URI u = java.net.URI.create(url);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+            return "https".equals(u.getScheme()) && List.of("fbsbx.com", "facebook.com", "fbcdn.net", "whatsapp.net").stream()
+                    .anyMatch(d -> host.equals(d) || host.endsWith("." + d));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     @Override
     public String sendImageId(Credentials from, String toWaId, String mediaId, String caption) {
         Map<String, Object> img = new LinkedHashMap<>();

@@ -54,7 +54,22 @@ public class ScriptedLlmClient implements Llm.Client {
         return next;
     }
 
+    private final Deque<String> transcripts = new ArrayDeque<>();
+
+    public synchronized ScriptedLlmClient thenHear(String text) {
+        transcripts.add(text);
+        return this;
+    }
+
+    @Override
+    public synchronized Llm.Transcript transcribe(byte[] audio, String mimeType) {
+        String next = transcripts.poll();
+        if (next == null) throw new Llm.LlmException("No scripted transcript queued");
+        return new Llm.Transcript(next, Llm.Usage.NONE);
+    }
+
     public synchronized void reset() {
+        transcripts.clear();
         queue.clear();
         seen.clear();
         extractions.clear();

@@ -74,7 +74,13 @@ public class HandoffRouting {
     public void tick() {
         int hour = ZonedDateTime.now(RIYADH).getHour();
         if (hour < 8 || hour >= 23) return;
-        List<UUID> offices = jdbc.sql("select id from offices where handoff_timeout_minutes is not null and suspended_at is null")
+        everyOffice();
+    }
+
+    void everyOffice() {
+        // The offices table shows nothing outside an office (row-level security), so the list comes from users;
+        // reassignStale stops at once for an office that has this off.
+        List<UUID> offices = jdbc.sql("select distinct office_id from users")
                 .query(UUID.class).list();
         for (UUID office : offices) {
             try {
@@ -91,7 +97,7 @@ public class HandoffRouting {
 
     /** Runs as the office. Returns how many handoffs moved to another marketer. */
     int reassignStale() {
-        Integer minutes = jdbc.sql("select handoff_timeout_minutes from offices").query(Integer.class).optional().orElse(null);
+        Integer minutes = jdbc.sql("select handoff_timeout_minutes from offices where suspended_at is null").query(Integer.class).optional().orElse(null);
         if (minutes == null) return 0;
         List<Stale> stale = jdbc.sql("""
                         select h.id, h.conversation_id, h.marketer_id, m.name, h.summary, l.districts,

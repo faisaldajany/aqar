@@ -1,4 +1,5 @@
 const PATHS: Record<string, string> = {
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4",
   home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   chat: "M4 5h16v11H9l-5 4z",
   try: "M8 5.5v13l10.5-6.5z",

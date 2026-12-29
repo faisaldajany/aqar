@@ -100,7 +100,36 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
-    void voiceNoteGetsTheTextPromptWithoutCallingTheModel() throws Exception {
+    void voiceNotesAreWrittenOutAndAnswered() throws Exception {
+        ((ScriptedLlmClient) llm).thenHear("أبي فيلا بالنرجس").thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
+        String body = envelope("""
+                "messages":[{"from":"%s","id":"wamid.v2","timestamp":"%d","type":"audio","audio":{"id":"MEDIA2","mime_type":"audio/ogg; codecs=opus"}}]"""
+                .formatted(customer, Instant.now().getEpochSecond()));
+        processor.process(body.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(await(() -> lastSentText())).contains("كم ميزانيتك");
+        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("[رسالة صوتية] أبي فيلا بالنرجس");
+        // The inbox shows what was said.
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select body from messages where type = 'audio'").query(String.class).single()))
+                .isEqualTo("أبي فيلا بالنرجس");
+    }
+
+    @Test
+    void aPropertyOwnerAnsweringTheirReportGoesToTheOffice() throws Exception {
+        TenantContext.run(office, () -> {
+            jdbc.sql("update listings set owner_name = 'أبو سعد', owner_phone = ?, owner_weekly = true").param(customer).update();
+            jdbc.sql("insert into owner_reports (office_id, owner_phone, week, status, body) values (?, ?, current_date, 'SENT', 'x')")
+                    .params(office, customer).update();
+        });
+        inbound("wamid.o1", "كم آخر سومة وصلتكم؟");
+        String summary = await(() -> TenantContext.call(office, () -> jdbc.sql("select summary from handoffs").query(String.class).optional().orElse(null)));
+        assertThat(summary).contains("مالك العقار").contains("كم آخر سومة");
+        assertThat(((ScriptedLlmClient) llm).requests()).isEmpty();
+        assertThat(lastSentText()).isNull();
+    }
+
+    @Test
+    void voiceNoteThatIsNotUnderstoodGetsTheTextPrompt() throws Exception {
         String body = envelope("""
                 "messages":[{"from":"%s","id":"wamid.v1","timestamp":"%d","type":"audio","audio":{"id":"MEDIA1","mime_type":"audio/ogg"}}]"""
                 .formatted(customer, Instant.now().getEpochSecond()));

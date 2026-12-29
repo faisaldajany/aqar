@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ACCESS_LABELS, api, ApiError, parseLocation, type Listing, type ListingForm, type Marketer } from "@/lib/api";
 import { MAX_LISTING_PHOTOS } from "@/lib/adImport";
+import { OwnerBox } from "./OwnerBox";
 
 const EMPTY: ListingForm = {
   title: "", district: "", propertyType: "", purpose: "SALE", price: 0, areaSqm: null, rooms: null,
@@ -116,6 +117,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
   }
 
   return (
+    <>
     <form className="card" onSubmit={submit} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h2>{id ? "تعديل العقار" : "عقار جديد"}</h2>
       <div className="grid3">
@@ -212,5 +214,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
         <button type="button" className="btn" onClick={onDone}>إلغاء</button>
       </div>
     </form>
+    {id && <OwnerBox listingId={id} />}
+    </>
   );
 }

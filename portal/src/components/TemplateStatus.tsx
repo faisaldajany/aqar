@@ -1,6 +1,6 @@
 "use client";
 
-export type TemplateRow = { kind: "HANDOFF" | "REMINDER" | "FOLLOWUP" | "REPORT" | "NEW_LISTING" | "CHECKIN"; name: string; status: string; reason?: string | null; updatedAt: string };
+export type TemplateRow = { kind: "HANDOFF" | "REMINDER" | "FOLLOWUP" | "REPORT" | "NEW_LISTING" | "CHECKIN" | "OWNER_REPORT"; name: string; status: string; reason?: string | null; updatedAt: string };
 
 const KINDS: Record<TemplateRow["kind"], string> = {
   HANDOFF: "تنبيه المسوّق بعميل جديد",
@@ -9,6 +9,7 @@ const KINDS: Record<TemplateRow["kind"], string> = {
   REPORT: "التقرير اليومي على جوالك",
   NEW_LISTING: "عقار جديد يناسب طلب عميل سابق (تسويقي)",
   CHECKIN: "متابعة عميل توقف عن الرد (تسويقي)",
+  OWNER_REPORT: "التقرير الأسبوعي لمالك العقار",
 };
 
 const STATUS: Record<string, [string, string]> = {

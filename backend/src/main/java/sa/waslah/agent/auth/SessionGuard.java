@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.tenant.TenantFilter;
 
 /**
@@ -34,7 +35,15 @@ public class SessionGuard {
 
     static final long TTL_MS = 30_000;
 
-    record Status(Instant disabledAt, Instant passwordChangedAt, Instant suspendedAt, boolean emailConfirmed, long loadedAt) {
+    record Status(Instant disabledAt, Instant passwordChangedAt, Instant suspendedAt, boolean emailConfirmed, long loadedAt,
+                  boolean marketer, UUID marketerId) {
+    }
+
+    /** What a session may do: {@code revoked} says why it ended (else null); a marketer sees only their own customers. */
+    public record Access(String revoked, boolean marketer, UUID marketerId) {
+        static Access ended(String why) {
+            return new Access(why, false, null);
+        }
     }
 
     /** What an account that has not confirmed its email may still call: who it is, signing out, and the confirmation itself. */
@@ -66,32 +75,37 @@ public class SessionGuard {
 
     /** Null when the session may continue; otherwise why not. Runs under the token's office tenant. */
     public String revoked(UUID userId, UUID officeId, Instant issuedAt) {
+        return access(userId, officeId, issuedAt).revoked();
+    }
+
+    public Access access(UUID userId, UUID officeId, Instant issuedAt) {
         Status s = cache.get(userId);
         if (s == null || System.currentTimeMillis() - s.loadedAt() > TTL_MS) {
             long before = evictions.get();
             Optional<Status> loaded = jdbc.sql("""
                             select u.disabled_at, u.password_changed_at,
                                    (select o.suspended_at from offices o where o.id = u.office_id),
-                                   u.email_confirmed_at is not null
+                                   u.email_confirmed_at is not null, u.role = 'MARKETER',
+                                   (select m.id from marketers m where m.id = u.marketer_id and m.active)
                             from users u where u.id = ? and u.office_id = ?""")
                     .params(userId, officeId)
                     .query((rs, n) -> new Status(ts(rs.getTimestamp(1)), ts(rs.getTimestamp(2)), ts(rs.getTimestamp(3)),
-                            rs.getBoolean(4), System.currentTimeMillis()))
+                            rs.getBoolean(4), System.currentTimeMillis(), rs.getBoolean(5), rs.getObject(6, UUID.class)))
                     .optional();
-            if (loaded.isEmpty()) return "unknown_user";
+            if (loaded.isEmpty()) return Access.ended("unknown_user");
             s = loaded.get();
             cache.put(userId, s);
             // Evicted while reading: drop what was read. (An eviction after this check removes it itself.)
             if (evictions.get() != before) cache.remove(userId, s);
         }
-        if (s.disabledAt() != null) return "disabled";
-        if (s.suspendedAt() != null) return "suspended";
+        if (s.disabledAt() != null || (s.marketer() && s.marketerId() == null)) return Access.ended("disabled");
+        if (s.suspendedAt() != null) return Access.ended("suspended");
         // issuedAt is exact for sessions that carry iat_ms. Older ones have whole seconds, which is never later than
         // the real time, so one signed in the same second as the change is ended too.
         if (s.passwordChangedAt() != null && (issuedAt == null || issuedAt.isBefore(s.passwordChangedAt()))) {
-            return "password_changed";
+            return Access.ended("password_changed");
         }
-        return null;
+        return new Access(null, s.marketer(), s.marketerId());
     }
 
     public void evictUser(UUID userId) {
@@ -135,12 +149,13 @@ public class SessionGuard {
                 String office = jwt.getToken().getClaimAsString(TenantFilter.OFFICE_CLAIM);
                 String subject = jwt.getToken().getSubject();
                 if (office != null && subject != null) {
-                    String reason;
+                    Access access;
                     try {
-                        reason = guard.revoked(UUID.fromString(subject), UUID.fromString(office), issuedAt(jwt.getToken()));
+                        access = guard.access(UUID.fromString(subject), UUID.fromString(office), issuedAt(jwt.getToken()));
                     } catch (IllegalArgumentException e) {
-                        reason = "bad_token";
+                        access = Access.ended("bad_token");
                     }
+                    String reason = access.revoked();
                     if (reason != null) {
                         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                         response.setContentType("application/json;charset=UTF-8");
@@ -164,6 +179,16 @@ public class SessionGuard {
                         response.getOutputStream().write(("{\"error\":\"email_unverified\",\"message\":\""
                                 + "أكّد بريدك أولاً بالرمز الذي أرسلناه.\"}").getBytes(StandardCharsets.UTF_8));
                         return;
+                    }
+                    if (access.marketer()) {
+                        if (!MarketerAccess.allows(request.getMethod(), path)) {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getOutputStream().write(("{\"error\":\"owner_only\",\"message\":\""
+                                    + "هذه الصفحة لمدير المكتب\"}").getBytes(StandardCharsets.UTF_8));
+                            return;
+                        }
+                        TenantContext.limitTo(access.marketerId()); // cleared by TenantFilter
                     }
                 }
             }

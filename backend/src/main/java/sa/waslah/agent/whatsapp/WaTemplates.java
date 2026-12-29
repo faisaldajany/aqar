@@ -54,7 +54,12 @@ public class WaTemplates {
         /** A serious customer who stopped replying. */
         CHECKIN("hidaa_checkin_v1",
                 "أهلاً {{1}}، ما زلت تبحث عن {{2}}؟ رد على هذه الرسالة ونرسل لك أحدث ما لدينا. لإيقاف هذه الرسائل أرسل «إيقاف».",
-                List.of("أبو فهد", "فيلا للشراء في النرجس"), "MARKETING");
+                List.of("أبو فهد", "فيلا للشراء في النرجس"), "MARKETING"),
+        /** To a property's owner, weekly: what happened with it. */
+        OWNER_REPORT("hidaa_owner_report_v1",
+                "أهلاً {{1}}، تقرير عقارك {{2}} لآخر 7 أيام. عملاء عرضناه عليهم: {{3}}، عملاء وصلتهم الصور والموقع: {{4}}، "
+                        + "معاينات محجوزة: {{5}}. للاستفسار رد على هذه الرسالة، ولإيقاف التقرير أرسل «إيقاف».",
+                List.of("أبو فهد", "فيلا درج داخلي", "12", "5", "2"));
 
         public final String templateName;
         public final String body;
@@ -181,7 +186,7 @@ public class WaTemplates {
             case REMINDER -> props.agent().reminderTemplate();
             case FOLLOWUP -> props.agent().followUpTemplate();
             case REPORT -> report.template();
-            case NEW_LISTING, CHECKIN -> null; // only the office's own approved templates
+            case NEW_LISTING, CHECKIN, OWNER_REPORT -> null; // only the office's own approved templates
         };
         if (configured == null || configured.isBlank()) return Optional.empty();
         String lang = kind == Kind.REPORT ? report.templateLanguage() : props.agent().handoffTemplateLanguage();

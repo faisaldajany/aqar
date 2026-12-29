@@ -23,5 +23,11 @@ public interface WhatsAppClient {
     /** Uploads image bytes to Meta and returns the media id for {@link #sendImageId}. */
     String uploadMedia(Credentials from, byte[] bytes, String contentType);
 
+    record Media(byte[] bytes, String contentType) {
+    }
+
+    /** Fetches what a customer sent (a voice note). Meta keeps it for a limited time. */
+    Media downloadMedia(Credentials from, String mediaId);
+
     String sendImageId(Credentials from, String toWaId, String mediaId, String caption);
 }

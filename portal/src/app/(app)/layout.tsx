@@ -26,6 +26,9 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/settings", label: "الإعدادات", icon: "gear", group: "setup" },
 ];
 
+/** What a marketer's own login opens; the server refuses the rest too. */
+const MARKETER_PAGES = ["/inbox", "/customers", "/handoffs", "/bookings", "/listings"];
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
@@ -60,7 +63,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
-  if (!me) {
+  const marketer = me?.user.role === "MARKETER";
+  const outside = marketer && !MARKETER_PAGES.includes(path);
+  useEffect(() => { if (outside) router.replace("/inbox"); }, [outside, router]);
+
+  if (!me || outside) {
     return <main className="auth"><p className="muted">{error || "جار التحميل…"}</p></main>;
   }
 
@@ -69,8 +76,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionContext.Provider value={{ me, refresh }}>
-      <Shell home="/dashboard" name={me.office.name} status={status} navLabel="أقسام البوابة"
-        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g).map((n) => ({ ...n, current: path === n.href })))}
+      <Shell home={marketer ? "/inbox" : "/dashboard"} name={me.office.name} status={marketer ? { text: me.user.fullName, ok: true } : status} navLabel="أقسام البوابة"
+        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g && (!marketer || MARKETER_PAGES.includes(n.href))).map((n) => ({ ...n, current: path === n.href })))}
         notice={demoOn() ? <DemoGuide path={path} /> : undefined}
         foot={<>
           <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>الدعم</Link>

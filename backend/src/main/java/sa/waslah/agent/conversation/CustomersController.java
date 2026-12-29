@@ -270,6 +270,11 @@ public class CustomersController {
         return t == null ? null : LocalDate.ofInstant(t, RIYADH).toString();
     }
 
+    /** "عميل واحد", "عميلين", "5 عملاء", "12 عميلا". */
+    static String customersAr(int n) {
+        return n == 1 ? "عميل واحد" : n == 2 ? "عميلين" : n <= 10 ? n + " عملاء" : n + " عميلا";
+    }
+
     static String purposeAr(String p) {
         return p == null ? null : switch (p) { case "SALE" -> "شراء"; case "RENT" -> "إيجار"; default -> p; };
     }

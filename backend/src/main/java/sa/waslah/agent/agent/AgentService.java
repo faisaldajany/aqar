@@ -60,13 +60,16 @@ public class AgentService {
     private final sa.waslah.agent.office.OfficeAlerts alerts;
     private final sa.waslah.agent.billing.Subscription subscription;
     private final WaTemplates templates;
+    private final sa.waslah.agent.report.OwnerReports ownerReports;
 
     public AgentService(WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
                         WhatsAppClient whatsapp, JdbcClient jdbc, ObjectMapper json,
                         sa.waslah.agent.billing.PlanLimits plans, sa.waslah.agent.office.OfficeAlerts alerts,
                         sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
-                        sa.waslah.agent.billing.Subscription subscription, WaTemplates templates) {
+                        sa.waslah.agent.billing.Subscription subscription, WaTemplates templates,
+                        sa.waslah.agent.report.OwnerReports ownerReports) {
+        this.ownerReports = ownerReports;
         this.templates = templates;
         this.subscription = subscription;
         this.bookingService = bookingService;
@@ -153,12 +156,18 @@ public class AgentService {
             return;
         }
 
-        if ("audio".equals(latestInbound.type())) {
+        if (ownerReplied(e, conv.get(), latestInbound)) {
+            return;
+        }
+
+        Llm.Usage heard = hear(e, conv.get(), history);
+        latestInbound = history.stream().filter(m -> m.id().equals(e.messageId())).findFirst().orElse(latestInbound);
+        if ("audio".equals(latestInbound.type()) && latestInbound.body() == null) {
             send(e.conversationId(), AgentPrompt.VOICE_NOTE_REPLY);
             alerts.raise(e.officeId(), "VOICE_NOTE", e.conversationId(),
-                    "عميل أرسل رسالة صوتية، وطلب منه حداء يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب.",
+                    "عميل أرسل رسالة صوتية لم يفهمها حداء، وطلب منه يعيدها أو يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب",
                     "voice-" + e.conversationId() + "-" + LocalDate.now(RIYADH));
-            recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "voice_note", null);
+            recordRun(e, "none", heard, 0, json.createArrayNode(), "voice_note", null);
             return;
         }
 
@@ -195,8 +204,57 @@ public class AgentService {
         if (!tools.errors().isEmpty()) {
             error = (error == null ? "" : error + " | ") + "tool errors: " + String.join("; ", tools.errors());
         }
-        recordRun(e, brain.model(), out.usage(), out.latencyMs(), calls, out.fallback() ? "fallback" : "replied", error);
+        recordRun(e, brain.model(), out.usage().plus(heard), out.latencyMs(), calls, out.fallback() ? "fallback" : "replied", error);
         usageAlerts(e.officeId());
+    }
+
+    /** At most this many voice notes are written out for one reply (a customer often sends several in a row). */
+    static final int MAX_VOICE_NOTES = 5;
+
+    /**
+     * Writes out the voice notes this reply answers: the ones since the office's last message. The text is kept as the
+     * message's body, so the inbox shows it and later turns read it. One that cannot be fetched or understood stays without.
+     */
+    private Llm.Usage hear(InboundMessageEvent e, ConversationStore.ConversationRef conv, List<Msg> history) {
+        Llm.Usage usage = Llm.Usage.NONE;
+        int done = 0;
+        for (int i = history.size() - 1; i >= 0 && done < MAX_VOICE_NOTES && "IN".equals(history.get(i).direction()); i--) {
+            Msg m = history.get(i);
+            if (!"audio".equals(m.type()) || m.body() != null) continue;
+            done++;
+            try {
+                String media = jdbc.sql("select media_id from messages where id = ? and media_id is not null").param(m.id())
+                        .query(String.class).optional().orElse(null);
+                WaAccounts.Account account = conv.waAccountId() == null ? null : accounts.byId(conv.waAccountId()).orElse(null);
+                if (media == null || account == null) continue;
+                WhatsAppClient.Media audio = whatsapp.downloadMedia(accounts.credentials(account), media);
+                Llm.Transcript t = brain.transcribe(audio.bytes(), audio.contentType());
+                usage = usage.plus(t.usage());
+                if (t.text().isBlank()) continue;
+                String text = t.text().length() > 4000 ? t.text().substring(0, 4000) : t.text();
+                jdbc.sql("update messages set body = ? where id = ?").params(text, m.id()).update();
+                history.set(i, new Msg(m.id(), m.direction(), m.sender(), m.type(), text));
+            } catch (RuntimeException ex) {
+                log.warn("Voice note in conversation {} not written out: {}", e.conversationId(), ex.getMessage());
+            }
+        }
+        return usage;
+    }
+
+    /** A property owner answering their weekly report is not a customer: the office gets the chat. */
+    private boolean ownerReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
+        Optional<String> property = ownerReports.answeredBy(conv.waId());
+        if (property.isEmpty()) return false;
+        if (sa.waslah.agent.conversation.CustomerOutreach.isStop(latest.body())) {
+            send(e.conversationId(), "أبشر، أوقفنا التقرير الأسبوعي");
+        } else {
+            handoffQuietly(e, "مالك العقار «" + property.get() + "» رد على التقرير الأسبوعي"
+                    + (latest.body() == null ? "" : ": " + latest.body()));
+            alerts.raise(e.officeId(), "OWNER_REPLY", e.conversationId(), "مالك العقار «" + property.get()
+                    + "» رد على التقرير الأسبوعي. رد عليه من المحادثات", "owner-reply-" + e.messageId());
+        }
+        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "owner_reply", null);
+        return true;
     }
 
     /**
@@ -225,7 +283,9 @@ public class AgentService {
         }
         List<String> lastInbound = new ArrayList<>();
         for (int i = history.size() - 1; i >= 0 && lastInbound.size() < 5; i--) {
-            if ("IN".equals(history.get(i).direction())) lastInbound.add(String.valueOf(history.get(i).body()).trim());
+            Msg m = history.get(i);
+            // Voice notes not written out yet all look the same (no text), so they are told apart by their id.
+            if ("IN".equals(m.direction())) lastInbound.add(m.body() == null ? String.valueOf(m.id()) : m.body().trim());
         }
         if (lastInbound.size() == 5 && lastInbound.stream().distinct().count() == 1) {
             recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "spam", null);
@@ -317,7 +377,7 @@ public class AgentService {
             if ("SYSTEM".equals(m.sender())) continue;
             boolean isUser = "CUSTOMER".equals(m.sender());
             String text = switch (m.type() == null ? "" : m.type()) {
-                case "audio" -> "[رسالة صوتية]";
+                case "audio" -> "[رسالة صوتية]" + (m.body() == null ? "" : " " + m.body());
                 case "image", "video", "document", "sticker" -> "[" + m.type() + "]" + (m.body() == null ? "" : " " + m.body());
                 default -> m.body() == null ? "" : m.body();
             };

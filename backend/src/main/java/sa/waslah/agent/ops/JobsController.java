@@ -38,13 +38,16 @@ public class JobsController {
     private final WaTemplates templates;
     private final sa.waslah.agent.conversation.CustomerOutreach outreach;
     private final sa.waslah.agent.conversation.HandoffRouting routing;
+    private final sa.waslah.agent.report.OwnerReports ownerReports;
     private final String token;
 
     public JobsController(BookingJobs bookings, LicenseGuardJob licenses, BillingJobs billing, DailyReport reports,
                           PrivacyService privacy, SupportService support, WaTemplates templates,
                           sa.waslah.agent.conversation.CustomerOutreach outreach,
                           sa.waslah.agent.conversation.HandoffRouting routing,
+                          sa.waslah.agent.report.OwnerReports ownerReports,
                           @Value("${waslah.jobs.token:}") String token) {
+        this.ownerReports = ownerReports;
         this.outreach = outreach;
         this.routing = routing;
         this.templates = templates;
@@ -71,7 +74,8 @@ public class JobsController {
             }
             case "daily-report" -> {                     // hourly: each office's report at its chosen hour,
                 reports.hourly();                        // and check-ins with quiet customers (daytime only)
-                outreach.hourly();
+                outreach.hourly();                       // new listings to waiting customers too
+                ownerReports.hourly();                   // Sundays: weekly reports to property owners
             }
             case "license-guard" -> licenses.daily();    // 06:00 Riyadh
             case "billing" -> billing.daily();           // 07:00 Riyadh

@@ -1,0 +1,79 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { api, ApiError, riyadhDay, saudiMobile, type ListingOwner } from "@/lib/api";
+
+const local = (p: string | null) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
+
+/** The property's owner, and the weekly WhatsApp report they get about it. Saved on its own, apart from the listing. */
+export function OwnerBox({ listingId }: { listingId: string }) {
+  const [o, setO] = useState<ListingOwner | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [weekly, setWeekly] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+
+  function show(x: ListingOwner) {
+    setO(x);
+    setName(x.name ?? "");
+    setPhone(local(x.phone));
+    setWeekly(x.weekly);
+  }
+  useEffect(() => { api<ListingOwner>(`/listings/${listingId}/owner`).then(show).catch(() => undefined); }, [listingId]);
+  if (!o) return null;
+
+  async function run(call: () => Promise<ListingOwner>, ok: (x: ListingOwner) => string) {
+    setBusy(true);
+    setError("");
+    setDone("");
+    try {
+      const x = await call();
+      show(x);
+      setDone(ok(x));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const p = phone.trim() ? saudiMobile(phone) : null;
+    if (phone.trim() && !p) {
+      setError("اكتب جوال المالك مثل 0512345678");
+      return;
+    }
+    void run(() => api<ListingOwner>(`/listings/${listingId}/owner`, { method: "PUT", json: { name, phone: p, weekly: weekly && !!p } }), () => "انحفظ");
+  }
+
+  const changed = name.trim() !== (o.name ?? "") || phone.trim() !== local(o.phone) || weekly !== o.weekly;
+  return (
+    <form className="card" onSubmit={save} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <h2>مالك العقار</h2>
+      <div className="grid2">
+        <label className="f" htmlFor="oname">اسم المالك<input id="oname" type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="أبو سعد" /></label>
+        <label className="f" htmlFor="ophone">جوال المالك<input id="ophone" type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05XXXXXXXX" /></label>
+      </div>
+      <label className="check"><input type="checkbox" checked={weekly} disabled={!phone.trim()} onChange={(e) => setWeekly(e.target.checked)} />وافق المالك أن يوصله تقرير على واتساب كل أحد</label>
+      {o.preview && (
+        <figure className="ownerreport">
+          <figcaption className="small muted">{o.preview.empty ? "ما صار على العقار شي هذا الأسبوع، فما نرسل له تقرير" : "تقرير آخر 7 أيام كما يوصل المالك"}</figcaption>
+          {!o.preview.empty && <blockquote>{o.preview.text}</blockquote>}
+        </figure>
+      )}
+      {o.last && <p className="small muted">{o.last.status === "SENT" ? `آخر تقرير وصله ${riyadhDay(o.last.at)}` : o.last.status === "FAILED" ? `آخر محاولة ما انرسلت: ${o.last.error}` : "جار الإرسال…"}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+      {done && <p className="small" role="status">{done}</p>}
+      <div className="row">
+        <button className="btn primary" disabled={busy || !changed}>حفظ بيانات المالك</button>
+        {o.preview && !o.preview.empty && !changed && (
+          <button type="button" className="btn" disabled={busy}
+            onClick={() => void run(() => api<ListingOwner>(`/listings/${listingId}/owner/send`, { method: "POST" }), (x) => (x.sent ? "انرسل التقرير للمالك" : ""))}>أرسله الآن</button>
+        )}
+      </div>
+    </form>
+  );
+}

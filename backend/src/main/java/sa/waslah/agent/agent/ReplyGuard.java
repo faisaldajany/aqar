@@ -144,6 +144,20 @@ public final class ReplyGuard {
         return null;
     }
 
+    /** Asking for the last price or a lower one. "أرخص شي عندكم" is a search, and "نزل سعرها؟" a question. */
+    private static final Pattern HAGGLE = Pattern.compile("[آا]خر سعر|السعر النهائي|سعر نهائي|تنزل(ون|وا)?\\s+(لي\\s+|لنا\\s+)?(في |من |ب)?السعر|(فيه|في|ممكن|تعطوني|تعطيني|أبي|ابي)\\s+خصم");
+    /** The reply answers with what the listing says its price is: الحد, or السوم. */
+    private static final Pattern SAYS_PRICE_TYPE = Pattern.compile("(^|[^\\p{L}])[وب]?(ال)?(حد|حدا|سوم|حده|حدها)($|[^\\p{L}])");
+
+    static final String MUST_NEGOTIATE = "تنبيه داخلي لا يراه العميل: العميل يسأل عن آخر سعر أو يطلب تنزيلاً، وهذا يقرره المكتب. "
+            + "استدعِ handoff_to_marketer الآن بسبب NEGOTIATION ثم أعد كتابة ردك وأخبره أن المسوّق يتواصل معه بخصوص السعر.";
+
+    /** A note for the model when the customer asked for a lower price and it neither handed off nor gave the owner's الحد; else null. */
+    static String haggling(String customer, String reply) {
+        return customer != null && reply != null && HAGGLE.matcher(withoutMarks(customer)).find()
+                && !SAYS_PRICE_TYPE.matcher(withoutMarks(reply)).find() ? MUST_NEGOTIATE : null;
+    }
+
     private static String withoutMarks(String s) {
         return s.replaceAll("[\\u064b-\\u0652]", "");
     }

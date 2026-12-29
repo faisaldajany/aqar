@@ -113,6 +113,16 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
+    void askingForTheLastPriceIsNeverJustAnsweredWithTheAsk() {
+        assertThat(ReplyGuard.haggling("كم آخر سعر للدوبلكس؟", "الدوبلكس بسعر 1,780,000 ريال")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "وش الدوبلكس اللي تقصده بحدود ميزانيتك؟")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("تنزلون السعر؟", "السعر ثابت")).isEqualTo(ReplyGuard.MUST_NEGOTIATE);
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "الحد 6,500,000 ريال")).isNull();
+        assertThat(ReplyGuard.haggling("كم آخر سعر؟", "المالك ما أعلن حداً، والسوم واصل 3,000,000")).isNull();
+        assertThat(ReplyGuard.haggling("وش أرخص شي عندكم؟", "عندنا شقة بـ42,000 ريال")).isNull();
+    }
+
+    @Test
     void replyWithAnUnknownLicenseIsBlockedAndHandedOff() throws Exception {
         ((ScriptedLlmClient) llm).thenText("فيلا ممتازة ترخيصها 7299999999");
         inbound("wamid.b1", "عندكم فلل؟");

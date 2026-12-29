@@ -153,6 +153,9 @@ public class AgentService {
     }
 
     record Msg(UUID id, String direction, Sender sender, String type, String body) {
+        boolean fromCustomer() {
+            return sender == Sender.CUSTOMER;
+        }
     }
 
     void handle(InboundMessageEvent e) {
@@ -172,14 +175,14 @@ public class AgentService {
         List<Msg> history = recent(e.conversationId(), props.agent().historyLimit());
         Msg latestInbound = null;
         for (Msg m : history) {
-            if ("IN".equals(m.direction())) latestInbound = m;
+            if (m.fromCustomer()) latestInbound = m;
         }
         // A newer customer message has its own event; let that one answer.
         if (latestInbound == null || !latestInbound.id().equals(e.messageId())) {
             return;
         }
         // Already answered (e.g. an event replayed after a restart).
-        if (!"IN".equals(history.get(history.size() - 1).direction())) {
+        if (!history.get(history.size() - 1).fromCustomer()) {
             return;
         }
 
@@ -252,7 +255,7 @@ public class AgentService {
     private Llm.Usage hear(InboundMessageEvent e, ConversationStore.ConversationRef conv, List<Msg> history) {
         Llm.Usage usage = Llm.Usage.NONE;
         int done = 0;
-        for (int i = history.size() - 1; i >= 0 && done < MAX_VOICE_NOTES && "IN".equals(history.get(i).direction()); i--) {
+        for (int i = history.size() - 1; i >= 0 && done < MAX_VOICE_NOTES && history.get(i).fromCustomer(); i--) {
             Msg m = history.get(i);
             if (!"audio".equals(m.type()) || m.body() != null) continue;
             done++;
@@ -345,7 +348,7 @@ public class AgentService {
         for (int i = history.size() - 1; i >= 0 && lastInbound.size() < 5; i--) {
             Msg m = history.get(i);
             // Voice notes not written out yet all look the same (no text), so they are told apart by their id.
-            if ("IN".equals(m.direction())) lastInbound.add(m.body() == null ? String.valueOf(m.id()) : m.body().trim());
+            if (m.fromCustomer()) lastInbound.add(m.body() == null ? String.valueOf(m.id()) : m.body().trim());
         }
         if (lastInbound.size() == 5 && lastInbound.stream().distinct().count() == 1) {
             recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "spam", null);
@@ -435,7 +438,7 @@ public class AgentService {
         Boolean user = null;
         for (Msg m : history) {
             if (m.sender() == Sender.SYSTEM) continue;
-            boolean isUser = m.sender() == Sender.CUSTOMER;
+            boolean isUser = m.fromCustomer();
             String text = switch (m.type() == null ? "" : m.type()) {
                 case "audio" -> "[رسالة صوتية]" + (m.body() == null ? "" : " " + m.body());
                 case "image", "video", "document", "sticker" -> "[" + m.type() + "]" + (m.body() == null ? "" : " " + m.body());

@@ -61,4 +61,14 @@ class OnePlaceTest {
     void theShapeOfANumber() throws IOException {
         assertThat(filesWith("9665\\\\d")).as("use SaudiNumbers").containsExactly("SaudiNumbers.java");
     }
+
+    /** Each of these is a type that knows its own rules (Cycle.months, Stage.atLeast, Invoice.payable…). */
+    @Test
+    void wordsThatAreTypes() throws IOException {
+        for (String w : List.of("TRIAL", "PAST_DUE", "MONTHLY", "ANNUAL", "OVERAGE", "DUE", "PAID", "SALE", "RENT", "WON", "LOST", "HOT", "COLD",
+                "PENDING_APPROVAL", "SELF_VISIT", "BID", "CUSTOMER", "AGENT", "HUMAN")) {
+            assertThat(filesWith("\"" + w + "\".equals(")).as("compare the type, not the text \"%s\"", w).isEmpty();
+            assertThat(filesWith("case \"" + w + "\"")).as("switch on the type, not the text \"%s\"", w).isEmpty();
+        }
+    }
 }

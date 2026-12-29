@@ -30,6 +30,10 @@ class OutreachTest extends IntegrationTest {
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
     @Autowired CustomerOutreach outreach;
+    @Autowired NewListings newListings;
+    @Autowired PriceDrops priceDrops;
+    @Autowired CheckIns checkIns;
+    @Autowired OutreachSettings settings;
     @Autowired JdbcClient jdbc;
 
     UUID office;
@@ -91,16 +95,16 @@ class OutreachTest extends IntegrationTest {
         customer("966550000105", "SALE", "فيلا", "الملقا", 1_000_000, null, null);    // far over budget
         customer("966550000106", "SALE", "شقة", "الملقا", 3_000_000, null, null);     // another type
 
-        List<CustomerOutreach.Match> m = as(() -> outreach.matches(villa));
-        assertThat(m).extracting(CustomerOutreach.Match::conversationId).containsExactly(within, noBudget);
+        List<ListingMatches.Match> m = as(() -> newListings.matches(villa));
+        assertThat(m).extracting(ListingMatches.Match::conversationId).containsExactly(within, noBudget);
         assertThat(m.get(0).why()).anyMatch(w -> w.contains("أعلى من ميزانيته بـ5٪"));
         assertThat(m.get(1).why()).contains("لم يذكر ميزانيته");
-        assertThat(m).allMatch(CustomerOutreach.Match::suggested);
-        assertThat(as(() -> outreach.counts())).containsEntry(villa, 2);
+        assertThat(m).allMatch(ListingMatches.Match::suggested);
+        assertThat(as(() -> newListings.counts())).containsEntry(villa, 2);
 
         // «إيقاف»: never messaged again.
         message("966550000102", "إيقاف");
-        assertThat(as(() -> outreach.matches(villa))).extracting(CustomerOutreach.Match::conversationId).containsExactly(within);
+        assertThat(as(() -> newListings.matches(villa))).extracting(ListingMatches.Match::conversationId).containsExactly(within);
         assertThat(IncomingText.Text.asksToStop("ايقاف!")).isTrue();
         assertThat(IncomingText.Text.asksToStop("ما أبي أوقف البحث")).isFalse();
     }
@@ -111,7 +115,7 @@ class OutreachTest extends IntegrationTest {
         UUID older = customer("966550000202", "SALE", "فيلا", "الملقا", 2_500_000, "FINANCE", null);
         quietFor(older, 3);
 
-        List<CustomerOutreach.Result> r = as(() -> outreach.send(villa, List.of(recent, older)));
+        List<ListingAlerts.Result> r = as(() -> newListings.send(villa, List.of(recent, older)));
         // Wrote today: a normal message. Three days ago: needs the template, which Meta has not approved yet.
         assertThat(r.get(0).sent()).isTrue();
         assertThat(r.get(0).via()).isEqualTo("TEXT");
@@ -122,16 +126,16 @@ class OutreachTest extends IntegrationTest {
         assertThat(text).contains("فيلا درج داخلي").contains("2,100,000 ريال");
 
         approve("NEW_LISTING");
-        r = as(() -> outreach.send(villa, List.of(recent, older)));
+        r = as(() -> newListings.send(villa, List.of(recent, older)));
         assertThat(r.get(0).sent()).isFalse();
         assertThat(r.get(0).error()).contains("من قبل");
         assertThat(r.get(1).sent()).isTrue();
         assertThat(r.get(1).via()).isEqualTo("TEMPLATE");
         assertThat(as(() -> jdbc.sql("select type from messages where conversation_id = ? and direction = 'OUT' order by created_at desc limit 1")
                 .param(older).query(String.class).single())).isEqualTo("template");
-        assertThat(as(() -> outreach.counts())).doesNotContainKey(villa);
+        assertThat(as(() -> newListings.counts())).doesNotContainKey(villa);
         // Both were told: shown, not ticked.
-        assertThat(as(() -> outreach.matches(villa))).allMatch(CustomerOutreach.Match::alreadySent).noneMatch(CustomerOutreach.Match::suggested);
+        assertThat(as(() -> newListings.matches(villa))).allMatch(ListingMatches.Match::alreadySent).noneMatch(ListingMatches.Match::suggested);
     }
 
     @Test
@@ -143,16 +147,16 @@ class OutreachTest extends IntegrationTest {
         quietFor(unknown, 4);
         approve("CHECKIN");
 
-        assertThat(as(() -> outreach.checkIns())).as("off until the office turns it on").isZero();
-        Map<String, Object> s = as(() -> outreach.setFollowUpDays(3));
+        assertThat(as(() -> checkIns.sendDue())).as("off until the office turns it on").isZero();
+        Map<String, Object> s = as(() -> settings.setFollowUpDays(3));
         assertThat(s.get("days")).isEqualTo(3);
-        assertThat(as(() -> outreach.checkIns())).isEqualTo(1);
+        assertThat(as(() -> checkIns.sendDue())).isEqualTo(1);
         assertThat(as(() -> jdbc.sql("select checked_in_at is not null from conversations where id = ?").param(serious)
                 .query(Boolean.class).single())).isTrue();
         assertThat(as(() -> jdbc.sql("select checked_in_at is null from conversations where id = ?").param(fresh)
                 .query(Boolean.class).single())).isTrue();
         // Once per quiet spell.
-        assertThat(as(() -> outreach.checkIns())).isZero();
+        assertThat(as(() -> checkIns.sendDue())).isZero();
     }
 
     @Test
@@ -163,9 +167,9 @@ class OutreachTest extends IntegrationTest {
             jdbc.sql("update conversations set agent_paused_until = now() + interval '1 day' where id = ?").param(handled).update();
             jdbc.sql("update listings set created_at = now() - interval '1 hour' where id = ?").param(villa).update();
         });
-        assertThat(as(() -> outreach.newListings())).as("off").isZero();
-        assertThat(as(() -> outreach.setAutoListings(true)).get("autoListings")).isEqualTo(true);
-        assertThat(as(() -> outreach.newListings())).as("listings from before it was turned on stay out").isZero();
+        assertThat(as(() -> newListings.sendDue())).as("off").isZero();
+        assertThat(as(() -> settings.setAutoListings(true)).get("autoListings")).isEqualTo(true);
+        assertThat(as(() -> newListings.sendDue())).as("listings from before it was turned on stay out").isZero();
 
         TenantContext.run(office, () -> jdbc.sql("update offices set auto_new_listing_since = now() - interval '2 hours'").update());
         // Through the hourly path, which lists the offices itself.
@@ -174,7 +178,7 @@ class OutreachTest extends IntegrationTest {
                 .as("not the one a person is handling").containsExactly(fits);
         assertThat(as(() -> jdbc.sql("select message from office_alerts where kind = 'NEW_LISTING_SENT'").query(String.class).single()))
                 .contains("فيلا درج داخلي").contains("عميل واحد");
-        assertThat(as(() -> outreach.newListings())).as("once").isZero();
+        assertThat(as(() -> newListings.sendDue())).as("once").isZero();
     }
 
     @Autowired ListingStore store;
@@ -193,25 +197,25 @@ class OutreachTest extends IntegrationTest {
                 values (?, ?, 'x', ?::jsonb, 'replied', now() - interval '1 day')""")
                 .params(office, saw, "[{\"name\":\"search_listings\",\"args\":{},\"result\":{\"listings\":[{\"id\":\"" + villa + "\"}]}}]").update());
         price(2_099_000);
-        assertThat(as(() -> outreach.priceDropCounts())).as("under 1% is not a drop").isEmpty();
+        assertThat(as(() -> priceDrops.counts())).as("under 1% is not a drop").isEmpty();
         price(2_000_000);
         price(1_900_000);
-        Map<UUID, Map<String, Object>> drops = as(() -> outreach.priceDropCounts());
+        Map<UUID, Map<String, Object>> drops = as(() -> priceDrops.counts());
         assertThat(drops.get(villa).get("waiting")).isEqualTo(1);
         assertThat((BigDecimal) drops.get(villa).get("was")).as("from the first price, not the step between").isEqualByComparingTo("2099000");
 
-        assertThat(as(() -> outreach.priceDrops())).as("off").isZero();
-        as(() -> outreach.setAutoPriceDrops(true));
+        assertThat(as(() -> priceDrops.sendDue())).as("off").isZero();
+        as(() -> settings.setAutoPriceDrops(true));
         TenantContext.run(office, () -> {
             jdbc.sql("update offices set auto_price_drop_since = now() - interval '2 hours'").update();
             jdbc.sql("update listings set price_dropped_at = now() - interval '1 hour'").update();
         });
-        assertThat(as(() -> outreach.priceDrops())).isEqualTo(1);
+        assertThat(as(() -> priceDrops.sendDue())).isEqualTo(1);
         assertThat(as(() -> jdbc.sql("select body from messages where conversation_id = ? and direction = 'OUT' order by created_at desc limit 1")
                 .param(saw).query(String.class).single())).contains("نزل سعر").contains("2,099,000").contains("1,900,000");
-        assertThat(as(() -> outreach.priceDrops())).as("once").isZero();
-        assertThat(as(() -> outreach.priceDropCounts()).get(villa).get("waiting")).isEqualTo(0);
+        assertThat(as(() -> priceDrops.sendDue())).as("once").isZero();
+        assertThat(as(() -> priceDrops.counts()).get(villa).get("waiting")).isEqualTo(0);
         price(2_200_000);
-        assertThat(as(() -> outreach.priceDropCounts())).as("back up: nothing to tell").isEmpty();
+        assertThat(as(() -> priceDrops.counts())).as("back up: nothing to tell").isEmpty();
     }
 }

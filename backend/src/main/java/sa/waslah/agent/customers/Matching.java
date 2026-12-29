@@ -96,6 +96,10 @@ final class Matching {
             }
         }
 
+        boolean isEmpty() {
+            return asked.isEmpty();
+        }
+
         /** Customers who want a property of this purpose and type in this district, whatever their budget. */
         Group wanting(ListingStore.Listing l) {
             if (l.purpose() == null) return new Group(List.of());

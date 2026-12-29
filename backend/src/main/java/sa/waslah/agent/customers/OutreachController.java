@@ -26,18 +26,24 @@ public class OutreachController {
     public record AutoListings(boolean on) {
     }
 
-    private final CustomerOutreach outreach;
+    private final NewListings newListings;
+    private final PriceDrops priceDrops;
+    private final PriceAdvice advice;
+    private final OutreachSettings settings;
     private final ListingStore listings;
 
-    public OutreachController(CustomerOutreach outreach, ListingStore listings) {
-        this.outreach = outreach;
+    public OutreachController(NewListings newListings, PriceDrops priceDrops, PriceAdvice advice, OutreachSettings settings, ListingStore listings) {
+        this.newListings = newListings;
+        this.priceDrops = priceDrops;
+        this.advice = advice;
+        this.settings = settings;
         this.listings = listings;
     }
 
     /** For the listings page: listing id → customers it fits who have not been told yet. */
     @GetMapping("/api/listings/matches")
     Map<UUID, Integer> counts() {
-        return outreach.counts();
+        return newListings.counts();
     }
 
     @GetMapping("/api/listings/{id}/matches")
@@ -54,53 +60,53 @@ public class OutreachController {
         listing.put("status", l.status());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("listing", listing);
-        out.put("matches", outreach.matches(id));
+        out.put("matches", newListings.matches(id));
         return out;
     }
 
     @PostMapping("/api/listings/{id}/matches/send")
     Map<String, Object> send(@PathVariable UUID id, @RequestBody Send s) {
-        List<CustomerOutreach.Result> results = outreach.send(id, s == null ? null : s.conversationIds());
+        List<ListingAlerts.Result> results = newListings.send(id, s == null ? null : s.conversationIds());
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("sent", results.stream().filter(CustomerOutreach.Result::sent).count());
+        out.put("sent", results.stream().filter(ListingAlerts.Result::sent).count());
         out.put("results", results);
-        out.put("matches", outreach.matches(id));
+        out.put("matches", newListings.matches(id));
         return out;
     }
 
     @GetMapping("/api/customers/followups")
     Map<String, Object> followUps() {
-        return outreach.followUpSettings();
+        return settings.get();
     }
 
     /** New listings go to the customers they fit without anyone pressing send. */
     @PutMapping("/api/customers/auto-listings")
     Map<String, Object> setAutoListings(@RequestBody AutoListings a) {
-        return outreach.setAutoListings(a.on());
+        return settings.setAutoListings(a.on());
     }
 
     @PutMapping("/api/customers/auto-price-drops")
     Map<String, Object> setAutoPriceDrops(@RequestBody AutoListings a) {
-        return outreach.setAutoPriceDrops(a.on());
+        return settings.setAutoPriceDrops(a.on());
     }
 
     @GetMapping("/api/listings/price-advice")
     Map<UUID, Map<String, Object>> priceAdvice() {
-        return outreach.priceAdvice();
+        return advice.byListing();
     }
 
     @GetMapping("/api/listings/price-drops")
     Map<UUID, Map<String, Object>> priceDrops() {
-        return outreach.priceDropCounts();
+        return priceDrops.counts();
     }
 
     @PostMapping("/api/listings/{id}/price-drop/send")
     Map<String, Object> sendPriceDrop(@PathVariable UUID id) {
-        return outreach.sendPriceDrop(id);
+        return priceDrops.send(id);
     }
 
     @PutMapping("/api/customers/followups")
     Map<String, Object> setFollowUps(@RequestBody FollowUps f) {
-        return outreach.setFollowUpDays(f == null ? null : f.days());
+        return settings.setFollowUpDays(f == null ? null : f.days());
     }
 }

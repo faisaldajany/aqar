@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - backend/src/main/java/sa/waslah/agent/agent/**
+      - backend/src/main/java/sa/waslah/agent/llm/**
       - backend/src/test/resources/evals/**
       - backend/src/test/java/sa/waslah/agent/eval/**
 

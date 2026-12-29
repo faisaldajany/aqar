@@ -5,7 +5,8 @@ import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
-import sa.waslah.agent.customers.CustomerOutreach;
+import sa.waslah.agent.customers.NewListings;
+import sa.waslah.agent.customers.PriceDrops;
 
 /**
  * The one thing on the dashboard the next plan would do something about, from the office's own numbers, or nothing when
@@ -15,12 +16,14 @@ import sa.waslah.agent.customers.CustomerOutreach;
 public class UpgradeSignal {
 
     private final PlanLimits plans;
-    private final CustomerOutreach outreach;
+    private final NewListings newListings;
+    private final PriceDrops priceDrops;
     private final JdbcClient jdbc;
 
-    public UpgradeSignal(PlanLimits plans, CustomerOutreach outreach, JdbcClient jdbc) {
+    public UpgradeSignal(PlanLimits plans, NewListings newListings, PriceDrops priceDrops, JdbcClient jdbc) {
         this.plans = plans;
-        this.outreach = outreach;
+        this.newListings = newListings;
+        this.priceDrops = priceDrops;
         this.jdbc = jdbc;
     }
 
@@ -30,9 +33,9 @@ public class UpgradeSignal {
         out.put("kind", null);
         if (a.trial() || a.all() || a.plan() == PlanLimits.Plan.GROWTH) return out;
         if (a.plan() == PlanLimits.Plan.STARTER) {
-            int price = outreach.priceDropCounts().values().stream().mapToInt(m -> ((Number) m.get("waiting")).intValue()).sum();
+            int price = priceDrops.counts().values().stream().mapToInt(m -> ((Number) m.get("waiting")).intValue()).sum();
             if (price > 0) return say(out, "PRICE_WAITING", price, PlanLimits.Plan.BASIC);
-            int fresh = outreach.counts().values().stream().mapToInt(Integer::intValue).sum();
+            int fresh = newListings.counts().values().stream().mapToInt(Integer::intValue).sum();
             if (fresh > 0) return say(out, "LISTINGS_WAITING", fresh, PlanLimits.Plan.BASIC);
             PlanLimits.Usage u = plans.usageThisMonth();
             return u.percent() >= 80 ? say(out, "NEAR_LIMIT", u.conversations(), PlanLimits.Plan.BASIC) : out;

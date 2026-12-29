@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.Median;
 import sa.waslah.agent.common.Riyadh;
-import sa.waslah.agent.customers.CustomerOutreach;
 import sa.waslah.agent.customers.Stage;
 
 /**
@@ -33,7 +32,7 @@ import sa.waslah.agent.customers.Stage;
 @Service
 public class Analytics {
 
-    /** A listing up to 10% over a customer's budget still counts as one for them, as in {@link CustomerOutreach}. */
+    /** A listing up to 10% over a customer's budget still counts as one for them, as when they are matched to it. */
     static final BigDecimal STRETCH = new BigDecimal("1.10");
     static final int GAPS = 10, REASONS = 6;
     private static final Pattern BETWEEN = Pattern.compile("[,،/]|\\s+و\\s+|\\s+و(?=ال)");

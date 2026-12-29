@@ -41,7 +41,6 @@ public record Email(String preheader, String greeting, List<String> paragraphs, 
     }
 
     static final String NIGHT = "#17213F";
-    static final String SADU = "#A82B2E";
     static final String MUTED = "#5D6478";
     static final String LINE = "#E1E4EC";
     static final String BG = "#F5F6F9";
@@ -137,7 +136,7 @@ public record Email(String preheader, String greeting, List<String> paragraphs, 
                 </table>
                 </body>
                 </html>
-                """.formatted(BG, esc(preheader == null ? "" : preheader), FONT, NIGHT, SADU, LINE, body, MUTED);
+                """.formatted(BG, esc(preheader == null ? "" : preheader), FONT, NIGHT, NIGHT, LINE, body, MUTED);
     }
 
     private static String p(String html, String extra) {

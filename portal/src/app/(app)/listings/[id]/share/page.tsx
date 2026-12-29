@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { siInstagram, siSnapchat, siX } from "simple-icons";
 import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, fmt, type Listing, type ListingLink } from "@/lib/api";
 import { useHas, useOwner, useSession } from "../../../session";
@@ -109,37 +110,70 @@ export default function SharePage() {
         <p>صور الرمز، وشوف الصور والسعر</p>
         <p>{me.office.name}{me.whatsapp.displayPhone && <> <bdi>{me.whatsapp.displayPhone}</bdi></>}</p>
         <small>{`رخصة فال ${me.office.falLicense}، ترخيص الإعلان ${l.adLicense}`}</small>
+        <small>التصميم من <strong>حداء</strong>، <bdi>hidaaco.com</bdi></small>
       </div>
     </>
   );
 }
 
+const LOGOS: Record<string, { path: string }> = { story: siSnapchat, square: siInstagram, x: siX };
+
 function Shot({ f, ...d }: { f: PostFormat; l: Listing; photo: string; url: string; office: string; fal: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"drawing" | "ready" | "failed">("drawing");
+  const [note, setNote] = useState("");
+  const file = useRef<File | null>(null);
   const { l, photo, url, office, fal } = d;
   useEffect(() => {
     let stale = false;
     setState("drawing");
-    if (ref.current) drawPost(ref.current, f, { l, photo, url, office, fal }).then(() => { if (!stale) setState("ready"); }, () => { if (!stale) setState("failed"); });
+    file.current = null;
+    // Made into a file now, not on the press: Chrome can take seconds to do it, and a phone opens its share menu only right after one.
+    const canvas = ref.current;
+    if (canvas) drawPost(canvas, f, { l, photo, url, office, fal })
+      .then(() => new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/jpeg", 0.92)))
+      .then((b) => {
+        if (stale) return;
+        file.current = new File([b], `hidaa-${f.id}-${l.adLicense}.jpg`, { type: "image/jpeg" });
+        setState("ready");
+      }, () => { if (!stale) setState("failed"); });
     return () => { stale = true; };
   }, [f, l, photo, url, office, fal]);
 
-  function save() {
-    ref.current?.toBlob((b) => {
-      if (!b) return;
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(b);
-      a.download = `hidaa-${f.id}-${l.adLicense}.jpg`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, "image/jpeg", 0.92);
+  /**
+   * On a phone, the phone's own share menu with the picture in it: no app takes a picture from a web page any other way.
+   * On a computer the picture is downloaded, and X opens with the post written.
+   */
+  async function publish() {
+    const picture = file.current;
+    if (!picture) return;
+    setNote("");
+    const words = `${l.title} في ${l.district}، ${fmt(l.price)} ريال`;
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [picture] })) {
+      try {
+        await navigator.share(f.id === "x" ? { files: [picture], text: `${words}\n${url}` } : { files: [picture] });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return; // closed the menu
+      }
+    } else if (f.id === "x") {
+      window.open(`https://x.com/intent/post?${new URLSearchParams({ text: words, url })}`, "_blank", "noopener");
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(picture);
+    a.download = picture.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setNote(f.id === "x" ? "نزلت الصورة، أرفقها بالمنشور" : `نزلت الصورة، ارفعها في ${f.name}`);
   }
 
   return (
     <figure>
       <canvas ref={ref} width={f.w} height={f.h} role="img" aria-label={`صورة ${f.name}: ${l.title}`} />
-      <button type="button" className="btn" disabled={state !== "ready"} onClick={save}>{state === "failed" ? "تعذر رسم الصورة" : `نزل ${f.name}`}</button>
+      <button type="button" className="btn" disabled={state !== "ready"} onClick={() => void publish()}>
+        {state === "failed" ? "تعذر رسم الصورة" : <><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d={LOGOS[f.id].path} /></svg>{`انشر في ${f.name}`}</>}
+      </button>
+      {note && <figcaption className="small" role="status">{note}</figcaption>}
     </figure>
   );
 }

@@ -14,6 +14,7 @@ import { ErrorNote, Field, Form, Submit } from "@/components/Form";
 import { Notice } from "@/lib/errors";
 import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, readFacts, takePendingPhotos, type AdPayload } from "@/lib/adImport";
 import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
   | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string } | { kind: "edit"; listing: Listing };
@@ -121,10 +122,12 @@ function Listings() {
   bids.forEach((b) => { const on = bidsOf.get(b.listingId); if (on) on.push(b); else bidsOf.set(b.listingId, [b]); });
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
+  // Bids wait for an answer, so their properties come first: the list starts short.
   const shown = listings.filter((l) =>
     filter === "issues" ? daysUntil(l.licenseExpiry) <= 14
       : filter === "nocard" ? !(l.latitude != null) || l.uploadedPhotos + l.photoUrls.length === 0
-        : filter === "quiet" ? quiet.has(l.id) : true);
+        : filter === "quiet" ? quiet.has(l.id) : true)
+    .sort((a, b) => Number(bidsOf.has(b.id)) - Number(bidsOf.has(a.id)));
 
   return (
     <>
@@ -156,10 +159,7 @@ function Listings() {
       {listings.length === 0 ? (
         <div className="card"><p>لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار.</p></div>
       ) : (
-        <div className="tbl cards">
-          <table>
-            <thead><tr><th>العقار</th><th>السعر (ريال)</th><th>العملاء آخر 30 يوم</th><th>ترخيص الإعلان</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
+        <Table head={["العقار", "السعر (ريال)", "العملاء آخر 30 يوم", "ترخيص الإعلان", "الحالة", ""]}>
               {shown.map((l) => (
                 <tr key={l.id} style={{ opacity: l.status === "ACTIVE" ? 1 : 0.6 }}>
                   <td>
@@ -170,7 +170,7 @@ function Listings() {
                   <td>{l.priceType === "BID" ? <span className="muted">واصل </span> : l.priceType === "FINAL" && <span className="muted">الحد </span>}<b>{fmt(l.price)}</b>{l.purpose === "RENT" && <span className="muted"> بالسنة</span>}
                     {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} canSend={reach} onSent={load} />}
                     {owner && l.priceType === "BID" && l.status === "ACTIVE" && <Bids l={l} bids={bidsOf.get(l.id) ?? []} onChange={load} />}
-                    {advice[l.id]?.median != null && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
+                    {advice[l.id]?.median != null && (advice[l.id].below ?? 0) > (advice[l.id].withBudget ?? 0) / 2 && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
                   <td>
                     {interest && l.status === "ACTIVE" && <InterestLine i={interest.listings[l.id]} quiet={quiet.has(l.id)} />}
                     {l.status === "ACTIVE" && waiting[l.id] > 0 && <Link href={`/listings/${l.id}/matches`}>{waiting[l.id] === 1 ? "عميل واحد ينتظر مثله" : `${customersAr(waiting[l.id])} ينتظرون مثله`}</Link>}
@@ -185,21 +185,19 @@ function Listings() {
                     {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <Link className="btn" href={`/listings/${l.id}/share`}>انشر</Link>}</div></td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Table>
       )}
     </>
   );
 }
 
-/** The price against the budgets of customers who asked for one like it. */
+/** Shown when the price is over what most customers who asked for one like it can pay. */
 function AdviceLine({ a, price }: { a: PriceAdvice; price: number }) {
   const below = a.below ?? 0, all = a.withBudget ?? 0;
   return (
     <div className="small muted advice">
-      {below === 0 ? `كل اللي ذكروا ميزانيتهم (${all}) يقدرون عليه` : `${below} من ${all} ميزانيتهم أقل من سعرك`}
-      {below > all / 2 && a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
+      {`${below} من ${all} ميزانيتهم أقل من سعرك`}
+      {a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
     </div>
   );
 }

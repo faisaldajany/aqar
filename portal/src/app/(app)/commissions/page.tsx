@@ -6,6 +6,7 @@ import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, fmt, latinDigits, type CommissionDeal, type CommissionMonth } from "@/lib/api";
 import { useHas } from "../session";
 import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }).slice(0, 7);
 const shift = (m: string, by: number) => { const [y, mm] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mm - 1 + by, 1)); return d.toISOString().slice(0, 7); };
@@ -61,17 +62,12 @@ export default function CommissionsPage() {
             <div className="kpi"><b>{money(sum(deals.filter((d) => !d.paid), "share"))}</b><span>باقي لهم</span></div>
           </div>
           {per.length > 1 && (
-            <div className="tbl"><table>
-              <thead><tr><th>المسوق</th><th>صفقات</th><th>نصيبه</th><th>باقي له</th></tr></thead>
-              <tbody>{per.map(({ m, mine }) => <tr key={m.id}><td><b>{m.name}</b></td><td className="num">{mine.length}</td><td className="num">{money(sum(mine, "share"))}</td><td className="num">{money(sum(mine.filter((d) => !d.paid), "share"))}</td></tr>)}</tbody>
-            </table></div>
+            <Table kind="glance" head={["المسوق", "صفقات", "نصيبه", "باقي له"]}>{per.map(({ m, mine }) => <tr key={m.id}><td><b>{m.name}</b></td><td className="num">{mine.length}</td><td className="num">{money(sum(mine, "share"))}</td><td className="num">{money(sum(mine.filter((d) => !d.paid), "share"))}</td></tr>)}</Table>
           )}
           {deals.length === 0 ? (
             <section className="card emptystate"><h2>ما فيه صفقات في هذا الشهر</h2><Link className="btn" href="/customers">العملاء</Link></section>
           ) : (
-            <div className="tbl"><table>
-              <thead><tr><th>الصفقة</th><th>قيمتها</th><th>المسوق</th><th>عمولة المكتب</th><th>نصيب المسوق</th>{has && <th></th>}</tr></thead>
-              <tbody>
+            <Table head={["الصفقة", "قيمتها", "المسوق", "عمولة المكتب", "نصيب المسوق", has && ""]}>
                 {deals.map((d) => editing === d.conversationId ? (
                   <tr key={d.conversationId}><td colSpan={6}><EditDeal d={d} marketers={data.marketers} onCancel={() => setEditing(null)}
                     onSave={async (json) => { if (await put(d.conversationId, json)) setEditing(null); }} /></td></tr>
@@ -88,8 +84,7 @@ export default function CommissionsPage() {
                     </div></td>}
                   </tr>
                 ))}
-              </tbody>
-            </table></div>
+              </Table>
           )}
           {has && (rates ? <Rates data={data} onCancel={() => setRates(false)} onSave={async (json) => { if (await put("rates", json)) setRates(false); }} /> : (
             <div className="row">

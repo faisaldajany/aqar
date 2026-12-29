@@ -6,6 +6,7 @@ import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { RecapCard } from "@/components/RecapCard";
 import { api, ApiError, fmt, riyadhDay, sar, SUB_LABELS, type Billing, type Invoice } from "@/lib/api";
 import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 /** What each plan is for, and what it adds to the one before it. */
 const PLAN_TEXT: Record<string, { promise: string; before?: string; adds: string[] }> = {
@@ -219,9 +220,7 @@ function BillingView() {
       <div className="card">
         <h2>الفواتير</h2>
         {invoices.length === 0 ? <p className="small muted">لا فواتير بعد.</p> : (
-          <div className="tbl"><table>
-            <thead><tr><th>الرقم</th><th>الوصف</th><th>{b.vatPercent > 0 ? "المبلغ شامل الضريبة" : "المبلغ"}</th><th>الحالة</th><th /></tr></thead>
-            <tbody>
+          <Table head={["الرقم", "الوصف", b.vatPercent > 0 ? "المبلغ شامل الضريبة" : "المبلغ", "الحالة", ""]}>
               {invoices.map((i) => (
                 <tr key={i.id}>
                   <td className="mono small">{i.number}</td>
@@ -239,8 +238,7 @@ function BillingView() {
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table></div>
+            </Table>
         )}
       </div>
     </>

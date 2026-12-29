@@ -9,6 +9,8 @@ import { Upgrade } from "@/components/Upgrade";
 import { api, customersAr, type Alert, type Booking, type Demand, type Insights, type Onboarding, type Stats, type UpgradeSignal, type Usage } from "@/lib/api";
 import { useSession } from "../session";
 import { Status, type Tone } from "@/components/Status";
+import { Few } from "@/components/Few";
+import { alertPlace } from "@/lib/alerts";
 
 const STEP_HINT: Record<string, string> = {
   whatsapp: "الرقم نفسه والتطبيق نفسه، من نافذة Meta الرسمية.",
@@ -161,25 +163,18 @@ export default function Dashboard() {
             <h2 id="alerts-h">يحتاج انتباهك</h2>
             <button className="linkbtn small" onClick={async () => { await api("/alerts/read-all", { method: "POST" }); setAlerts([]); }}>تعليم الكل كمقروء</button>
           </div>
-          <ul className="alerts">
-            {alerts.map((a) => (
-              <li key={a.id}>
+          <Few kind="glance" as="ul" className="alerts">
+            {alerts.map((a) => {
+              const place = alertPlace(a);
+              return <li key={a.id}>
                 <span>{a.message}</span>
                 <span className="row">
-                  {a.kind.startsWith("LICENSE") && <Link className="btn" href="/listings">العقارات</Link>}
-                  {a.kind === "SELF_VISIT_REQUEST" && <Link className="btn" href="/bookings">راجع الطلب</Link>}
-                  {a.kind.startsWith("HANDOFF_") && <Link className="btn" href="/handoffs">التحويلات</Link>}
-                  {["VOICE_NOTE", "OWNER_REPLY", "RENEWAL_REPLY", "LOW_RATING"].includes(a.kind) && a.subjectId && <Link className="btn" href={`/inbox?c=${a.subjectId}`}>المحادثة</Link>}
-                  {a.kind === "BID" && <Link className="btn" href="/listings">السومات</Link>}
-                  {a.kind === "PROPERTY_OFFER" && <Link className="btn" href="/offers">عروض الملاك</Link>}
-                  {a.kind === "RENEWAL_SENT" && <Link className="btn" href="/rentals">عقود الإيجار</Link>}
-                  {a.kind === "NEW_LISTING_SENT" && a.subjectId && <Link className="btn" href={`/listings/${a.subjectId}/matches`}>من وصله</Link>}
-                  {a.kind === "REFUND" && <Link className="btn" href="/billing">الفواتير</Link>}
+                  {place && <Link className="btn" href={place.href}>{place.label}</Link>}
                   <button className="btn" onClick={() => dismiss(a.id)}>تم</button>
                 </span>
-              </li>
-            ))}
-          </ul>
+              </li>;
+            })}
+          </Few>
         </section>
       )}
 
@@ -386,8 +381,8 @@ function TodayViewings({ list }: { list: Booking[] }) {
         <h2 id="today-h">مواعيد اليوم <span className="small muted">({sorted.length})</span></h2>
         <Link href="/bookings" className="linkbtn small">كل المواعيد</Link>
       </div>
-      <ul className="today">
-        {sorted.slice(0, 8).map((b) => {
+      <Few kind="glance" as="ul" className="today">
+        {sorted.map((b) => {
           const [label, cls] = BOOKING_STATUS[b.status];
           return (
             <li key={b.id}>
@@ -400,7 +395,7 @@ function TodayViewings({ list }: { list: Booking[] }) {
             </li>
           );
         })}
-      </ul>
+      </Few>
     </section>
   );
 }

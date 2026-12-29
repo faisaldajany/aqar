@@ -7,6 +7,8 @@ import { useHas } from "../session";
 import { api, ApiError, fmt, localPhone, timeAgoAr, type Offer } from "@/lib/api";
 import { priceText } from "@/lib/price";
 import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
+import { Few } from "@/components/Few";
 
 /** Properties owners offered on WhatsApp, waiting for the office. */
 export default function OffersPage() {
@@ -35,11 +37,11 @@ export default function OffersPage() {
         <section className="card emptystate">
           <h2>ما فيه عروض تنتظرك</h2>
         </section>
-      ) : open.map((o) => <OfferCard key={o.id} o={o} onDismiss={() => void dismiss(o)} />)}
+      ) : <Few kind="list" className="stacked">{open.map((o) => <OfferCard key={o.id} o={o} onDismiss={() => void dismiss(o)} />)}</Few>}
       {done.length > 0 && (
         <section aria-labelledby="done-h">
           <h2 id="done-h">آخر 30 يوم</h2>
-          <div className="tbl"><table><tbody>
+          <Table head={[]}>
             {done.map((o) => (
               <tr key={o.id}>
                 <td><b>{name(o)}</b></td><td>{o.ownerName ?? "مالك"}</td>
@@ -47,7 +49,7 @@ export default function OffersPage() {
                 <td className="small muted">{timeAgoAr(o.createdAt)}</td>
               </tr>
             ))}
-          </tbody></table></div>
+          </Table>
         </section>
       )}
     </>

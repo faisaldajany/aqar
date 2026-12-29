@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
+import { Table } from "@/components/Table";
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
@@ -43,10 +44,7 @@ export default function MarketersPage() {
     <>
       <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
-      <div className="tbl">
-        <table>
-          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th>{canLogin && <th>دخول المسوق</th>}<th></th></tr></thead>
-          <tbody>
+      <Table head={["الاسم", "واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
@@ -57,9 +55,7 @@ export default function MarketersPage() {
               </tr>
             ))}
             {list.length === 0 && <tr><td colSpan={5} className="muted">لم يضف مسوقون بعد.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+          </Table>
       <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
         <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required /></label>
@@ -183,12 +179,7 @@ function Performance() {
         </div>
       </div>
       {rows.length === 0 ? <p className="small muted">لا مسوقين بعد.</p> : (
-        <div className="tbl"><table>
-          <thead><tr>
-            <th>المسوق</th><th>عملاء استلمهم</th><th>رد عليهم</th><th>متوسط زمن الرد</th><th>حولوا لغيره</th>
-            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>تقييم العملاء</th><th>صفقات</th>
-          </tr></thead>
-          <tbody>
+        <Table head={["المسوق", "عملاء استلمهم", "رد عليهم", "متوسط زمن الرد", "حولوا لغيره", "معاينات تمت", "لم يحضر العميل", "تقييم العملاء", "صفقات"]}>
             {rows.map((r) => (
               <tr key={r.marketerId} style={{ opacity: r.active ? 1 : 0.6 }}>
                 <td><b>{r.name}</b>{!r.active && <span className="small muted"> (موقوف)</span>}</td>
@@ -202,8 +193,7 @@ function Performance() {
                 <td className="num">{r.deals}{r.dealValue > 0 && <span className="small muted"> · {Math.round(r.dealValue).toLocaleString("en-US")} ريال</span>}</td>
               </tr>
             ))}
-          </tbody>
-        </table></div>
+          </Table>
       )}
     </section>
   );

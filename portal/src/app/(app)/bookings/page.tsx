@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "../session";
 import { ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 import { Status, type Tone } from "@/components/Status";
+import { Few } from "@/components/Few";
 
 const STATUS: Record<Booking["status"], [string, Tone]> = {
   PENDING_APPROVAL: ["بانتظار موافقتك", "warn"],
@@ -75,10 +76,11 @@ export default function BookingsPage() {
       {[...byDay.entries()].map(([day, items]) => (
         <div key={day} className="card">
           <h2>{day}</h2>
-          {items.map((b) => (
+          <Few kind="glance">{items.map((b) => (
             <div key={b.id} className="row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
               <div>
-                <b>{riyadhTime(b.startsAt)}</b> · {b.customerName || b.customerWaId} · {b.listingTitle} — {b.listingDistrict}
+                <b>{riyadhTime(b.startsAt)}، {b.customerName || b.customerWaId}</b>
+                <div className="small">{b.listingTitle} في {b.listingDistrict}</div>
                 <div className="listed small" style={{ marginTop: 4 }}>
                   <Status tone={b.mode === "SELF_VISIT" ? "warn" : "plain"}>
                     {b.mode === "SELF_VISIT" ? `زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : `مع ${b.marketerName ?? "مسوق"}`}
@@ -97,7 +99,7 @@ export default function BookingsPage() {
                 </span>
               )}
             </div>
-          ))}
+          ))}</Few>
         </div>
       ))}
     </>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { Few } from "@/components/Few";
 
 type Fact = { id: string; question: string; answer: string; createdAt: string };
 type Gap = { conversationId: string; at: string; kind: "HANDOFF" | "FALLBACK"; summary: string | null; question: string | null; customer: string };
@@ -55,7 +56,7 @@ export default function KnowledgePage() {
         {gaps === null ? <p className="muted small">جار التحميل…</p> : gaps.length === 0 ? (
           <p className="small muted">لا شيء الآن</p>
         ) : (
-          <ul className="gaplist">
+          <Few kind="glance" as="ul" className="gaplist">
             {gaps.map((g, i) => (
               <li key={`${g.conversationId}-${i}`}>
                 <div>
@@ -70,7 +71,7 @@ export default function KnowledgePage() {
                 </div>
               </li>
             ))}
-          </ul>
+          </Few>
         )}
       </section>
 
@@ -92,7 +93,7 @@ export default function KnowledgePage() {
       {facts && facts.length > 0 && (
         <section aria-labelledby="facts-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 id="facts-h">ما يعرفه الوكيل عن المكتب</h2>
-          <ul className="gaplist">
+          <Few kind="list" as="ul" className="gaplist">
             {facts.map((f) => (
               <li key={f.id}>
                 <div>
@@ -102,7 +103,7 @@ export default function KnowledgePage() {
                 <button type="button" className="btn" onClick={async () => setFacts(await api<Fact[]>(`/agent/facts/${f.id}`, { method: "DELETE" }))}>حذف</button>
               </li>
             ))}
-          </ul>
+          </Few>
         </section>
       )}
     </>

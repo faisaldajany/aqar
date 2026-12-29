@@ -5,6 +5,7 @@ import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage, dateAr } from "@/lib/api";
 import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 const left = (r: Rental) => {
   const n = daysUntil(r.endsOn);
@@ -52,10 +53,7 @@ export default function RentalsPage() {
           <h2>أضف أول عقد</h2>
         </section>
       ) : (
-        <div className="tbl">
-          <table>
-            <thead><tr><th>العقار</th><th>المستأجر</th><th>المالك</th><th>نهاية العقد</th><th>التذكير</th><th></th></tr></thead>
-            <tbody>
+        <Table head={["العقار", "المستأجر", "المالك", "نهاية العقد", "التذكير", ""]}>
               {live.map((r) => (
                 <tr key={r.id}>
                   <td><b>{r.title}</b>{r.annualRent != null && <div className="small muted">{fmt(r.annualRent)} ريال بالسنة</div>}</td>
@@ -73,9 +71,7 @@ export default function RentalsPage() {
                   </div></td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Table>
       )}
     </>
   );

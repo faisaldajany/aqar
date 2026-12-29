@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, timeAr, type Handoff } from "@/lib/api";
+import { Few } from "@/components/Few";
 
 const TABS = [["OPEN", "جديدة"], ["CLAIMED", "مع مسوق"], ["CLOSED", "مغلقة"]] as const;
 
@@ -34,7 +35,7 @@ export default function HandoffsPage() {
       </div>
       {error && <p className="err">{error}</p>}
       <div className="card">
-        {list.length === 0 ? <p className="muted small">لا شيء هنا.</p> : list.map((h) => (
+        {list.length === 0 ? <p className="muted small">لا شيء هنا.</p> : <Few key={tab} kind="list">{list.map((h) => (
           <div key={h.id} className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1px solid var(--line)", padding: "10px 0" }}>
             <div style={{ minWidth: 0 }}>
               <b>{h.customer}</b> <span className="small muted">· {timeAr(h.createdAt)}{h.marketer ? ` · ${h.marketer}` : ""}</span>
@@ -46,7 +47,7 @@ export default function HandoffsPage() {
               {h.status !== "CLOSED" && <button className="btn" onClick={() => act(h, "close")}>أغلق</button>}
             </span>
           </div>
-        ))}
+        ))}</Few>}
       </div>
     </>
   );

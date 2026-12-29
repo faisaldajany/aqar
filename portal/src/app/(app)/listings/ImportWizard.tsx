@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, ApiError, type ImportCommitted, type ImportPreview } from "@/lib/api";
 import { Status, type Tone } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 const STATUS: Record<string, [string, Tone]> = {
   READY: ["جاهز", "ok"],
@@ -98,10 +99,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
               </label>
             ))}
           </div>
-          <div className="tbl">
-            <table>
-              <thead><tr><th>الصف</th><th>العقار</th><th>السعر</th><th>الترخيص</th><th>الانتهاء</th><th>الحالة</th></tr></thead>
-              <tbody>
+          <Table head={["الصف", "العقار", "السعر", "الترخيص", "الانتهاء", "الحالة"]}>
                 {preview.rows.map((r) => (
                   <tr key={r.row}>
                     <td>{r.row}</td>
@@ -113,9 +111,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
                       {[...r.errors, ...r.warnings].length > 0 && <div className="small muted">{[...r.errors, ...r.warnings].join("، ")}</div>}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </Table>
           {preview.total > preview.rows.length && <p className="small muted">تعرض أول {preview.rows.length} صفا.</p>}
           <div className="row">
             <button className="btn primary" disabled={busy || preview.ready + preview.withWarnings === 0} onClick={commit}>

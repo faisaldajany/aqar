@@ -8,6 +8,7 @@ import { useHas, useOwner } from "../session";
 import { api, ApiError, latinDigits, type FollowUpState, TEMP_LABELS } from "@/lib/api";
 import { demoOn } from "@/lib/demo";
 import { Status } from "@/components/Status";
+import { Few } from "@/components/Few";
 
 type Stage = "NEW" | "CONTACTED" | "VIEWING" | "WON" | "LOST";
 type Temperature = "HOT" | "WARM" | "COLD";
@@ -180,9 +181,9 @@ function Customers() {
           <h2>{data.stages.ALL === 0 && !query ? "لا عملاء بعد" : "لا عملاء مطابقون"}</h2>
         </section>
       ) : (
-        <ul className="custlist" style={{ opacity: loading ? 0.6 : 1 }} aria-busy={loading}>
+        <Few key={query} kind="list" as="ul" className={loading ? "custlist loading" : "custlist"} aria-busy={loading}>
           {data.customers.map((c) => <Row key={c.conversationId} c={c} onSaved={replace} />)}
-        </ul>
+        </Few>
       )}
       {data && data.total > data.customers.length && (
         <p className="small muted">يظهر أول {data.customers.length} من {data.total}.</p>

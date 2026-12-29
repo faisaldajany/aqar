@@ -162,7 +162,8 @@ public class WebhookProcessor {
     private void logRaw(UUID officeId, String field, JsonNode change) {
         try {
             jdbc.sql("insert into webhook_events (office_id, field, payload) values (?::uuid, ?, ?::jsonb)")
-                    .params(officeId, field, json.writeValueAsString(change))
+                    // Nobody's number (e.g. one just disconnected): note that it came, not what the customer wrote.
+                    .params(officeId, field, officeId == null ? "{\"unknown_number\": true}" : json.writeValueAsString(change))
                     .update();
         } catch (Exception e) {
             log.warn("Could not log webhook event: {}", e.getMessage());

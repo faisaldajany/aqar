@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantContext;
@@ -29,30 +30,38 @@ public class EmbeddedSignupService {
     private final WaAccounts accounts;
     private final TransactionTemplate tx;
     private final WaTemplates templates;
+    private final PlanLimits plans;
 
     public EmbeddedSignupService(WaslahProperties props, MetaGraphClient meta, WaAccounts accounts, TransactionTemplate tx,
-                                 WaTemplates templates) {
+                                 WaTemplates templates, PlanLimits plans) {
         this.props = props;
         this.meta = meta;
         this.accounts = accounts;
         this.tx = tx;
         this.templates = templates;
+        this.plans = plans;
     }
 
     public Result complete(Request r) {
         UUID officeId = TenantContext.require();
 
         if (props.whatsapp().isMock()) {
-            String phoneId = blank(r.phoneNumberId()) ? "mock-pn-" + officeId.toString().substring(0, 8) : r.phoneNumberId();
+            int already = accounts.count();
+            String phoneId = blank(r.phoneNumberId())
+                    ? "mock-pn-" + officeId.toString().substring(0, 8) + (already == 0 ? "" : "-" + UUID.randomUUID().toString().substring(0, 4))
+                    : r.phoneNumberId();
+            requireRoom(officeId, phoneId);
+            String shown = "+966 50 000 000" + already % 10;
             String waba = blank(r.wabaId()) ? "mock-waba" : r.wabaId();
-            UUID id = tx.execute(s -> accounts.save(officeId, waba, phoneId, "+966 50 000 0000", "مكتب تجريبي", "mock-token", true));
+            UUID id = tx.execute(s -> accounts.save(officeId, waba, phoneId, shown, "مكتب تجريبي", "mock-token", true));
             provisionTemplates(id);
-            return new Result(id, "+966 50 000 0000", true);
+            return new Result(id, shown, true);
         }
 
         if (blank(r.code()) || blank(r.wabaId()) || blank(r.phoneNumberId())) {
             throw ApiException.badRequest("signup_incomplete", "لم تكتمل نافذة Meta. أعد المحاولة.");
         }
+        requireRoom(officeId, r.phoneNumberId());
         String token = meta.exchangeCode(r.code());
         meta.subscribeApp(r.wabaId(), token);
         MetaGraphClient.PhoneInfo info = meta.phoneInfo(r.phoneNumberId(), token);
@@ -63,8 +72,11 @@ public class EmbeddedSignupService {
             meta.register(r.phoneNumberId(), token, props.whatsapp().registrationPin());
         }
 
-        UUID id = tx.execute(s -> accounts.save(officeId, r.wabaId(), r.phoneNumberId(),
-                info.displayPhone(), info.verifiedName(), token, r.coexistence()));
+        UUID id = tx.execute(s -> {
+            lockOffice(); // two windows finishing together cannot both take the last place in the plan
+            requireRoom(officeId, r.phoneNumberId());
+            return accounts.save(officeId, r.wabaId(), r.phoneNumberId(), info.displayPhone(), info.verifiedName(), token, r.coexistence());
+        });
         log.info("Office {} connected WhatsApp number {} (coexistence={})", officeId, r.phoneNumberId(), r.coexistence());
         provisionTemplates(id);
         return new Result(id, info.displayPhone(), r.coexistence());
@@ -96,6 +108,39 @@ public class EmbeddedSignupService {
         log.info("Office {} linked WhatsApp number {} by hand", officeId, phone);
         provisionTemplates(id);
         return new Result(id, info.displayPhone(), false);
+    }
+
+    /** A new number needs a free place in the plan. One already connected here may be connected again, which renews its token. */
+    private void requireRoom(UUID officeId, String phoneNumberId) {
+        UUID owner = accounts.officeForPhoneNumberId(phoneNumberId).orElse(null);
+        if (officeId.equals(owner)) return;
+        if (owner != null) throw ApiException.conflict("number_taken", "هذا الرقم مربوط بمكتب آخر في حداء");
+        PlanLimits.Plan plan = plans.plan();
+        if (accounts.count() >= plan.whatsappNumbers) {
+            throw ApiException.conflict("number_limit", plan.whatsappNumbers == 1
+                    ? "باقة " + plan.arabicName + " فيها رقم واتساب واحد. رق الباقة لتربط أكثر من رقم"
+                    : "باقة " + plan.arabicName + " فيها " + plan.whatsappNumbers + " أرقام واتساب، وكلها مربوطة");
+        }
+    }
+
+    private void lockOffice() {
+        plans.lockOffice();
+    }
+
+    /**
+     * Stops answering on a number. Its conversations stay readable. Meta stops sending us the account's messages once no
+     * office has a number on it any more; if Meta refuses, nothing arrives anyway, as the number's route is gone.
+     */
+    public void disconnect(WaAccounts.Account a) {
+        String token = props.whatsapp().isMock() ? null : accounts.credentials(a).accessToken(); // erased just below
+        tx.executeWithoutResult(s -> accounts.disconnect(a));
+        log.info("Office {} disconnected WhatsApp number {}", a.officeId(), a.phoneNumberId());
+        if (token == null || accounts.wabaInUse(a.wabaId())) return;
+        try {
+            meta.unsubscribeApp(a.wabaId(), token);
+        } catch (RuntimeException e) {
+            log.warn("WhatsApp account {} not unsubscribed: {}", a.wabaId(), e.getMessage());
+        }
     }
 
     /** The office's own copies of Hidaa's templates; a failure here never fails the connection (the sync job retries). */

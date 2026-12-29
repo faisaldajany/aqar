@@ -48,8 +48,8 @@ public class MeController {
                 .orElseThrow(() -> ApiException.notFound("no_office", "المكتب غير موجود."));
 
         Map<String, Object> whatsapp = jdbc.sql("""
-                        select display_phone, verified_name, coexistence, status
-                        from wa_accounts order by connected_at desc limit 1""")
+                        select display_phone, verified_name, coexistence, status, count(*) over () as numbers
+                        from wa_accounts where disconnected_at is null order by is_main desc, connected_at desc limit 1""")
                 .query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("connected", true);
@@ -57,6 +57,7 @@ public class MeController {
                     m.put("verifiedName", rs.getString("verified_name"));
                     m.put("coexistence", rs.getBoolean("coexistence"));
                     m.put("status", rs.getString("status"));
+                    m.put("numbers", rs.getInt("numbers"));
                     return m;
                 })
                 .optional()

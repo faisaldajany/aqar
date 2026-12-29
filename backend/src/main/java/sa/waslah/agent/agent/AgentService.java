@@ -352,9 +352,10 @@ public class AgentService {
             return;
         }
         try {
-            Optional<WaTemplates.Resolved> template = templates.resolve(conv.waAccountId(), WaTemplates.Kind.HANDOFF);
+            WaAccounts.Account acct = accounts.forTemplates(conv.waAccountId()).orElse(null);
+            if (acct == null) return;
+            Optional<WaTemplates.Resolved> template = templates.resolve(acct.id(), WaTemplates.Kind.HANDOFF);
             if (template.isEmpty()) return;
-            WaAccounts.Account acct = accounts.byId(conv.waAccountId()).orElseThrow();
             // Template parameters cannot contain line breaks or runs of spaces.
             whatsapp.sendTemplate(accounts.credentials(acct), m.waPhone(), template.get().name(), template.get().language(),
                     List.of(customer, summary.replaceAll("\\s+", " ").trim()));

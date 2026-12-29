@@ -200,17 +200,17 @@ public class CustomerOutreach {
     /** An approved template outside the 24-hour window, stored in the chat so the office and the agent see it. */
     private Result template(UUID conversationId, WaTemplates.Kind kind, List<String> params, String shown) {
         ConversationStore.ConversationRef conv = conversations.find(conversationId).orElse(null);
-        if (conv == null || conv.waAccountId() == null) {
+        WaAccounts.Account a = conv == null || conv.waAccountId() == null ? null : accounts.forTemplates(conv.waAccountId()).orElse(null);
+        if (a == null) {
             return new Result(conversationId, false, "TEMPLATE", "لا يوجد رقم واتساب مربوط بهذه المحادثة.");
         }
-        Optional<WaTemplates.Resolved> t = templates.resolve(conv.waAccountId(), kind);
+        Optional<WaTemplates.Resolved> t = templates.resolve(a.id(), kind);
         if (t.isEmpty()) {
             return new Result(conversationId, false, "TEMPLATE",
                     "مضى أكثر من 24 ساعة على آخر رسالة منه، وقالب «" + (kind == WaTemplates.Kind.NEW_LISTING ? "عقار جديد" : "المتابعة")
                             + "» لم تعتمده Meta بعد. تابع حالته في صفحة ربط واتساب.");
         }
         try {
-            WaAccounts.Account a = accounts.byId(conv.waAccountId()).orElseThrow();
             List<String> clean = params.stream().map(p -> p == null ? "" : p.replaceAll("\\s+", " ").trim()).toList();
             String wamid = outbound.client().sendTemplate(accounts.credentials(a), conv.waId(), t.get().name(), t.get().language(), clean);
             Instant now = Instant.now();

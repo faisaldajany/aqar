@@ -135,11 +135,9 @@ public class WaTemplates {
 
     /** Provisions missing templates and refreshes pending ones for every connected account of the current office. */
     public void syncOffice() {
-        for (UUID id : jdbc.sql("select id from wa_accounts").query(UUID.class).list()) {
-            accounts.byId(id).ifPresent(a -> {
-                provision(a);
-                refresh(a);
-            });
+        for (WaAccounts.Account a : accounts.connected()) {
+            provision(a);
+            refresh(a);
         }
     }
 
@@ -191,16 +189,20 @@ public class WaTemplates {
     }
 
     /**
-     * The current office's templates on its latest connected account, one per kind, for the portal and the operator
-     * console: the one that is sent (approved, current version first), else the current version's review.
+     * The current office's templates on its main number, one per kind, for the portal and the operator console: the one that is sent (approved, current version first), else the current version's review.
      */
     public List<Map<String, Object>> statuses() {
+        return accounts.main().map(a -> statuses(a.id())).orElse(List.of());
+    }
+
+    /** The same for one number. */
+    public List<Map<String, Object>> statuses(UUID account) {
         String current = String.join(",", java.util.Arrays.stream(Kind.values()).map(k -> k.templateName).toList());
         return jdbc.sql("""
                         select distinct on (kind) kind, name, status, reason, updated_at from wa_templates
-                        where wa_account_id = (select id from wa_accounts order by connected_at desc limit 1)
+                        where wa_account_id = ?
                         order by kind, (status = 'APPROVED') desc, (name = any(string_to_array(?, ','))) desc, updated_at desc""")
-                .param(current)
+                .params(account, current)
                 .query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("kind", rs.getString(1));

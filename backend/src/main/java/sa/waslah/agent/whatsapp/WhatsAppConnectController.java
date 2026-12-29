@@ -37,8 +37,8 @@ public class WhatsAppConnectController {
     /** What the portal needs to open Meta's Embedded Signup window. None of it is secret. */
     /** Meta's review of the office's message templates (needed for messages outside the 24-hour window). */
     @GetMapping("/templates")
-    java.util.List<java.util.Map<String, Object>> templateStatuses() {
-        return templates.statuses();
+    java.util.List<java.util.Map<String, Object>> templateStatuses(@org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID number) {
+        return number == null ? templates.statuses() : templates.statuses(number);
     }
 
     @PostMapping("/templates/sync")

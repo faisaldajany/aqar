@@ -202,7 +202,7 @@ class DbAgentTools implements AgentTools {
             // treat as no date
         }
         try {
-            List<sa.waslah.agent.booking.SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, java.time.Instant.now());
+            List<sa.waslah.agent.booking.SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, java.time.Instant.now(), conversationId);
             ObjectNode out = json.createObjectNode().put("count", free.size());
             ArrayNode arr = out.putArray("slots");
             free.forEach(sl -> arr.addObject().put("start", sl.start().toString()).put("label", sl.label()));
@@ -270,7 +270,7 @@ class DbAgentTools implements AgentTools {
     private JsonNode handoff(String reason, String summary, UUID listingId) {
         Lead lead = lead();
         String district = lead.districts == null ? null : lead.districts.split("[,،]")[0].trim();
-        Optional<MarketerStore.Marketer> m = marketers.forDistrict(district);
+        Optional<MarketerStore.Marketer> m = marketers.ofNumber(conversationId).or(() -> marketers.forDistrict(district));
         String full = (summary == null || summary.isBlank() ? "" : summary + "\n") + leadLine();
         insertHandoff(reason, full, m.map(MarketerStore.Marketer::id).orElse(null), listingId);
         conversations.pauseAgent(conversationId, ConversationStore.humanPauseUntil(Instant.now(), pauseHours));

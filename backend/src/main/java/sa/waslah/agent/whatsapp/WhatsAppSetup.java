@@ -83,7 +83,7 @@ public class WhatsAppSetup {
 
     Map<String, Object> state(LocalDate today) {
         Row r = row();
-        Optional<Instant> connectedAt = jdbc.sql("select min(connected_at) from wa_accounts").query(Timestamp.class)
+        Optional<Instant> connectedAt = jdbc.sql("select min(connected_at) from wa_accounts where disconnected_at is null").query(Timestamp.class)
                 .optional().map(Timestamp::toInstant);
         Optional<Instant> firstMessage = jdbc.sql("""
                         select min(m.created_at) from messages m

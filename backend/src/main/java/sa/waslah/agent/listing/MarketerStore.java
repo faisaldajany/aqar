@@ -31,6 +31,17 @@ public class MarketerStore {
                 .param(id).query(MarketerStore::map).optional();
     }
 
+    /** The marketer whose own number this customer wrote to, if the office tied that number to one. */
+    public Optional<Marketer> ofNumber(UUID conversationId) {
+        if (conversationId == null) return Optional.empty();
+        return jdbc.sql("""
+                        select m.id, m.name, m.wa_phone, m.districts, m.active from conversations c
+                        join wa_accounts a on a.id = c.wa_account_id and a.disconnected_at is null
+                        join marketers m on m.id = a.marketer_id and m.active
+                        where c.id = ?""")
+                .param(conversationId).query(MarketerStore::map).optional();
+    }
+
     /**
      * Who gets a new customer: among the active marketers covering this district (or all active ones if none does),
      * the one with the fewest open handoffs, then the one who got a handoff longest ago, so work is shared.

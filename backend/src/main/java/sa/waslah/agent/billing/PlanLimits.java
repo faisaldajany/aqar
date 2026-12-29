@@ -20,7 +20,7 @@ public class PlanLimits {
     public enum Plan {
         STARTER("البداية", new BigDecimal("199"), new BigDecimal("1990"), 100, 1, 1, null),
         BASIC("الأساسي", new BigDecimal("499"), new BigDecimal("4990"), 500, 1, 1, new BigDecimal("0.50")),
-        GROWTH("النمو", new BigDecimal("999"), new BigDecimal("9990"), 2_000, 5, 1, new BigDecimal("0.50"));
+        GROWTH("النمو", new BigDecimal("999"), new BigDecimal("9990"), 2_000, 5, 5, new BigDecimal("0.50"));
 
         public final String arabicName;
         public final BigDecimal monthlySar;
@@ -75,6 +75,11 @@ public class PlanLimits {
     public Plan plan() {
         String p = jdbc.sql("select plan from offices").query(String.class).optional().orElse("BASIC");
         return Plan.valueOf(p);
+    }
+
+    /** Holds the office's row until the transaction ends, so two requests cannot both take the last place a plan allows. */
+    public void lockOffice() {
+        jdbc.sql("select id from offices for update").query(UUID.class).list();
     }
 
     /** Opens a billable conversation unless this chat already has one from the last 24 hours. */

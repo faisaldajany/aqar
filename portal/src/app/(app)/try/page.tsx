@@ -36,7 +36,7 @@ export default function TryAgentPage() {
     const stop = setTimeout(() => { setWaiting(false); setError("لم يصل رد خلال 40 ثانية. حاول مرة أخرى."); }, 40000);
     return () => { clearInterval(t); clearTimeout(stop); };
   }, [waiting, load]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [messages.length, waiting]);
+  useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length, waiting]);
 
   async function send(value: string) {
     if (!value.trim() || waiting) return;

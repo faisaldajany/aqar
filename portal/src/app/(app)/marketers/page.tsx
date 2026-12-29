@@ -57,7 +57,7 @@ export default function MarketersPage() {
       <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
         <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required placeholder="05XXXXXXXX" /></label>
-        <label className="f" htmlFor="districts">الأحياء <span className="small muted">مفصولة بفاصلة</span><input id="districts" name="districts" type="text" placeholder="النرجس، الياسمين" /></label>
+        <label className="f" htmlFor="districts">الأحياء<input id="districts" name="districts" type="text" placeholder="النرجس، الياسمين" /></label>
         <div><button className="btn primary">إضافة مسوّق</button></div>
       </form>
       {error && <p className="err" role="alert">{error}</p>}

@@ -218,8 +218,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
       ) : tab === "text" ? (
         <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
           {blocked && <ErrorNote error={blocked} />}
-          <Field name="text" label="نص الإعلان"
-            hint="افتح إعلانك على عقار، وظلّل النص كله من العنوان إلى رقم الترخيص، ثم انسخه والصقه هنا. الصور تضيفها في الخطوة التالية.">
+          <Field name="text" label="نص الإعلان">
             <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا."
               placeholder={"مثال:\nشقة للإيجار في حي النرجس\nالسعر 60,000 ريال سنوياً · المساحة 150 م² · 3 غرف\nرقم ترخيص الإعلان 7200000000\nتاريخ انتهاء الترخيص 1448/10/30"} />
           </Field>
@@ -227,7 +226,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
         </Form>
       ) : (
         <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
-          <Field name="url" label="رابط الإعلان" hint="الرابط الكامل من شريط العنوان في المتصفح. عقار يرفض أحياناً القراءة الآلية، فإن رفض الصق نص الإعلان.">
+          <Field name="url" label="رابط الإعلان">
             <input type="url" dir="ltr" required placeholder="https://sa.aqar.fm/…" data-required="الصق رابط إعلانك على عقار." />
           </Field>
           <Submit busyLabel="جارٍ القراءة…">اقرأ الإعلان</Submit>

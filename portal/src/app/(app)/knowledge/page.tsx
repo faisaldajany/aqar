@@ -80,7 +80,7 @@ export default function KnowledgePage() {
 
       <form className="card" onSubmit={add} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2>أضف معلومة</h2>
-        <label className="f" htmlFor="q">السؤال <span className="small muted">كما يسأله العميل</span>
+        <label className="f" htmlFor="q">السؤال
           <input id="q" ref={question} name="question" maxLength={300} placeholder="مثل: هل تأخذون عمولة من المستأجر؟" required />
         </label>
         <label className="f" htmlFor="a">جواب المكتب

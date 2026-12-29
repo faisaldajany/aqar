@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthPage } from "@/components/AuthPage";
 import { api } from "@/lib/api";
 
 export default function PartnerForgot() {
@@ -18,24 +18,23 @@ export default function PartnerForgot() {
   }
 
   return (
-    <main className="auth">
-      <Link href="/" className="brand authbrand"><Logo size={30} /></Link>
+    <AuthPage langs={false}>
       {sent ? (
-        <div className="card" style={{ maxWidth: 420, display: "flex", flexDirection: "column", gap: 12 }} role="status">
+        <div className="authform" role="status">
           <h1>تحقق من بريدك</h1>
-          <p>إذا كان البريد مسجّلاً لمسوّق في حداء فستصله رسالة فيها رابط لتعيين كلمة المرور، صالح لمدة ساعة.</p>
+          <p>إذا كان البريد مسجلا لمسوق في حداء فستصله رسالة فيها رابط لتعيين كلمة المرور، صالح لمدة ساعة</p>
           <Link className="btn" href="/partner/login">العودة لتسجيل الدخول</Link>
         </div>
       ) : (
-        <form className="card" onSubmit={submit}>
+        <form className="authform" onSubmit={submit}>
           <h1>نسيت كلمة المرور</h1>
-          <label className="f" htmlFor="email">بريدك في بوابة المسوّقين
+          <label className="f" htmlFor="email">بريدك في بوابة المسوقين
             <input id="email" name="email" type="email" autoComplete="email" required />
           </label>
-          <button className="btn primary" disabled={busy}>{busy ? "جارٍ الإرسال…" : "أرسل الرابط"}</button>
+          <button className="btn primary" disabled={busy}>{busy ? "جار الإرسال…" : "أرسل الرابط"}</button>
           <p className="small muted"><Link href="/partner/login">العودة لتسجيل الدخول</Link></p>
         </form>
       )}
-    </main>
+    </AuthPage>
   );
 }

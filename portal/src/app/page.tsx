@@ -1,22 +1,12 @@
 import type { Metadata } from "next";
-import { CompanyLine } from "@/components/CompanyLine";
-import { HOME_HTML } from "./home-html";
-import { HomeInteractions } from "./HomeInteractions";
-import { HOME_STYLE } from "./home-style";
+import { HomePage } from "./home/HomePage";
 
 export const metadata: Metadata = {
   title: "حداء — وكيل لمكاتب العقار",
-  description: "كل رسالة ما ترد عليها، عميل يكلم مكتب ثاني. حداء يرد على عملائك في واتساب 24 ساعة، من عقاراتك أنت، يحجز المعاينة ويسلمك العميل جاهز.",
+  description: "حداء يرد على واتساب مكتبك العقاري 24 ساعة ويحجز المعاينات، ولما يتوفر عقار طلبه عميل من قبل، يطلع لك اسمه وترسله له بضغطة",
   alternates: { languages: { en: "/en" } },
 };
 
 export default function Home() {
-  return (
-    <>
-      <style>{HOME_STYLE}</style>
-      <div id="home" dangerouslySetInnerHTML={{ __html: HOME_HTML }} />
-      <div className="company-bar"><CompanyLine /></div>
-      <HomeInteractions />
-    </>
-  );
+  return <HomePage lang="ar" />;
 }

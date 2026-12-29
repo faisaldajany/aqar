@@ -136,8 +136,8 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
             {Object.entries(ACCESS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select></label>
         {method === "LOCK" && (
-          <label className="f" htmlFor="code">رمز القفل <span className="small muted">اتركه فارغاً لنولّد رمزاً، ثم برمجه في القفل</span>
-            <input id="code" type="text" className="mono" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></label>
+          <label className="f" htmlFor="code">رمز القفل
+            <input id="code" type="text" className="mono" placeholder="نولده إذا تركته فارغ" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></label>
         )}
       </div>
       <p className="small">بعد الموافقة يصل العميل على واتساب: الموقع، والموعد، وطريقة الدخول بصيغة رسالتك في إعداد المواعيد.</p>

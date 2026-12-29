@@ -1,4 +1,6 @@
+import { demoOn } from "./demo";
 import { browserLang } from "./i18n";
+
 /** Where a failed call went, so «أبلغ عن الخطأ» can tell the support team exactly what to look up. */
 export type CallInfo = { requestId?: string; method?: string; path?: string };
 
@@ -51,6 +53,10 @@ export function saudiMobile(raw: string): string | null {
 /** Calls the Spring API through the same-origin /api proxy; the session cookie rides along. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
+  if (demoOn()) {
+    const { demoAnswer } = await import("./demo-office");
+    return await demoAnswer(path, (rest.method ?? "GET").toUpperCase(), json, rest.body) as T;
+  }
   const call: CallInfo = { method: (rest.method ?? "GET").toUpperCase(), path: `/api${path.split("?")[0]}` };
   let res: Response;
   try {

@@ -62,6 +62,7 @@ that value on each pooled connection from `TenantContext` and clears it on retur
 | `WA_VERIFY_TOKEN` | Webhook subscription check |
 | `WA_GRAPH_VERSION` | Graph API version |
 | `BACKEND_URL` | Portal → API proxy target (build time) |
+| `API_ORIGIN` | Portal → API while it renders the public property and owner pages (run time; `setup.sh` sets it). Without it, `BACKEND_URL` |
 | `GEMINI_API_KEY`, `LLM_MODEL` | Agent model (paid tier only) |
 | `AGENT_*_TEMPLATE`, `REPORT_TEMPLATE` | Approved WhatsApp templates for messages outside the 24-hour window |
 | `BILLING_PROVIDER`, `MOYASAR_SECRET_KEY`, `PORTAL_BASE_URL`, `API_BASE_URL`, `VAT_PERCENT` | Subscription payments |

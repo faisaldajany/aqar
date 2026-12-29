@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/Logo";
+import { apiOrigin } from "@/lib/api-origin";
 import s from "./page.module.css";
 
 export const metadata: Metadata = { title: "عقاراتك", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -27,7 +28,7 @@ function sample(): OwnerPage {
 async function read(code: string): Promise<OwnerPage | null> {
   if (code === "demo") return sample();
   if (!/^[a-z0-9]{24}$/.test(code)) return null;
-  const res = await fetch(`${process.env.BACKEND_URL}/api/public/o/${code}`, { cache: "no-store" });
+  const res = await fetch(`${apiOrigin()}/api/public/o/${code}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Owner page: ${res.status}`);
   return res.json();

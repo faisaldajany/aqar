@@ -56,7 +56,8 @@ public class Subscription {
         if (s.paidUntil() != null && s.paidUntil().isAfter(from)) from = s.paidUntil();
         if ("TRIAL".equals(s.status()) && s.trialEndsAt().isAfter(from)) from = s.trialEndsAt();
         jdbc.sql("""
-                update offices set plan = ?, billing_cycle = ?, subscription_status = 'ACTIVE',
+                update offices set plan = ?, billing_cycle = ?,
+                       counted_from = case when subscription_status = 'TRIAL' then now() else counted_from end, subscription_status = 'ACTIVE',
                        paid_until = cast(? as timestamptz) + make_interval(months => ?)""")
                 .params(plan.name(), cycle, Timestamp.from(from), months).update();
     }

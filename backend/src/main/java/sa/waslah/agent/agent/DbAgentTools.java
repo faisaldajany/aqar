@@ -120,6 +120,9 @@ class DbAgentTools implements AgentTools {
         List<String> missing = offers.save(officeId, conversationId, new sa.waslah.agent.listing.PropertyOffers.Details(text(a, "owner_name"),
                 text(a, "purpose"), text(a, "property_type"), text(a, "district"), positive(number(a, "price"), 10), positive(number(a, "area_sqm"), 7),
                 a.path("rooms").asInt(0) > 0 ? a.path("rooms").asInt() : null, text(a, "details")));
+        if (missing == null) {
+            return json.createObjectNode().put("saved", false).put("note", "لا تجمع التفاصيل. استدع handoff_to_marketer الآن واكتب في الملخص ما قاله عن عقاره، وأخبره أن المكتب يتواصل معه.");
+        }
         ObjectNode out = json.createObjectNode().put("saved", true);
         ArrayNode left = out.putArray("still_missing");
         missing.forEach(left::add);

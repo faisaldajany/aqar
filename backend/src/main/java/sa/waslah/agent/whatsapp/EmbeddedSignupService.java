@@ -115,7 +115,7 @@ public class EmbeddedSignupService {
         UUID owner = accounts.officeForPhoneNumberId(phoneNumberId).orElse(null);
         if (officeId.equals(owner)) return;
         if (owner != null) throw ApiException.conflict("number_taken", "هذا الرقم مربوط بمكتب آخر في حداء");
-        PlanLimits.Plan plan = plans.plan();
+        PlanLimits.Plan plan = plans.access().plan();
         if (accounts.count() >= plan.whatsappNumbers) {
             throw ApiException.conflict("number_limit", plan.whatsappNumbers == 1
                     ? "باقة " + plan.arabicName + " فيها رقم واتساب واحد. رق الباقة لتربط أكثر من رقم"

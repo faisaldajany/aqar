@@ -40,10 +40,13 @@ public class MarketerLogins {
     private final PasswordEncoder passwords;
     private final PasswordResetService links;
     private final SessionGuard sessions;
+    private final sa.waslah.agent.billing.PlanLimits plans;
     private final TransactionTemplate tx;
 
     public MarketerLogins(JdbcClient jdbc, MarketerStore marketers, PasswordEncoder passwords, PasswordResetService links,
-                          SessionGuard sessions, TransactionTemplate tx) {
+                          SessionGuard sessions, TransactionTemplate tx,
+            sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
         this.passwords = passwords;
@@ -72,6 +75,7 @@ public class MarketerLogins {
     /** Invites the marketer, or sends the invitation again (to a new address if it changed before they accepted). */
     @PostMapping("/api/marketers/{id}/login")
     List<Map<String, Object>> invite(@PathVariable UUID id, @Valid @RequestBody Invite r) {
+        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.MARKETER_LOGINS);
         UUID office = TenantContext.require();
         MarketerStore.Marketer m = marketers.find(id).filter(MarketerStore.Marketer::active)
                 .orElseThrow(() -> ApiException.notFound("no_marketer", "المسوق غير موجود"));

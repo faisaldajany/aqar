@@ -41,6 +41,7 @@ public class JobsController {
     private final sa.waslah.agent.report.OwnerReports ownerReports;
     private final sa.waslah.agent.listing.PropertyOffers offers;
     private final sa.waslah.agent.rental.Rentals rentals;
+    private final sa.waslah.agent.report.WeeklyRecap recap;
     private final String token;
 
     public JobsController(BookingJobs bookings, LicenseGuardJob licenses, BillingJobs billing, DailyReport reports,
@@ -48,11 +49,12 @@ public class JobsController {
                           sa.waslah.agent.conversation.CustomerOutreach outreach,
                           sa.waslah.agent.conversation.HandoffRouting routing,
                           sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.listing.PropertyOffers offers,
-                          sa.waslah.agent.rental.Rentals rentals,
+                          sa.waslah.agent.rental.Rentals rentals, sa.waslah.agent.report.WeeklyRecap recap,
                           @Value("${waslah.jobs.token:}") String token) {
         this.ownerReports = ownerReports;
         this.offers = offers;
         this.rentals = rentals;
+        this.recap = recap;
         this.outreach = outreach;
         this.routing = routing;
         this.templates = templates;
@@ -83,6 +85,7 @@ public class JobsController {
                 outreach.hourly();                       // new listings to waiting customers too
                 ownerReports.hourly();                   // Sundays: weekly reports to property owners
                 rentals.hourly();                        // rent contracts about to end
+                recap.hourly();                          // Sundays: the week's email to the office
             }
             case "license-guard" -> licenses.daily();    // 06:00 Riyadh
             case "billing" -> billing.daily();           // 07:00 Riyadh

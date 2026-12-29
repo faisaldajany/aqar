@@ -226,7 +226,7 @@ class AgentFlowTest extends IntegrationTest {
     void starterPlanHandsNewConversationsToTheOfficeAtItsLimit() throws Exception {
         // 100 conversations already used this month by another customer.
         TenantContext.run(office, () -> {
-            jdbc.sql("update offices set plan = 'STARTER'").update();
+            jdbc.sql("update offices set plan = 'STARTER', subscription_status = 'ACTIVE'").update();
             UUID contact = jdbc.sql("insert into contacts (office_id, wa_id) values (?, '966500000001') returning id")
                     .param(office).query(UUID.class).single();
             UUID other = jdbc.sql("""

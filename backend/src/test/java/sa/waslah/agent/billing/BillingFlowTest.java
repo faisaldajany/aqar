@@ -152,6 +152,7 @@ class BillingFlowTest extends IntegrationTest {
         LocalDate lastMonth = LocalDate.now(BillingService.RIYADH).withDayOfMonth(1).minusMonths(1);
         Instant mid = lastMonth.plusDays(14).atTime(12, 0).atZone(BillingService.RIYADH).toInstant();
         TenantContext.run(office, () -> {
+            jdbc.sql("update offices set subscription_status = 'ACTIVE'").update();
             UUID conv = jdbc.sql("select id from conversations").query(UUID.class).single();
             jdbc.sql("""
                     insert into agent_sessions (office_id, conversation_id, started_at)

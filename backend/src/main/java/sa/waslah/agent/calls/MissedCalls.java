@@ -58,9 +58,12 @@ public class MissedCalls {
     private final MessagingWindowPolicy window;
     private final Subscription subscription;
     private final BillingProperties billing;
+    private final sa.waslah.agent.billing.PlanLimits plans;
 
     public MissedCalls(JdbcClient jdbc, ConversationStore conversations, WaAccounts accounts, WaTemplates templates,
-                       OutboundMessageService outbound, MessagingWindowPolicy window, Subscription subscription, BillingProperties billing) {
+                       OutboundMessageService outbound, MessagingWindowPolicy window, Subscription subscription, BillingProperties billing,
+            sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.conversations = conversations;
         this.accounts = accounts;
@@ -109,6 +112,7 @@ public class MissedCalls {
     /** Runs as the office. Returns why nothing was sent, or null. */
     String answer(UUID office, String phone) {
         if (!subscription.state().serving(Instant.now())) return "not_serving";
+        if (!plans.has(sa.waslah.agent.billing.PlanLimits.Feature.MISSED_CALLS)) return "not_in_plan";
         // Our own people calling the office are not customers.
         if (jdbc.sql("select exists(select 1 from marketers where wa_phone = :p) or exists(select 1 from offices where owner_phone = :p)")
                 .param("p", phone).query(Boolean.class).single()) return "own_team";
@@ -184,6 +188,7 @@ public class MissedCalls {
     /** Turns it on, or makes a new address (the old one stops working). */
     @PostMapping("/api/missed-calls/address")
     public Map<String, Object> newAddress() {
+        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.MISSED_CALLS);
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);
         jdbc.sql("update offices set missed_call_secret = ?").param(Base64.getUrlEncoder().withoutPadding().encodeToString(b)).update();

@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.common.ApiException;
@@ -50,8 +51,11 @@ public class ListingLinks {
     private final WaAccounts accounts;
     private final BillingProperties billing;
     private final RateLimiter limits;
+    private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public ListingLinks(JdbcClient jdbc, ListingStore listings, WaAccounts accounts, BillingProperties billing, RateLimiter limits) {
+    public ListingLinks(JdbcClient jdbc, ListingStore listings, WaAccounts accounts, BillingProperties billing, RateLimiter limits,
+            sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.listings = listings;
         this.accounts = accounts;
@@ -66,9 +70,9 @@ public class ListingLinks {
         if (!open(l)) throw ApiException.conflict("not_active", "الصفحة للعقار المعروض وترخيصه ساري فقط");
         jdbc.sql("insert into listing_links (code, office_id, listing_id) values (?, ?, ?) on conflict (listing_id) do nothing")
                 .params(code(), TenantContext.require(), id).update();
-        return jdbc.sql("select code, views, clicks from listing_links where listing_id = ? and office_id = ?")
+        return jdbc.sql("select code, views, clicks, scans from listing_links where listing_id = ? and office_id = ?")
                 .params(id, TenantContext.require())
-                .query((rs, n) -> Map.<String, Object>of("url", base() + "/p/" + rs.getString(1), "views", rs.getInt(2), "clicks", rs.getInt(3)))
+                .query((rs, n) -> Map.<String, Object>of("url", base() + "/p/" + rs.getString(1), "views", rs.getInt(2), "clicks", rs.getInt(3), "scans", rs.getInt(4)))
                 .single();
     }
 
@@ -121,10 +125,10 @@ public class ListingLinks {
 
     /** The page says it was opened, once per visit. */
     @PostMapping("/api/public/p/{code}/view")
-    ResponseEntity<Void> view(@PathVariable String code, HttpServletRequest http) {
+    ResponseEntity<Void> view(@PathVariable String code, @RequestParam(required = false) String from, HttpServletRequest http) {
         Link k = find(code);
         if (limits.tryAcquire("page-view:" + k.code() + ":" + ClientIp.hash(http, "page"), 3, Duration.ofHours(1))) {
-            jdbc.sql("update listing_links set views = views + 1 where code = ?").param(k.code()).update();
+            jdbc.sql("update listing_links set views = views + 1, scans = scans + ? where code = ?").params("sign".equals(from) ? 1 : 0, k.code()).update();
         }
         return ResponseEntity.noContent().build();
     }
@@ -141,12 +145,47 @@ public class ListingLinks {
             String number = number();
             if (number == null) throw ApiException.notFound("no_whatsapp", "المكتب لم يربط واتساب بعد");
             String text = "السلام عليكم، أبي تفاصيل " + l.title() + " في " + l.district() + "، ترخيص الإعلان " + l.adLicense();
-            return "https://wa.me/" + number + "?text=" + URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
+            return wa(number, text);
         });
         if (limits.tryAcquire("page-click:" + k.code() + ":" + ClientIp.hash(http, "page"), 3, Duration.ofHours(1))) {
             jdbc.sql("update listing_links set clicks = clicks + 1 where code = ?").param(k.code()).update();
         }
         return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore()).location(URI.create(to)).build();
+    }
+
+    /** For the page of a listing that is no longer on the market: what it was, and whether the office takes requests for another. */
+    @GetMapping("/api/public/p/{code}/gone")
+    Map<String, Object> goneInfo(@PathVariable String code) {
+        Link k = find(code);
+        return TenantContext.call(k.office(), () -> {
+            ListingStore.Listing l = waitable(k);
+            return Map.of("title", l.title(), "district", l.district(), "office", jdbc.sql("select name from offices").query(String.class).single());
+        });
+    }
+
+    /**
+     * «بلغني إذا توفر مثله»: opens WhatsApp with the request written. The customer sends it themselves, so the agent saves
+     * what they want and the office may write to them when one is added.
+     */
+    @GetMapping("/api/public/p/{code}/similar")
+    ResponseEntity<Void> similar(@PathVariable String code) {
+        Link k = find(code);
+        String to = TenantContext.call(k.office(), () -> {
+            ListingStore.Listing l = waitable(k);
+            return wa(number(), "السلام عليكم، أبي " + l.propertyType() + ("RENT".equals(l.purpose()) ? " للإيجار" : " للشراء") + " في " + l.district()
+                    + ". بلغوني إذا توفر عندكم");
+        });
+        return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore()).location(URI.create(to)).build();
+    }
+
+    private ListingStore.Listing waitable(Link k) {
+        boolean suspended = jdbc.sql("select suspended_at is not null from offices").query(Boolean.class).optional().orElse(true);
+        if (suspended || number() == null || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.WAITLIST)) throw gone();
+        return listings.find(k.listing()).filter(l -> !open(l)).orElseThrow(ListingLinks::gone);
+    }
+
+    private static String wa(String number, String text) {
+        return "https://wa.me/" + number + "?text=" + URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private Link find(String code) {

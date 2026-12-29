@@ -83,6 +83,11 @@ public class OutreachController {
         return outreach.setAutoPriceDrops(a.on());
     }
 
+    @GetMapping("/api/listings/price-advice")
+    Map<UUID, Map<String, Object>> priceAdvice() {
+        return outreach.priceAdvice();
+    }
+
     @GetMapping("/api/listings/price-drops")
     Map<UUID, Map<String, Object>> priceDrops() {
         return outreach.priceDropCounts();

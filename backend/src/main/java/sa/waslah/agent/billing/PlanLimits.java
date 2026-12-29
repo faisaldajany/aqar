@@ -5,6 +5,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,63 @@ public class PlanLimits {
         }
     }
 
+    /**
+     * What a plan adds, by the first plan that has it. البداية answers every customer; الأساسي goes back to earlier ones;
+     * النمو runs a team and keeps property owners informed. Reading what an office already has is never blocked, only
+     * adding to it or having Hidaa act on it.
+     */
+    public enum Feature {
+        REACH_OUT(Plan.BASIC, "الرسائل للعملاء السابقين"),
+        MISSED_CALLS(Plan.BASIC, "الرد على المكالمات الفائتة"),
+        OFFERS(Plan.BASIC, "عروض الملاك"),
+        POSTS(Plan.BASIC, "صور النشر الجاهزة"),
+        WAITLIST(Plan.BASIC, "زر «بلغني إذا توفر مثله»"),
+        MARKETER_LOGINS(Plan.GROWTH, "دخول المسوقين"),
+        ROUTING(Plan.GROWTH, "تحويل العميل إذا تأخر المسوق"),
+        OWNER_REPORTS(Plan.GROWTH, "تقارير الملاك وصفحاتهم"),
+        RENTALS(Plan.GROWTH, "تذكيرات عقود الإيجار"),
+        ANALYTICS(Plan.GROWTH, "التحليلات الكاملة"),
+        PRICE_ADVICE(Plan.GROWTH, "مقارنة سعرك بميزانيات العملاء"),
+        COMMISSIONS(Plan.GROWTH, "العمولات");
+
+        public final Plan from;
+        public final String arabicName;
+
+        Feature(Plan from, String arabicName) {
+            this.from = from;
+            this.arabicName = arabicName;
+        }
+    }
+
+    /** What the office may use now: during the free trial, everything النمو has. */
+    public record Access(Plan plan, boolean trial, boolean all) {
+        public boolean has(Feature f) {
+            return all || plan.compareTo(f.from) >= 0;
+        }
+
+        public List<String> features() {
+            return java.util.Arrays.stream(Feature.values()).filter(this::has).map(Enum::name).toList();
+        }
+    }
+
+    public Access access() {
+        return jdbc.sql("select plan, subscription_status = 'TRIAL', full_features from offices")
+                .query((rs, n) -> new Access(rs.getBoolean(2) ? Plan.GROWTH : Plan.valueOf(rs.getString(1)), rs.getBoolean(2), rs.getBoolean(3)))
+                .optional().orElse(new Access(Plan.BASIC, false, false));
+    }
+
+    public boolean has(Feature f) {
+        return access().has(f);
+    }
+
+    /** Refuses with the plan that has it. */
+    public void require(Feature f) {
+        if (!has(f)) {
+            throw new sa.waslah.agent.common.ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "plan_required",
+                    f.arabicName + " في باقة " + f.from.arabicName);
+        }
+    }
+
     public record Current(Plan plan, int marketers, int includedConversations) {
     }
 
@@ -68,10 +126,11 @@ public class PlanLimits {
 
     /** Must run under the office's tenant. */
     public Current current() {
-        Plan p = plan();
+        Plan p = access().plan();
         return new Current(p, p.marketers, p.includedConversations);
     }
 
+    /** The plan the office chose and is billed for. Limits and features go by {@link #access}, which counts the trial. */
     public Plan plan() {
         String p = jdbc.sql("select plan from offices").query(String.class).optional().orElse("BASIC");
         return Plan.valueOf(p);
@@ -98,7 +157,7 @@ public class PlanLimits {
 
     /** STARTER at its allowance: a chat without an open conversation is handed to the office. */
     public boolean mustHandOver(UUID conversationId) {
-        Plan p = plan();
+        Plan p = access().plan();
         if (!p.handsOverAtLimit()) return false;
         return usageThisMonth().conversations() >= p.includedConversations && !hasOpenConversation(conversationId);
     }
@@ -114,9 +173,9 @@ public class PlanLimits {
 
     /** Conversations started from {@code start} (inclusive) to {@code end} (exclusive), Riyadh days. */
     public Usage usageBetween(LocalDate start, LocalDate end) {
-        Plan p = plan();
+        Plan p = access().plan();
         ZonedDateTime from = start.atStartOfDay(RIYADH);
-        int n = jdbc.sql("select count(*) from agent_sessions where started_at >= ? and started_at < ?")
+        int n = jdbc.sql("select count(*) from agent_sessions where started_at >= greatest(?, (select counted_from from offices)) and started_at < ?")
                 .params(Timestamp.from(from.toInstant()), Timestamp.from(end.atStartOfDay(RIYADH).toInstant()))
                 .query(Integer.class).single();
         int over = p.handsOverAtLimit() ? 0 : Math.max(0, n - p.includedConversations);

@@ -77,12 +77,15 @@ public class CustomerOutreach {
     private final WaAccounts accounts;
     private final ConversationStore conversations;
     private final MessagingWindowPolicy window;
+    private final sa.waslah.agent.billing.PlanLimits plans;
     private final sa.waslah.agent.billing.Subscription subscription;
     private final sa.waslah.agent.office.OfficeAlerts alerts;
 
     public CustomerOutreach(JdbcClient jdbc, ListingStore listings, OutboundMessageService outbound, WaTemplates templates,
                             WaAccounts accounts, ConversationStore conversations, MessagingWindowPolicy window,
-                            sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts) {
+                            sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts,
+            sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.subscription = subscription;
         this.alerts = alerts;
         this.jdbc = jdbc;
@@ -149,6 +152,7 @@ public class CustomerOutreach {
 
     /** Sends the listing to these customers (only ones it fits, not told yet, not opted out). */
     public List<Result> send(UUID listingId, List<UUID> conversationIds) {
+        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         if (conversationIds == null || conversationIds.isEmpty()) throw ApiException.badRequest("none", "اختر العملاء أولاً.");
         if (conversationIds.size() > MAX_SEND) throw ApiException.badRequest("too_many", "حتى " + MAX_SEND + " عميل في المرة.");
         ListingStore.Listing l = listings.find(listingId)
@@ -249,6 +253,7 @@ public class CustomerOutreach {
     }
 
     public Map<String, Object> setFollowUpDays(Integer days) {
+        if (days != null) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         if (days != null && (days < 2 || days > 30)) throw ApiException.badRequest("bad_days", "من 2 إلى 30 يوماً.");
         jdbc.sql("update offices set quiet_followup_days = ?").param(days).update();
         return followUpSettings();
@@ -272,7 +277,7 @@ public class CustomerOutreach {
         for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
             try {
                 TenantContext.run(office, () -> {
-                    if (!subscription.state().serving(Instant.now())) return;
+                    if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
                     newListings();
                     priceDrops();
                     checkIns();
@@ -333,6 +338,7 @@ public class CustomerOutreach {
 
     /** Tells the customers who saw it. Returns how many messages went out, and why the others did not. */
     public Map<String, Object> sendPriceDrop(UUID listing) {
+        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         List<Result> results = sendPriceDrop(listing, waitingForPrice(listing).stream().limit(MAX_SEND).toList());
         Map<String, Object> out = new LinkedHashMap<>();
         long sent = results.stream().filter(Result::sent).count();
@@ -403,6 +409,7 @@ public class CustomerOutreach {
     }
 
     public Map<String, Object> setAutoPriceDrops(boolean on) {
+        if (on) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         jdbc.sql("update offices set auto_price_drop_since = case when ? then coalesce(auto_price_drop_since, now()) end").param(on).update();
         return followUpSettings();
     }
@@ -460,6 +467,7 @@ public class CustomerOutreach {
 
     /** Turning it on covers listings added from now, not the ones already there. */
     public Map<String, Object> setAutoListings(boolean on) {
+        if (on) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         jdbc.sql("update offices set auto_new_listing_since = case when ? then coalesce(auto_new_listing_since, now()) end").param(on).update();
         return followUpSettings();
     }
@@ -526,6 +534,49 @@ public class CustomerOutreach {
         return new Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getString(10),
                 in == null ? null : in.toInstant(), rs.getObject(12, UUID.class), alert == null ? null : alert.toInstant());
+    }
+
+    /**
+     * The listing's price against what customers wanting one like it said they can pay (the last 180 days of chats): how
+     * many asked, how many gave a budget, how many of those are under the price, and the middle budget.
+     */
+    public record Advice(int asked, int withBudget, int below, BigDecimal median) {
+    }
+
+    /** Fewer budgets than this say nothing about a price. */
+    static final int ENOUGH = 5;
+
+    /** For every active listing at least {@link #ENOUGH} customers gave a budget for. Without the plan, only how many asked. */
+    public Map<UUID, Map<String, Object>> priceAdvice() {
+        boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.PRICE_ADVICE);
+        List<Candidate> all = candidates();
+        Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
+        for (ListingStore.Listing l : listings.all()) {
+            if (!"ACTIVE".equals(l.status()) || l.price() == null) continue;
+            Advice a = advice(l, all);
+            if (a.withBudget() < ENOUGH) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("asked", a.asked());
+            m.put("withBudget", full ? a.withBudget() : null);
+            m.put("below", full ? a.below() : null);
+            m.put("median", full ? a.median() : null);
+            out.put(l.id(), m);
+        }
+        return out;
+    }
+
+    static Advice advice(ListingStore.Listing l, List<Candidate> all) {
+        // The same customers as for matching, whatever their budget.
+        List<Candidate> want = all.stream().filter(c -> wants(c, l)).toList();
+        List<BigDecimal> budgets = want.stream().map(Candidate::budgetMax).filter(b -> b != null && b.signum() > 0).sorted().toList();
+        int below = (int) budgets.stream().filter(b -> b.compareTo(l.price()) < 0).count();
+        return new Advice(want.size(), budgets.size(), below, budgets.isEmpty() ? null : budgets.get(budgets.size() / 2));
+    }
+
+    /** Same purpose, type and district as the listing. */
+    static boolean wants(Candidate c, ListingStore.Listing l) {
+        return fits(new Candidate(c.conversationId(), c.name(), c.waId(), c.purpose(), c.type(), c.districts(), null, null, null, null,
+                null, null, null), l) != null;
     }
 
     /** Why the listing fits this customer, or null if it does not. */

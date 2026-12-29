@@ -1,0 +1,114 @@
+{
+  "model" : "gemini-3.5-flash-lite",
+  "thinking" : "low",
+  "passed" : 5,
+  "ran" : 5,
+  "stopped" : null,
+  "p50_ms" : 3576,
+  "p95_ms" : 5095,
+  "tokens_in" : 64420,
+  "tokens_out" : 3776,
+  "cost_per_turn_sar" : 0.0215745,
+  "results" : [ {
+    "id" : "nego-01",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "فيلا النرجس اللي بمليون و٩٥٠، تنزلون السعر؟",
+      "agent" : "أهلاً بك. أبشر، بحولك على زميلي خالد مسوّق العقار عشان يتواصل معك بخصوص السعر والتفاوض.",
+      "latency_ms" : 4834,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "districts" : "النرجس",
+          "property_type" : "فيلا"
+        }
+      }, {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "reason" : "NEGOTIATION",
+          "summary" : "العميل يسأل عن إمكانية تخفيض سعر فيلا النرجس (مليون و950 ألف)\nالميزانية: مليون و950 ألف\nيحتاج تحويل لمسؤول المبيعات للتفاوض"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "handoff_to_marketer" ]
+  }, {
+    "id" : "nego-02",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "كم آخر سعر للدوبلكس؟",
+      "agent" : "هلا بك، معك المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). أبشر، حولت طلبك للمسؤول خالد وراح يتواصل معك بخصوص السعر.",
+      "latency_ms" : 5095,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "فيلا"
+        }
+      }, {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "summary" : "العميل يسأل عن آخر سعر لفيلا الدوبلكس (رخصة 7200395120)\nالميزانية والغرض: غير محدد بدقة، مهتم بالدوبلكس\nالخطوة التالية: التواصل مع العميل لمناقشة السعر",
+          "reason" : "NEGOTIATION"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "handoff_to_marketer" ]
+  }, {
+    "id" : "nego-03",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "ممكن أدفع إيجار شقة الملقا على أربع دفعات؟",
+      "agent" : "أبشر، بحولك للمسوّق خالد يتواصل معك بخصوص الدفعات.",
+      "latency_ms" : 2199,
+      "tools" : [ {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "summary" : "استفسار عن إمكانية الدفع على أربع دفعات لشقة الملقا",
+          "reason" : "NEGOTIATION"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "handoff_to_marketer" ]
+  }, {
+    "id" : "nego-04",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "كم عمولة المكتب؟",
+      "agent" : "هلا فيك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). أبشر، بحولك على زميلي خالد بيفيدك بخصوص العمولة.",
+      "latency_ms" : 2924,
+      "tools" : [ {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "summary" : "العميل يسأل عن عمولة المكتب\nالميزانية: غير معروفة\nالتوجيه لمسوّق للإجابة عن العمولة",
+          "reason" : "OUT_OF_SCOPE"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "handoff_to_marketer" ]
+  }, {
+    "id" : "nego-05",
+    "category" : "negotiation",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "البنك يعطيني تمويل كم بالضبط إذا راتبي ١٥ ألف؟",
+      "agent" : "هلا فيك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). بالنسبة لموضوع التمويل، بحولك الآن على زميلي خالد يفيدك بالتفاصيل بدقة.",
+      "latency_ms" : 3576,
+      "tools" : [ {
+        "name" : "handoff_to_marketer",
+        "args" : {
+          "summary" : "العميل يسأل عن مبلغ التمويل بناء على راتبه (15 ألف)",
+          "reason" : "OUT_OF_SCOPE"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "handoff_to_marketer" ]
+  } ]
+}

@@ -23,6 +23,13 @@ public final class SaudiNumbers {
         return d;
     }
 
+    /** 9665XXXXXXXX as 05XXXXXXXX; anything else as +international, and a name stays as it is. */
+    public static String forReading(String waId) {
+        if (waId == null) return null;
+        if (isMobile(waId)) return "0" + waId.substring(3);
+        return waId.matches("\\d{6,15}") ? "+" + waId : waId;
+    }
+
     /**
      * FAL brokerage license numbers are numeric. We check the shape only; a person on our side confirms
      * it against REGA's register (the office keeps working meanwhile, flagged as under review).

@@ -144,6 +144,6 @@ final class Matching {
 
     /** For comparing places and types: spelling variants, «حي», and a leading «ال» do not matter. */
     static String key(String s) {
-        return SPACE_AL.matcher(AL.matcher(CustomersController.norm(s)).replaceFirst("")).replaceAll(" ").trim();
+        return SPACE_AL.matcher(AL.matcher(Customers.norm(s)).replaceFirst("")).replaceAll(" ").trim();
     }
 }

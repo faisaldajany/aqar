@@ -27,7 +27,7 @@ class WorkspaceTest extends IntegrationTest {
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
     @Autowired MarketerStore marketers;
-    @Autowired WorkspaceController workspace;
+    @Autowired Workspace workspace;
     @Autowired ConversationStore conversations;
     @Autowired JdbcClient jdbc;
     @Autowired PrivacyService privacy;
@@ -67,7 +67,7 @@ class WorkspaceTest extends IntegrationTest {
 
     @Test
     void assigningPausesTheAgentAndShowsInHandoffs() {
-        TenantContext.run(office, () -> workspace.assign(conversation, new WorkspaceController.Assign(marketer, null)));
+        TenantContext.run(office, () -> workspace.assign(conversation, new Workspace.Assign(marketer, null)));
         assertThat(TenantContext.call(office, () -> conversations.find(conversation).orElseThrow().agentActive(Instant.now()))).isFalse();
         List<Map<String, Object>> claimed = TenantContext.call(office, () -> workspace.handoffList("CLAIMED"));
         assertThat(claimed).hasSize(1);

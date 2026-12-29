@@ -26,6 +26,7 @@ import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
@@ -111,7 +112,7 @@ public class CustomerOutreach {
             if (why == null) continue;
             boolean already = sent.contains(c.conversationId());
             boolean recent = c.lastAlertAt() != null && c.lastAlertAt().isAfter(now.minus(RECENT_ALERT));
-            Match m = new Match(c.conversationId(), c.name(), CustomersController.phone(c.waId()), need(c), c.budgetMax(),
+            Match m = new Match(c.conversationId(), c.name(), SaudiNumbers.forReading(c.waId()), need(c), c.budgetMax(),
                     Temperature.of(c.purpose(), c.budgetMax(), c.payment(), c.timeline()), why, already,
                     c.lastAlertAt(), window.isOpen(c.lastInboundAt(), now), !already && !recent);
             byRank.computeIfAbsent(rank(m), k -> new ArrayList<>()).add(m);
@@ -383,7 +384,7 @@ public class CustomerOutreach {
             if (!to.isEmpty() && sent == 0) break; // usually the template is not approved yet: try again next hour
             jdbc.sql("update listings set price_alerted_at = now() where id = ?").param(l.id()).update();
             if (sent > 0) {
-                alerts.raise(TenantContext.require(), "PRICE_DROP_SENT", l.id(), "بلغ حداء " + CustomersController.customersAr(sent)
+                alerts.raise(TenantContext.require(), "PRICE_DROP_SENT", l.id(), "بلغ حداء " + Customers.customersAr(sent)
                         + " بنزول سعر «" + l.title() + "»", "price-drop-" + l.id() + "-" + Instant.now().getEpochSecond());
             }
             total += sent;
@@ -456,7 +457,7 @@ public class CustomerOutreach {
             jdbc.sql("update listings set auto_alerted_at = now() where id = ?").param(l.id()).update();
             if (sent > 0) {
                 alerts.raise(TenantContext.require(), "NEW_LISTING_SENT", l.id(),
-                        "أرسل حداء «" + l.title() + "» إلى " + CustomersController.customersAr(sent), "auto-listing-" + l.id());
+                        "أرسل حداء «" + l.title() + "» إلى " + Customers.customersAr(sent), "auto-listing-" + l.id());
             }
             total += sent;
             left -= sent;

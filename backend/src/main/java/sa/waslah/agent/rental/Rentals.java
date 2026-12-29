@@ -13,13 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
@@ -36,7 +30,7 @@ import sa.waslah.agent.whatsapp.WhatsAppSender;
  * Rent contracts: some days before one ends (60 unless the office chose otherwise) the tenant, and the owner if the office
  * gave a number, get one WhatsApp message asking whether to renew. Their answer goes to the office, not to the agent.
  */
-@RestController
+@Service
 public class Rentals {
 
     static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar"));
@@ -129,7 +123,6 @@ public class Rentals {
 
     // ---- The office's page ----
 
-    @GetMapping("/api/rentals")
     Map<String, Object> list() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("templateStatus", templates.status(WaTemplates.Kind.RENEWAL));
@@ -158,8 +151,7 @@ public class Rentals {
         return out;
     }
 
-    @PostMapping("/api/rentals")
-    Map<String, Object> add(@RequestBody Input i) {
+    Map<String, Object> add(Input i) {
         plans.require(PlanLimits.Feature.RENTALS);
         check(i);
         jdbc.sql("""
@@ -171,8 +163,7 @@ public class Rentals {
     }
 
     /** A changed phone or end date starts its reminder over. */
-    @PutMapping("/api/rentals/{id}")
-    Map<String, Object> update(@PathVariable UUID id, @RequestBody Input i) {
+    Map<String, Object> update(UUID id, Input i) {
         plans.require(PlanLimits.Feature.RENTALS);
         check(i);
         int n = jdbc.sql("""
@@ -188,8 +179,7 @@ public class Rentals {
         return list();
     }
 
-    @PostMapping("/api/rentals/{id}/renew")
-    Map<String, Object> renew(@PathVariable UUID id, @RequestBody Renew r) {
+    Map<String, Object> renew(UUID id, Renew r) {
         LocalDate ends = jdbc.sql("select ends_on from rentals where id = ? and ended_at is null").param(id).query(Date.class).optional()
                 .orElseThrow(Rentals::none).toLocalDate();
         LocalDate to = r == null || r.endsOn() == null ? ends.plusYears(1) : r.endsOn();
@@ -200,8 +190,7 @@ public class Rentals {
     }
 
     /** The tenant is leaving, or the office no longer follows it. */
-    @DeleteMapping("/api/rentals/{id}")
-    Map<String, Object> end(@PathVariable UUID id) {
+    Map<String, Object> end(UUID id) {
         if (jdbc.sql("update rentals set ended_at = now() where id = ? and ended_at is null").param(id).update() == 0) throw none();
         return list();
     }

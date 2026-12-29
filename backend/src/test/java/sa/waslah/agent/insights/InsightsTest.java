@@ -25,7 +25,7 @@ class InsightsTest extends IntegrationTest {
     @Autowired AuthService auth;
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
-    @Autowired InsightsController insights;
+    @Autowired Insights insights;
     @Autowired JdbcClient jdbc;
 
     UUID office;
@@ -96,8 +96,8 @@ class InsightsTest extends IntegrationTest {
 
     @Test
     void namesAreMatchedLooselyLikeTheAgentsSearch() {
-        assertThat(InsightsController.norm("حي النرجس")).isEqualTo(InsightsController.norm("نرجس"));
-        assertThat(InsightsController.norm("الملقا")).isEqualTo(InsightsController.norm("ملقا"));
-        assertThat(InsightsController.norm("الروضة")).isEqualTo(InsightsController.norm("الروضه"));
+        assertThat(Insights.norm("حي النرجس")).isEqualTo(Insights.norm("نرجس"));
+        assertThat(Insights.norm("الملقا")).isEqualTo(Insights.norm("ملقا"));
+        assertThat(Insights.norm("الروضة")).isEqualTo(Insights.norm("الروضه"));
     }
 }

@@ -11,13 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
@@ -27,7 +22,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * The office's commission on each deal it closed, and the marketer's share of it. Worked out from the deal's value and the
  * percents until the office writes the real amounts; what is written, or paid, no longer changes with the percents.
  */
-@RestController
+@Service
 public class Commissions {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100"), MAX = new BigDecimal("1000000000");
@@ -49,8 +44,7 @@ public class Commissions {
         this.tx = tx;
     }
 
-    @GetMapping("/api/commissions")
-    Map<String, Object> month(@RequestParam(required = false) String month) {
+    Map<String, Object> month(String month) {
         YearMonth m;
         try {
             m = month == null || month.isBlank() ? YearMonth.now(Riyadh.ZONE) : YearMonth.parse(month);
@@ -114,8 +108,7 @@ public class Commissions {
         return of.multiply(p).divide(HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
-    @PutMapping("/api/commissions/{conversation}")
-    Map<String, Object> edit(@PathVariable UUID conversation, @RequestParam(required = false) String month, @RequestBody Edit e) {
+    Map<String, Object> edit(UUID conversation, String month, Edit e) {
         plans.require(PlanLimits.Feature.COMMISSIONS);
         if (bad(e.commission()) || bad(e.share())) throw ApiException.badRequest("bad_amount", "اكتب المبلغ بالريال");
         if (e.commission() != null && e.share() != null && e.share().compareTo(e.commission()) > 0) {
@@ -138,8 +131,7 @@ public class Commissions {
         return month(month);
     }
 
-    @PutMapping("/api/commissions/rates")
-    Map<String, Object> rates(@RequestParam(required = false) String month, @RequestBody Rates r) {
+    Map<String, Object> rates(String month, Rates r) {
         plans.require(PlanLimits.Feature.COMMISSIONS);
         if (r.office() == null || badPercent(r.office()) || (r.marketers() != null && r.marketers().values().stream().anyMatch(p -> p != null && badPercent(p)))) {
             throw ApiException.badRequest("bad_percent", "النسبة من 0 إلى 100");

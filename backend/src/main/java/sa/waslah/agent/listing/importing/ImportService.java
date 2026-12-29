@@ -208,4 +208,13 @@ public class ImportService {
         m.put(Field.DESCRIPTION, "الوصف");
         return m;
     }
+
+    /** The office would like its ads to come from Aqar by themselves, for when Aqar offers that. */
+    void requestFeed(String aqarProfile) {
+        jdbc.sql("""
+                insert into aqar_feed_requests (office_id, aqar_profile) values (?, ?)
+                on conflict (office_id) do update set aqar_profile = coalesce(excluded.aqar_profile, aqar_feed_requests.aqar_profile)""")
+                .params(TenantContext.require(), aqarProfile)
+                .update();
+    }
 }

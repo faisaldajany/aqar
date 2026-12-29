@@ -5,7 +5,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import sa.waslah.agent.listing.importing.ListingRowParser.Field;
-import sa.waslah.agent.tenant.TenantContext;
 
 @RestController
 @RequestMapping("/api/imports")
@@ -44,12 +42,10 @@ public class ImportController {
 
     private final ImportService imports;
     private final AqarLinkImporter aqar;
-    private final JdbcClient jdbc;
 
-    public ImportController(ImportService imports, AqarLinkImporter aqar, JdbcClient jdbc) {
+    public ImportController(ImportService imports, AqarLinkImporter aqar) {
         this.imports = imports;
         this.aqar = aqar;
-        this.jdbc = jdbc;
     }
 
     /** Reads a public Aqar listing into a draft; the office reviews it and saves via POST /api/listings. */
@@ -69,11 +65,7 @@ public class ImportController {
     /** Records interest in an official Aqar feed (not available yet). */
     @PostMapping("/aqar-feed")
     Map<String, Object> aqarFeed(@RequestBody(required = false) FeedRequest r) {
-        jdbc.sql("""
-                insert into aqar_feed_requests (office_id, aqar_profile) values (?, ?)
-                on conflict (office_id) do update set aqar_profile = coalesce(excluded.aqar_profile, aqar_feed_requests.aqar_profile)""")
-                .params(TenantContext.require(), r == null ? null : r.aqarProfile())
-                .update();
+        imports.requestFeed(r == null ? null : r.aqarProfile());
         return Map.of("requested", true);
     }
 

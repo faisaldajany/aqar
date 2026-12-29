@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
-import sa.waslah.agent.customers.SandboxController;
+import sa.waslah.agent.customers.Sandbox;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
@@ -44,7 +44,7 @@ class AgentFlowTest extends IntegrationTest {
     @Autowired Llm.Client llm;
     @Autowired WhatsAppClient whatsapp;
     @Autowired JdbcClient jdbc;
-    @Autowired SandboxController sandbox;
+    @Autowired Sandbox sandbox;
 
     UUID office;
     String phoneNumberId;
@@ -289,7 +289,7 @@ class AgentFlowTest extends IntegrationTest {
     @Test
     void sandboxChatGetsAgentRepliesWithoutWhatsApp() throws Exception {
         ((ScriptedLlmClient) llm).thenText("هلا بك، أنا المساعد الآلي للمكتب. وش تدور؟");
-        TenantContext.run(office, () -> sandbox.send(new SandboxController.Send("السلام عليكم")));
+        TenantContext.run(office, () -> sandbox.send(new Sandbox.Send("السلام عليكم")));
         String reply = await(() -> TenantContext.call(office, () -> jdbc.sql("""
                 select m.body from messages m join conversations c on c.id = m.conversation_id
                 join contacts k on k.id = c.contact_id where k.wa_id = 'sandbox' and m.sender = 'AGENT'""")

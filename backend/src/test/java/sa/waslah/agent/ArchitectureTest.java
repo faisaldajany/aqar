@@ -55,4 +55,24 @@ class ArchitectureTest {
         }
         assertThat(wrong).as("let the lower package declare an interface, as billing.Referrals and conversation.IncomingText do").isEmpty();
     }
+
+    @Test
+    void theWebLayerRunsNoSql() throws IOException {
+        List<String> wrong = new ArrayList<>();
+        for (Path p : sources()) {
+            String s = Files.readString(p);
+            if (s.contains("@RestController") && s.contains("JdbcClient")) wrong.add(p.getFileName().toString());
+        }
+        assertThat(wrong).as("a controller names the address and hands over; the class behind it does the work").isEmpty();
+    }
+
+    @Test
+    void theRestKnowsNothingOfTheWeb() throws IOException {
+        List<String> wrong = new ArrayList<>();
+        for (Path p : sources()) {
+            String s = Files.readString(p);
+            if (s.contains("@Service") && (s.contains("jakarta.servlet") || s.contains("http.ResponseEntity"))) wrong.add(p.getFileName().toString());
+        }
+        assertThat(wrong).as("take what is needed from the request in the controller, and build the response there").isEmpty();
+    }
 }

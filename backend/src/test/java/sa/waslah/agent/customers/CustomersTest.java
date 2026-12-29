@@ -28,7 +28,7 @@ class CustomersTest extends IntegrationTest {
     @Autowired AuthService auth;
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
-    @Autowired CustomersController customers;
+    @Autowired Customers customers;
     @Autowired JdbcClient jdbc;
 
     UUID office;
@@ -65,8 +65,8 @@ class CustomersTest extends IntegrationTest {
     }
 
     @SuppressWarnings("unchecked")
-    List<CustomersController.Customer> list(String q, Temperature temperature, String district, String stage) {
-        return (List<CustomersController.Customer>) as(() -> customers.list(q, temperature, null, null, district, null, null, null, stage))
+    List<Customers.Customer> list(String q, Temperature temperature, String district, String stage) {
+        return (List<Customers.Customer>) as(() -> customers.list(q, temperature, null, null, district, null, null, null, stage))
                 .get("customers");
     }
 
@@ -83,19 +83,19 @@ class CustomersTest extends IntegrationTest {
             jdbc.sql("insert into conversations (id, office_id, contact_id) values (?, ?, ?)").params(UUID.randomUUID(), office, contact).update();
         });
 
-        List<CustomersController.Customer> all = list(null, null, null, null);
+        List<Customers.Customer> all = list(null, null, null, null);
         assertThat(all).hasSize(2);
-        CustomersController.Customer khalid = all.stream().filter(c -> c.conversationId().equals(a)).findFirst().orElseThrow();
+        Customers.Customer khalid = all.stream().filter(c -> c.conversationId().equals(a)).findFirst().orElseThrow();
         assertThat(khalid.name()).isEqualTo("أبو خالد");
         assertThat(khalid.phone()).isEqualTo("0551112233");
         assertThat(khalid.temperature()).isEqualTo(Temperature.HOT);
         assertThat(khalid.stage()).isEqualTo("NEW");
 
         // Filters: seriousness, a district spelled without «ال», a phone typed in Arabic digits, a name.
-        assertThat(list(null, Temperature.HOT, null, null)).extracting(CustomersController.Customer::conversationId).containsExactly(a);
-        assertThat(list(null, null, "ملقا", null)).extracting(CustomersController.Customer::conversationId).containsExactly(a);
-        assertThat(list("٠٥٥٤٤٤٥٥٦٦", null, null, null)).extracting(CustomersController.Customer::conversationId).containsExactly(b);
-        assertThat(list("ساره", null, null, null)).extracting(CustomersController.Customer::conversationId).containsExactly(b);
+        assertThat(list(null, Temperature.HOT, null, null)).extracting(Customers.Customer::conversationId).containsExactly(a);
+        assertThat(list(null, null, "ملقا", null)).extracting(Customers.Customer::conversationId).containsExactly(a);
+        assertThat(list("٠٥٥٤٤٤٥٥٦٦", null, null, null)).extracting(Customers.Customer::conversationId).containsExactly(b);
+        assertThat(list("ساره", null, null, null)).extracting(Customers.Customer::conversationId).containsExactly(b);
     }
 
     @Test
@@ -106,16 +106,16 @@ class CustomersTest extends IntegrationTest {
         TenantContext.run(office, () -> jdbc.sql("""
                 insert into messages (office_id, conversation_id, direction, sender, type, body)
                 values (?, ?, 'OUT', 'HUMAN', 'text', 'أهلاً')""").params(office, a).update());
-        CustomersController.Customer ca = list(null, null, null, "CONTACTED").get(0);
+        Customers.Customer ca = list(null, null, null, "CONTACTED").get(0);
         assertThat(ca.conversationId()).isEqualTo(a);
         assertThat(ca.stageAuto()).isTrue();
 
         // The office closes the deal with its value; the other one did not go through.
-        CustomersController.Customer won = as(() -> customers.setStage(a, new CustomersController.StageChange("WON", new BigDecimal("1850000"), "x")));
+        Customers.Customer won = as(() -> customers.setStage(a, new Customers.StageChange("WON", new BigDecimal("1850000"), "x")));
         assertThat(won.stage()).isEqualTo("WON");
         assertThat(won.dealValue()).isEqualByComparingTo("1850000");
         assertThat(won.lostReason()).isNull();
-        CustomersController.Customer lost = as(() -> customers.setStage(b, new CustomersController.StageChange("LOST", new BigDecimal("5"), "اشترى من مكتب آخر")));
+        Customers.Customer lost = as(() -> customers.setStage(b, new Customers.StageChange("LOST", new BigDecimal("5"), "اشترى من مكتب آخر")));
         assertThat(lost.dealValue()).isNull();
         assertThat(lost.lostReason()).isEqualTo("اشترى من مكتب آخر");
 
@@ -131,9 +131,9 @@ class CustomersTest extends IntegrationTest {
         assertThat(tabs.get("WON")).isEqualTo(1);
         assertThat(tabs.get("LOST")).isEqualTo(1);
 
-        assertThatThrownBy(() -> as(() -> customers.setStage(a, new CustomersController.StageChange("MAYBE", null, null))))
+        assertThatThrownBy(() -> as(() -> customers.setStage(a, new Customers.StageChange("MAYBE", null, null))))
                 .isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> as(() -> customers.setStage(UUID.randomUUID(), new CustomersController.StageChange("WON", null, null))))
+        assertThatThrownBy(() -> as(() -> customers.setStage(UUID.randomUUID(), new Customers.StageChange("WON", null, null))))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -141,7 +141,7 @@ class CustomersTest extends IntegrationTest {
     void exportOpensInExcelAndCannotRunFormulas() throws Exception {
         UUID a = customer("966551119999", "=HYPERLINK(\\\"http://x\\\")");
         lead(a, "SALE", "أرض", "الرمال", 900_000, "FINANCE", null);
-        byte[] csv = as(() -> customers.export(null, null, null, null, null, null, null, null, null)).getBody();
+        byte[] csv = as(() -> customers.export(null, null, null, null, null, null, null, null, null)).bytes();
         String text = new String(csv, StandardCharsets.UTF_8);
         assertThat(text).startsWith("﻿\"الاسم\"");
         assertThat(text).contains("\"'=HYPERLINK").contains("‎0551119999").contains("\"تمويل\"").contains("\"شراء\"");

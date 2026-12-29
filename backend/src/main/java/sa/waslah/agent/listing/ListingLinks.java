@@ -1,6 +1,5 @@
 package sa.waslah.agent.listing;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -12,21 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
-import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
@@ -36,7 +25,7 @@ import sa.waslah.agent.whatsapp.WaAccounts;
  * a button that opens WhatsApp with the office. It shows only what an ad would, and only while the listing is on the
  * market with a valid ad license. Whoever it belongs to (owner, marketer, access notes) is never on it.
  */
-@RestController
+@Service
 public class ListingLinks {
 
     private static final String ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -64,8 +53,7 @@ public class ListingLinks {
     }
 
     /** The listing's link, made the first time it is asked for. */
-    @PostMapping("/api/listings/{id}/link")
-    Map<String, Object> link(@PathVariable UUID id) {
+    Map<String, Object> link(UUID id) {
         ListingStore.Listing l = listings.find(id).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
         if (!open(l)) throw ApiException.conflict("not_active", "الصفحة للعقار المعروض وترخيصه ساري فقط");
         jdbc.sql("insert into listing_links (code, office_id, listing_id) values (?, ?, ?) on conflict (listing_id) do nothing")
@@ -76,8 +64,7 @@ public class ListingLinks {
                 .single();
     }
 
-    @GetMapping("/api/public/p/{code}")
-    Map<String, Object> page(@PathVariable String code) {
+    Map<String, Object> page(String code) {
         Link k = find(code);
         return TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = available(k);
@@ -115,31 +102,25 @@ public class ListingLinks {
         });
     }
 
-    @GetMapping("/api/public/p/{code}/photos/{photo}")
-    ResponseEntity<byte[]> photo(@PathVariable String code, @PathVariable UUID photo) {
+    ListingStore.Photo photo(String code, UUID photo) {
         Link k = find(code);
-        ListingStore.Photo p = TenantContext.call(k.office(), () -> listings.photo(available(k).id(), photo)
+        return TenantContext.call(k.office(), () -> listings.photo(available(k).id(), photo)
                 .orElseThrow(() -> ApiException.notFound("no_photo", "الصورة غير موجودة")));
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())
-                .contentType(MediaType.parseMediaType(p.contentType())).body(p.bytes());
     }
 
-    /** The page says it was opened, once per visit. */
-    @PostMapping("/api/public/p/{code}/view")
-    ResponseEntity<Void> view(@PathVariable String code, @RequestParam(required = false) String from, HttpServletRequest http) {
+    /** The page says it was opened, once per visit. @param visitor the same for one visitor, and nothing about who it is */
+    void view(String code, String from, String visitor) {
         Link k = find(code);
-        if (limits.tryAcquire("page-view:" + k.code() + ":" + ClientIp.hash(http, "page"), 3, Duration.ofHours(1))) {
+        if (limits.tryAcquire("page-view:" + k.code() + ":" + visitor, 3, Duration.ofHours(1))) {
             jdbc.sql("update listing_links set views = views + 1, scans = scans + ? where code = ?").params("sign".equals(from) ? 1 : 0, k.code()).update();
         }
-        return ResponseEntity.noContent().build();
     }
 
     /**
      * Opens WhatsApp with the office and a first message written. The ad license number in it is how the agent knows which
      * property they came for.
      */
-    @GetMapping("/api/public/p/{code}/whatsapp")
-    ResponseEntity<Void> whatsapp(@PathVariable String code, HttpServletRequest http) {
+    URI whatsapp(String code, String visitor) {
         Link k = find(code);
         String to = TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = available(k);
@@ -148,15 +129,14 @@ public class ListingLinks {
             String text = "السلام عليكم، أبي تفاصيل " + l.title() + " في " + l.district() + "، ترخيص الإعلان " + l.adLicense();
             return wa(number, text);
         });
-        if (limits.tryAcquire("page-click:" + k.code() + ":" + ClientIp.hash(http, "page"), 3, Duration.ofHours(1))) {
+        if (limits.tryAcquire("page-click:" + k.code() + ":" + visitor, 3, Duration.ofHours(1))) {
             jdbc.sql("update listing_links set clicks = clicks + 1 where code = ?").param(k.code()).update();
         }
-        return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore()).location(URI.create(to)).build();
+        return URI.create(to);
     }
 
     /** For the page of a listing that is no longer on the market: what it was, and whether the office takes requests for another. */
-    @GetMapping("/api/public/p/{code}/gone")
-    Map<String, Object> goneInfo(@PathVariable String code) {
+    Map<String, Object> goneInfo(String code) {
         Link k = find(code);
         return TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = waitable(k);
@@ -168,15 +148,14 @@ public class ListingLinks {
      * «بلغني إذا توفر مثله»: opens WhatsApp with the request written. The customer sends it themselves, so the agent saves
      * what they want and the office may write to them when one is added.
      */
-    @GetMapping("/api/public/p/{code}/similar")
-    ResponseEntity<Void> similar(@PathVariable String code) {
+    URI similar(String code) {
         Link k = find(code);
         String to = TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = waitable(k);
             return wa(number(), "السلام عليكم، أبي " + l.propertyType() + ("RENT".equals(l.purpose()) ? " للإيجار" : " للشراء") + " في " + l.district()
                     + ". بلغوني إذا توفر عندكم");
         });
-        return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore()).location(URI.create(to)).build();
+        return URI.create(to);
     }
 
     private ListingStore.Listing waitable(Link k) {

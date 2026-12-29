@@ -16,13 +16,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
@@ -40,7 +34,7 @@ import sa.waslah.agent.whatsapp.WhatsAppSender;
  * address can make the office message a number, so it can be replaced, only Saudi mobiles are messaged, each at most once a
  * day, and at most 50 a day in all.
  */
-@RestController
+@Service
 public class MissedCalls {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -65,8 +59,7 @@ public class MissedCalls {
     }
 
     /** From the phone: the caller's number as a "phone" field, or anywhere in the body. */
-    @PostMapping("/api/public/missed-call/{key}")
-    Map<String, Object> report(@PathVariable String key, @RequestParam(required = false) String phone, @RequestBody(required = false) String body) {
+    Map<String, Object> report(String key, String phone, String body) {
         UUID office = office(key);
         return TenantContext.call(office, () -> {
             String secret = jdbc.sql("select missed_call_secret from offices where missed_call_secret is not null").query(String.class).optional().orElse("");
@@ -135,7 +128,6 @@ public class MissedCalls {
 
     // ---- The office's settings ----
 
-    @GetMapping("/api/missed-calls")
     Map<String, Object> settings() {
         Map<String, Object> out = new LinkedHashMap<>();
         String secret = jdbc.sql("select missed_call_secret from offices where missed_call_secret is not null").query(String.class).optional().orElse(null);
@@ -154,7 +146,6 @@ public class MissedCalls {
     }
 
     /** Turns it on, or makes a new address (the old one stops working). */
-    @PostMapping("/api/missed-calls/address")
     public Map<String, Object> newAddress() {
         plans.require(PlanLimits.Feature.MISSED_CALLS);
         byte[] b = new byte[18];
@@ -163,7 +154,6 @@ public class MissedCalls {
         return settings();
     }
 
-    @DeleteMapping("/api/missed-calls/address")
     Map<String, Object> off() {
         jdbc.sql("update offices set missed_call_secret = null").update();
         return settings();

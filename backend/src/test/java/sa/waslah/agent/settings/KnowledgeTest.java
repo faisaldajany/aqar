@@ -28,7 +28,7 @@ class KnowledgeTest extends IntegrationTest {
     @Autowired AuthService auth;
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
-    @Autowired AgentKnowledgeController knowledge;
+    @Autowired AgentKnowledge knowledge;
     @Autowired JdbcClient jdbc;
 
     UUID office;
@@ -60,8 +60,8 @@ class KnowledgeTest extends IntegrationTest {
 
     @Test
     void theOfficeTeachesTheAgent() {
-        assertThatThrownBy(() -> as(() -> knowledge.addFact(new AgentKnowledgeController.NewFact("س", "")))).isInstanceOf(ApiException.class);
-        List<Map<String, Object>> facts = as(() -> knowledge.addFact(new AgentKnowledgeController.NewFact(
+        assertThatThrownBy(() -> as(() -> knowledge.addFact(new AgentKnowledge.NewFact("س", "")))).isInstanceOf(ApiException.class);
+        List<Map<String, Object>> facts = as(() -> knowledge.addFact(new AgentKnowledge.NewFact(
                 "متى دوام المكتب؟", "من الأحد إلى الخميس، 9 صباحاً إلى 10 مساءً")));
         assertThat(facts).hasSize(1);
 

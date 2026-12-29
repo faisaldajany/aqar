@@ -3,8 +3,7 @@ package sa.waslah.agent.insights;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.customers.CustomerOutreach;
 
@@ -12,7 +11,7 @@ import sa.waslah.agent.customers.CustomerOutreach;
  * The one thing on the dashboard the next plan would do something about, from the office's own numbers, or nothing when
  * there is none. Never a made-up figure, never during the trial (it has everything), and never a countdown.
  */
-@RestController
+@Service
 public class UpgradeSignal {
 
     private final PlanLimits plans;
@@ -25,7 +24,6 @@ public class UpgradeSignal {
         this.jdbc = jdbc;
     }
 
-    @GetMapping("/api/upgrade-signal")
     Map<String, Object> signal() {
         PlanLimits.Access a = plans.access();
         Map<String, Object> out = new LinkedHashMap<>();

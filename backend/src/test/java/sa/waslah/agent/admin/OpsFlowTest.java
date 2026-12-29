@@ -17,9 +17,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import sa.waslah.agent.IntegrationTest;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.config.WaslahProperties;
@@ -37,7 +37,7 @@ class OpsFlowTest extends IntegrationTest {
     @Autowired JwtDecoder jwtDecoder;
     @Autowired WaslahProperties props;
     @Autowired RateLimiter limits;
-    @Autowired OpsReportsController reports;
+    @Autowired BusinessReports reports;
 
     String email;
     String officeCookie;

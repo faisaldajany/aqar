@@ -25,7 +25,7 @@ class AnalyticsTest extends IntegrationTest {
     @Autowired AuthService auth;
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
-    @Autowired AnalyticsController analytics;
+    @Autowired Analytics analytics;
     @Autowired JdbcClient jdbc;
 
     UUID office;

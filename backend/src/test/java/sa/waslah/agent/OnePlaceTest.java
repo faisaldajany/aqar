@@ -45,4 +45,20 @@ class OnePlaceTest {
     void alertingAMarketer() throws IOException {
         assertThat(filesWith("Kind.HANDOFF")).as("use WhatsAppSender.toMarketer").containsExactly("WhatsAppSender.java");
     }
+
+    @Test
+    void startingAMessage() throws IOException {
+        assertThat(filesWith(".sendTemplate(")).as("use WhatsAppSender").containsExactly("WhatsAppSender.java");
+    }
+
+    @Test
+    void theOperatorDoorAndItsLog() throws IOException {
+        assertThat(filesWith("ops.require(")).as("OpsGate asks for every address under /api/ops").containsExactly("OpsGate.java");
+        assertThat(filesWith("insert into ops_audit")).as("use OpsAudit.record").containsExactly("OpsAudit.java");
+    }
+
+    @Test
+    void theShapeOfANumber() throws IOException {
+        assertThat(filesWith("9665\\\\d")).as("use SaudiNumbers").containsExactly("SaudiNumbers.java");
+    }
 }

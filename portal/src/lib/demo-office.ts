@@ -4,7 +4,7 @@ import street from "@/assets/demo-street.jpg";
 import villa from "@/assets/villa.jpg";
 import {
   ApiError, latinDigits, saudiMobile, type Alert, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
-  type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type Me, type Message, type OfficeSettings, type Plan,
+  type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
 
 /**
@@ -204,7 +204,7 @@ function build() {
   ];
 
   const plans: Plan[] = ([["STARTER", "البداية", 199, 1990, 100, 1, null], ["BASIC", "الأساسي", 499, 4990, 500, 1, 0.5], ["GROWTH", "النمو", 999, 9990, 2000, 5, 0.5]] as const)
-    .map(([id, name, monthlySar, annualSar, includedConversations, m, overageSar]) => ({ id, name, monthlySar, annualSar, includedConversations, marketers: m, whatsappNumbers: 1, overageSar, discountedMonthlySar: null, discountedAnnualSar: null }));
+    .map(([id, name, monthlySar, annualSar, includedConversations, m, overageSar]) => ({ id, name, monthlySar, annualSar, includedConversations, marketers: m, whatsappNumbers: id === "GROWTH" ? 5 : 1, overageSar, discountedMonthlySar: null, discountedAnnualSar: null }));
 
   return {
     now, marketers, numbers, listings, people, threads, bookings, handoffs, alerts, facts, gaps, msg, showing, plans,
@@ -227,7 +227,8 @@ function build() {
       { id: "r3", title: "مكتب في العليا", tenantName: "شركة رواد", tenantPhone: "966500000504", ownerName: "أبو ريان", ownerPhone: "966500000505", endsOn: riyadhDate(now + 214 * DAY), annualRent: 120_000, remindDays: 90,
         tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
     ] as Rental[],
-    missedCalls: true,
+    missedCalls: true, recap: true, officePercent: 2.5, shares: { m1: 40, m2: 40, m3: 35 } as Record<string, number | null>,
+    edits: new Map<string, { marketerId: string | null; commission: number | null; share: number | null; paid: boolean }>(),
     owners: new Map<string, { name: string | null; phone: string | null; weekly: boolean; last: ListingOwner["last"] }>([
       ["1", { name: "أبو سعد", phone: "966500000301", weekly: true, last: { status: "SENT", error: null, at: iso(now - ((new Date(now).getDay() || 7) * DAY)) } }],
     ]),
@@ -527,10 +528,12 @@ function found<T>(x: T | undefined): T {
 const listing = (id: string) => found(office().listings.find((l) => l.id === id));
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
+const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS"];
+
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
     const d = office();
-    return { user: { id: "demo", email: "demo@example.com", fullName: "فهد", role: "OWNER", emailVerified: true }, office: { id: "demo", name: d.office.name, falLicense: d.office.falLicense, status: "ACTIVE" },
+    return { plan: { id: "GROWTH", name: "النمو", trial: false, features: ALL }, user: { id: "demo", email: "demo@example.com", fullName: "فهد", role: "OWNER", emailVerified: true }, office: { id: "demo", name: d.office.name, falLicense: d.office.falLicense, status: "ACTIVE" },
       whatsapp: { connected: true, displayPhone: "+966 50 000 0100", verifiedName: d.office.name, coexistence: true, status: "connected", numbers: d.numbers.length } };
   }],
   // dashboard
@@ -624,7 +627,19 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   }],
   ["GET", /^\/listings\/price-drops$/, () => Object.fromEntries([...office().drops].map(([id, d]) => [id, { was: d.was, waiting: d.told ? 0 : 7 }]))],
   ["POST", /^\/listings\/([^/]+)\/price-drop\/send$/, ({ id }) => { found(office().drops.get(id)).told = true; return { sent: 7, failed: 0, error: null }; }],
-  ["POST", /^\/listings\/([^/]+)\/link$/, () => ({ url: `${window.location.origin}/p/demo`, views: 184, clicks: 23 })],
+  ["POST", /^\/listings\/([^/]+)\/link$/, () => ({ url: `${window.location.origin}/p/demo`, views: 184, clicks: 23, scans: 57 })],
+  ["GET", /^\/listings\/((?!interest$|matches$|price-)[^/]+)$/, ({ id }) => listing(id)],
+  ["GET", /^\/listings\/price-advice$/, () => Object.fromEntries(office().listings.filter((l) => l.status === "ACTIVE").flatMap((l) => {
+    const b = office().people.filter((c) => c.propertyType === l.propertyType && c.districts === l.district && c.purpose === l.purpose).map((c) => c.budgetMax).sort((x, y) => x - y);
+    return b.length < 5 ? [] : [[l.id, { asked: b.length + 2, withBudget: b.length, below: b.filter((x) => x < l.price).length, median: b[Math.floor(b.length / 2)] }]];
+  }))],
+  ["POST", /^\/listings\/([^/]+)\/owner\/link$/, () => ({ url: `${window.location.origin}/o/demo`, lastViewedAt: iso(Date.now() - 5 * HOUR) })],
+  ["GET", /^\/upgrade-signal$/, () => ({ kind: null })],
+  ["GET", /^\/recap$/, () => recap()],
+  ["PUT", /^\/recap$/, ({ b }) => { office().recap = b.enabled === true; return recap(); }],
+  ["GET", /^\/commissions$/, ({ q }) => commissions(q.get("month"))],
+  ["PUT", /^\/commissions\/rates$/, ({ b, q }) => { const d = office(); d.officePercent = Number(b.office); Object.assign(d.shares, b.marketers); return commissions(q.get("month")); }],
+  ["PUT", /^\/commissions\/([^/]+)$/, ({ id, b, q }) => { office().edits.set(id, b as { marketerId: string | null; commission: number | null; share: number | null; paid: boolean }); return commissions(q.get("month")); }],
   ["GET", /^\/offers$/, () => office().offers],
   ["POST", /^\/offers\/([^/]+)\/accept$/, ({ id, b }) => {
     const o = found(office().offers.find((x) => x.id === id));
@@ -767,6 +782,23 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
 const followUps = (): FollowUpState => ({ days: office().followUp, sentLast30Days: 23, templateStatus: "APPROVED", autoListings: office().autoListings, listingsSentLast30Days: 41, listingTemplateStatus: "APPROVED", autoPriceDrops: office().autoPriceDrops, priceTemplateStatus: "APPROVED" });
 const rentalPage = (): RentalPage => ({ templateStatus: "APPROVED", rentals: [...office().rentals].sort((a, b) => a.endsOn.localeCompare(b.endsOn)) });
 const missedCalls = (): MissedCallState => ({ url: office().missedCalls ? "https://hidaaco.com/api/public/missed-call/demo" : null, sentLast30Days: 38, last: { sent: true, error: null, at: iso(Date.now() - 2 * HOUR) }, templateStatus: "APPROVED" });
+
+function recap() {
+  const w = insights(7).totals;
+  return { enabled: office().recap, recap: { days: 7, answered: w.inquiries, afterHours: Math.round(w.inquiries * 0.31), viewings: w.bookings, voiceNotes: 9, reachedOut: 34, cameBack: 12, missedCalls: 8, offers: 2 } };
+}
+
+function commissions(month: string | null): CommissionMonth {
+  const d = office(), m = month ?? riyadhDate(Date.now()).slice(0, 7), pct = (v: number, p: number) => Math.round(v * p) / 100;
+  return {
+    month: m, officePercent: d.officePercent, marketers: d.marketers.map((x) => ({ id: x.id, name: x.name, percent: d.shares[x.id] ?? null, active: true })),
+    deals: d.people.filter((c) => c.stage === "WON" && c.stageAt && riyadhDate(new Date(c.stageAt).getTime()).startsWith(m)).map((c) => {
+      const e = d.edits.get(c.conversationId), marketerId = e ? e.marketerId : c.marketerId, commission = e?.commission ?? (c.dealValue == null ? null : pct(c.dealValue, d.officePercent));
+      const p = marketerId ? d.shares[marketerId] : null;
+      return { conversationId: c.conversationId, customer: c.name, value: c.dealValue, at: c.stageAt, marketerId, commission, share: e?.share ?? (commission != null && p != null ? pct(commission, p) : null), written: !!e, paid: e?.paid ?? false };
+    }),
+  };
+}
 
 function ownerOf(id: string): ListingOwner {
   const o = office().owners.get(id) ?? { name: null, phone: null, weekly: false, last: null }, l = listing(id);

@@ -15,6 +15,13 @@ const SAMPLE: PublicListing = {
   photos: [villa.src, front.src, gate.src], office: "مكتب الأفق العقاري", falLicense: "1200000000", whatsapp: true,
 };
 
+/** What a listing that is off the market was, when the office takes requests for another like it. */
+export async function readGone(code: string): Promise<{ title: string; district: string; office: string } | null> {
+  if (!/^[a-z0-9]{6,20}$/.test(code)) return null;
+  const res = await fetch(`${process.env.BACKEND_URL}/api/public/p/${code}/gone`, { cache: "no-store" });
+  return res.ok ? res.json() : null;
+}
+
 /** Read by the server while it renders. Null when the listing is no longer on the market. */
 export async function readListing(code: string): Promise<PublicListing | null> {
   if (code === "demo") return SAMPLE;

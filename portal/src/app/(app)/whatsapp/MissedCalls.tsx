@@ -1,15 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../session";
 import { api, ApiError, timeAgoAr, type MissedCallState } from "@/lib/api";
 
 /** A WhatsApp message to whoever called the office and got no answer; the office's phone reports the call to an address. */
 export function MissedCalls() {
+  const has = useHas("MISSED_CALLS");
   const [s, setS] = useState<MissedCallState | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   useEffect(() => { api<MissedCallState>("/missed-calls").then(setS).catch(() => undefined); }, []);
+  if (!has) return <Upgrade feature="MISSED_CALLS" />;
   if (!s) return null;
 
   async function run(method: "POST" | "DELETE") {

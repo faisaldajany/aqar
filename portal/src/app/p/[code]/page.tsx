@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { LogoMark } from "@/components/Logo";
-import { readListing } from "./data";
+import { readGone, readListing } from "./data";
 import { Gallery } from "./Gallery";
 import { Viewed } from "./Viewed";
 import s from "./page.module.css";
@@ -27,6 +27,16 @@ export default async function ListingPage({ params }: Props) {
   const { code } = await params;
   const l = await listing(code);
   if (!l) {
+    const was = await readGone(code);
+    if (was) {
+      return (
+        <div className={s.ground} lang="ar" dir="rtl"><main className={s.gone}>
+          <h1>{`${was.title} في ${was.district} لم يعد معروضا`}</h1>
+          <p>{`راسل ${was.office}، وإذا توفر عندهم مثله يبلغونك على واتساب`}</p>
+          <a className={s.cta} href={`/api/public/p/${code}/similar`} rel="nofollow">بلغني إذا توفر مثله</a>
+        </main></div>
+      );
+    }
     return (
       <div className={s.ground} lang="ar" dir="rtl"><main className={s.gone}>
         <h1>هذا العقار لم يعد معروضا</h1>

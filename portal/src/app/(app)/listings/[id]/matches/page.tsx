@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../../../session";
 import { api, ApiError, customersAr, fmt } from "@/lib/api";
 
 type Match = {
@@ -21,6 +23,7 @@ const TEMP: Record<Match["temperature"], [string, string]> = { HOT: ["جاد", "
 /** Customers a listing fits, picked and messaged in one go. */
 export default function ListingMatches() {
   const { id } = useParams<{ id: string }>();
+  const reach = useHas("REACH_OUT");
   const [data, setData] = useState<Data | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -109,7 +112,7 @@ export default function ListingMatches() {
               );
             })}
           </ul>
-          <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {!reach ? <Upgrade feature="REACH_OUT" fact={`${customersAr(data.matches.length)} طلبوا مثل هذا العقار`} /> : <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="row">
               <button className="btn primary" disabled={busy || picked.size === 0} onClick={() => void send()}>
                 {busy ? "جارٍ الإرسال…" : `أرسل إلى ${customersAr(picked.size)}`}
@@ -121,7 +124,7 @@ export default function ListingMatches() {
               {outside > 0 ? ` (${outside} من المختارين)` : ""}، وتُحسب رسالة تسويقية على حساب واتساب للمكتب. من يرد «إيقاف» لا تصله رسائل أخرى.
             </p>
             {error && <p className="err" role="alert">{error}</p>}
-          </div>
+          </div>}
         </>
       )}
     </>

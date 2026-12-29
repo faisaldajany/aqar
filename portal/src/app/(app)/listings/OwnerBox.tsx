@@ -1,13 +1,17 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError, riyadhDay, saudiMobile, type ListingOwner } from "@/lib/api";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../session";
+import { api, ApiError, riyadhDay, timeAgoAr, saudiMobile, type ListingOwner } from "@/lib/api";
 
 const local = (p: string | null) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
 
 /** The property's owner, and the weekly WhatsApp report they get about it. Saved on its own, apart from the listing. */
 export function OwnerBox({ listingId }: { listingId: string }) {
+  const has = useHas("OWNER_REPORTS");
   const [o, setO] = useState<ListingOwner | null>(null);
+  const [page, setPage] = useState<{ url: string; lastViewedAt?: string | null } | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [weekly, setWeekly] = useState(false);
@@ -39,6 +43,17 @@ export function OwnerBox({ listingId }: { listingId: string }) {
     }
   }
 
+  async function openPage(renew: boolean) {
+    setError("");
+    setDone("");
+    try {
+      setPage(await api<{ url: string; lastViewedAt?: string | null }>(`/listings/${listingId}/owner/link${renew ? "?renew=true" : ""}`, { method: "POST" }));
+      if (renew) setDone("هذا رابط جديد، والقديم توقف");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر فتح الصفحة");
+    }
+  }
+
   function save(e: FormEvent) {
     e.preventDefault();
     const p = phone.trim() ? saudiMobile(phone) : null;
@@ -57,8 +72,9 @@ export function OwnerBox({ listingId }: { listingId: string }) {
         <label className="f" htmlFor="oname">اسم المالك<input id="oname" type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="أبو سعد" /></label>
         <label className="f" htmlFor="ophone">جوال المالك<input id="ophone" type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05XXXXXXXX" /></label>
       </div>
-      <label className="check"><input type="checkbox" checked={weekly} disabled={!phone.trim()} onChange={(e) => setWeekly(e.target.checked)} />وافق المالك أن يوصله تقرير على واتساب كل أحد</label>
-      {o.preview && (
+      {!has && <Upgrade feature="OWNER_REPORTS" />}
+      {has && <label className="check"><input type="checkbox" checked={weekly} disabled={!phone.trim()} onChange={(e) => setWeekly(e.target.checked)} />وافق المالك أن يوصله تقرير على واتساب كل أحد</label>}
+      {has && o.preview && (
         <figure className="ownerreport">
           <figcaption className="small muted">{o.preview.empty ? "ما صار على العقار شي هذا الأسبوع، فما نرسل له تقرير" : "تقرير آخر 7 أيام كما يوصل المالك"}</figcaption>
           {!o.preview.empty && <blockquote>{o.preview.text}</blockquote>}
@@ -69,11 +85,23 @@ export function OwnerBox({ listingId }: { listingId: string }) {
       {done && <p className="small" role="status">{done}</p>}
       <div className="row">
         <button className="btn primary" disabled={busy || !changed}>حفظ بيانات المالك</button>
-        {o.preview && !o.preview.empty && !changed && (
+        {has && o.preview && !o.preview.empty && !changed && (
           <button type="button" className="btn" disabled={busy}
             onClick={() => void run(() => api<ListingOwner>(`/listings/${listingId}/owner/send`, { method: "POST" }), (x) => (x.sent ? "انرسل التقرير للمالك" : ""))}>أرسله الآن</button>
         )}
+        {has && o.phone && !changed && !page && <button type="button" className="btn" disabled={busy} onClick={() => void openPage(false)}>صفحة المالك</button>}
       </div>
+      {page && (
+        <div className="pagelink">
+          <p className="small muted" style={{ margin: 0 }}>{`صفحة خاصة بالمالك فيها كل عقاراته عندك: كم عميل شافها ومواعيد معايناتها، بدون أسماء العملاء. ${page.lastViewedAt ? `آخر مرة فتحها ${timeAgoAr(page.lastViewedAt)}` : "ما فتحها حتى الآن"}`}</p>
+          <input readOnly dir="ltr" value={page.url} aria-label="رابط صفحة المالك" onFocus={(e) => e.target.select()} />
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => void navigator.clipboard.writeText(page.url).then(() => setDone("انتسخ الرابط"), () => setDone("انسخ الرابط من الخانة"))}>نسخ</button>
+            <a className="btn" href={page.url} target="_blank" rel="noopener noreferrer">فتح</a>
+            <button type="button" className="btn" onClick={() => void openPage(true)}>رابط جديد</button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

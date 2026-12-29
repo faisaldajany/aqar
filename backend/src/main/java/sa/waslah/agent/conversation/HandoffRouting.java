@@ -37,6 +37,7 @@ public class HandoffRouting {
     static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     private final JdbcClient jdbc;
+    private final sa.waslah.agent.billing.PlanLimits plans;
     private final MarketerStore marketers;
     private final WaTemplates templates;
     private final WaAccounts accounts;
@@ -44,7 +45,9 @@ public class HandoffRouting {
     private final OfficeAlerts alerts;
 
     public HandoffRouting(JdbcClient jdbc, MarketerStore marketers, WaTemplates templates, WaAccounts accounts,
-                          OutboundMessageService outbound, OfficeAlerts alerts) {
+                          OutboundMessageService outbound, OfficeAlerts alerts,
+                          sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
         this.templates = templates;
@@ -63,6 +66,7 @@ public class HandoffRouting {
 
     public Map<String, Object> setTimeout(Integer minutes) {
         if (minutes != null && (minutes < 5 || minutes > 240)) throw ApiException.badRequest("bad_minutes", "من 5 إلى 240 دقيقة.");
+        if (minutes != null) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.ROUTING);
         jdbc.sql("update offices set handoff_timeout_minutes = ?").param(minutes).update();
         return settings();
     }
@@ -98,7 +102,7 @@ public class HandoffRouting {
     /** Runs as the office. Returns how many handoffs moved to another marketer. */
     int reassignStale() {
         Integer minutes = jdbc.sql("select handoff_timeout_minutes from offices where suspended_at is null").query(Integer.class).optional().orElse(null);
-        if (minutes == null) return 0;
+        if (minutes == null || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.ROUTING)) return 0;
         List<Stale> stale = jdbc.sql("""
                         select h.id, h.conversation_id, h.marketer_id, m.name, h.summary, l.districts,
                                coalesce(nullif(trim(l.customer_name), ''), nullif(trim(k.profile_name), ''), k.wa_id), c.wa_account_id

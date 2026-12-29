@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useOwner } from "../session";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas, useOwner } from "../session";
 import { api, ApiError, latinDigits, type FollowUpState } from "@/lib/api";
 import { demoOn } from "@/lib/demo";
 
@@ -64,7 +65,7 @@ export default function CustomersPage() {
 }
 
 function Customers() {
-  const owner = useOwner();
+  const owner = useOwner(), reach = useHas("REACH_OUT");
   const params = useSearchParams();
   const [stage, setStage] = useState<Stage | "ALL">((params.get("stage") as Stage) || "ALL");
   const [f, setF] = useState({
@@ -190,7 +191,7 @@ function Customers() {
       {data && data.total > data.customers.length && (
         <p className="small muted">يظهر أول {data.customers.length} من {data.total}. ضيّق البحث، أو نزّل الملف لترى الكل.</p>
       )}
-      {owner && <FollowUps />}
+      {owner && (reach ? <FollowUps /> : <Upgrade feature="REACH_OUT" />)}
     </>
   );
 }

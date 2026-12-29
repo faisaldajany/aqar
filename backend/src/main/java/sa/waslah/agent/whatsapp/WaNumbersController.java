@@ -44,8 +44,8 @@ public class WaNumbersController {
     Map<String, Object> list() {
         List<WaAccounts.Number> numbers = accounts.numbers();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("limit", plans.plan().whatsappNumbers);
-        out.put("planName", plans.plan().arabicName);
+        out.put("limit", plans.access().plan().whatsappNumbers);
+        out.put("planName", plans.access().plan().arabicName);
         out.put("templatesTotal", WaTemplates.Kind.values().length);
         out.put("numbers", numbers);
         return out;

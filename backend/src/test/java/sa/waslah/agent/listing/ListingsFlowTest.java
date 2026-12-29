@@ -306,6 +306,7 @@ class ListingsFlowTest extends IntegrationTest {
 
     @Test
     void basicPlanAllowsOneMarketer() {
+        TenantContext.run(office, () -> jdbc.sql("update offices set subscription_status = 'ACTIVE'").update());
         assertThat(postStatus("/api/marketers", Map.of("name", "خالد", "waPhone", "966551840022"))).isEqualTo(HttpStatus.OK);
         assertThat(postStatus("/api/marketers", Map.of("name", "سارة", "waPhone", "966569120477"))).isEqualTo(HttpStatus.CONFLICT);
     }

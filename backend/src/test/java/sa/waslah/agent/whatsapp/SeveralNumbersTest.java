@@ -62,7 +62,7 @@ class SeveralNumbersTest extends IntegrationTest {
     }
 
     void plan(String plan) {
-        TenantContext.run(office, () -> jdbc.sql("update offices set plan = ?").param(plan).update());
+        TenantContext.run(office, () -> jdbc.sql("update offices set plan = ?, subscription_status = 'ACTIVE'").param(plan).update());
     }
 
     UUID connect(String phone) {

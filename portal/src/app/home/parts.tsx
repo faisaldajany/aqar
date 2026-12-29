@@ -144,10 +144,10 @@ export function Pricing({ lang }: { lang: Lang }) {
         </div>
       </div>
       <table className={s.pl}>
-        <thead><tr><td />{c.names.map((x, i) => <th key={x} scope="col" className={cell(i)}>{x}</th>)}</tr></thead>
+        <thead><tr><td />{c.names.map((x, i) => <th key={x} scope="col" className={cell(i)}>{x}<small>{c.promises[i]}</small></th>)}</tr></thead>
         <tbody>
           {c.rows.map(([head, ...cells]) => (
-            <tr key={head}><th scope="row">{head}</th>{cells.map((x, i) => <td key={i} className={cell(i)}>{x}</td>)}</tr>
+            <tr key={head}><th scope="row">{head}</th>{cells.map((x, i) => <td key={i} className={cell(i)}>{x === "✓" ? <span role="img" aria-label={c.has}>✓</span> : x || <span className={s.no} role="img" aria-label={c.hasNot}>–</span>}</td>)}</tr>
           ))}
         </tbody>
       </table>

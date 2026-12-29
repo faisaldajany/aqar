@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../session";
 import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage } from "@/lib/api";
 
 const dateAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" });
@@ -11,6 +13,7 @@ const left = (r: Rental) => {
 
 /** Rent contracts, and the reminder their tenant and owner get before the end. */
 export default function RentalsPage() {
+  const has = useHas("RENTALS");
   const [data, setData] = useState<RentalPage | null>(null);
   const [form, setForm] = useState<Rental | "new" | null>(null);
   const [error, setError] = useState("");
@@ -40,11 +43,12 @@ export default function RentalsPage() {
           <h1>عقود الإيجار</h1>
           <p className="small muted" style={{ margin: 0 }}>قبل نهاية العقد يسأل حداء المستأجر والمالك عن التجديد، وردهم يوصلك</p>
         </div>
-        <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>
+        {has && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      {data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
-      {!data ? !error && <p className="muted">جار التحميل…</p> : live.length === 0 ? (
+      {!has && <Upgrade feature="RENTALS" fact={live.length ? `عندك ${live.length === 1 ? "عقد واحد" : live.length === 2 ? "عقدين" : `${live.length} عقود`} من التجربة، والتذكير متوقف` : undefined} />}
+      {has && data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
+      {!data ? !error && <p className="muted">جار التحميل…</p> : live.length === 0 ? has && (
         <section className="card emptystate">
           <h2>أضف أول عقد</h2>
           <p className="muted">اكتب العقار والمستأجر وتاريخ نهاية العقد، والباقي على حداء</p>
@@ -66,7 +70,7 @@ export default function RentalsPage() {
                   </td>
                   <td><div className="rowbtns">
                     <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}/renew`, "POST", {})}>تجدد سنة</button>
-                    <button type="button" className="btn" onClick={() => setForm(r)}>تعديل</button>
+                    {has && <button type="button" className="btn" onClick={() => setForm(r)}>تعديل</button>}
                     <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}`, "DELETE")}>انتهى</button>
                   </div></td>
                 </tr>

@@ -1,10 +1,13 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { Upgrade } from "@/components/Upgrade";
+import { useHas } from "../session";
 import { api, ApiError, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
+  const canLogin = useHas("MARKETER_LOGINS"), routing = useHas("ROUTING");
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [logins, setLogins] = useState<MarketerLogin[]>([]);
@@ -42,14 +45,14 @@ export default function MarketersPage() {
       <p className="small muted">يحوّل الوكيل العميل الجاد إلى المسوّق المسؤول عن حيّه مع ملخص، وإذا غطّى الحيَّ أكثر من مسوّق فللأقل انشغالاً. {usage && (usage.marketersLimit === 1 ? "باقتك تسمح بمسوّق واحد." : `باقتك تسمح بـ${usage.marketersLimit} مسوّقين.`)}</p>
       <div className="tbl">
         <table>
-          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th><th>دخول المسوق</th><th></th></tr></thead>
+          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th>{canLogin && <th>دخول المسوق</th>}<th></th></tr></thead>
           <tbody>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
                 <td className="mono">{m.waPhone}</td>
                 <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
-                <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>
+                {canLogin && <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>}
                 <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
               </tr>
             ))}
@@ -64,7 +67,7 @@ export default function MarketersPage() {
         <div><button className="btn primary">إضافة مسوّق</button></div>
       </form>
       {error && <p className="err" role="alert">{error}</p>}
-      <Routing />
+      {routing ? <Routing /> : <Upgrade feature="ROUTING" />}
       <Performance />
     </>
   );

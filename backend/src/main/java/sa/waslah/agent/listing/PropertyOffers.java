@@ -47,8 +47,11 @@ public class PropertyOffers {
     private final WaAccounts accounts;
     private final WhatsAppClient whatsapp;
     private final ListingStore listings;
+    private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public PropertyOffers(JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings) {
+    public PropertyOffers(JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
+            sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.alerts = alerts;
         this.accounts = accounts;
@@ -56,8 +59,12 @@ public class PropertyOffers {
         this.listings = listings;
     }
 
-    /** Adds to the customer's open offer, or starts one. Returns what is still missing, in the order to ask for it. */
+    /**
+     * Adds to the customer's open offer, or starts one. Returns what is still missing, in the order to ask for it; null
+     * when the office's plan does not collect offers, so a person takes the chat.
+     */
     public List<String> save(UUID office, UUID conversation, Details d) {
+        if (!plans.has(sa.waslah.agent.billing.PlanLimits.Feature.OFFERS)) return null;
         String purpose = "SALE".equals(d.purpose()) || "RENT".equals(d.purpose()) ? d.purpose() : null;
         record Row(UUID id, boolean created, String purpose, String type, String district, BigDecimal price, BigDecimal area) {
         }

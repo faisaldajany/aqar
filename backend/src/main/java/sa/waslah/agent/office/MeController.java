@@ -16,7 +16,10 @@ public class MeController {
 
     private final JdbcClient jdbc;
 
-    public MeController(JdbcClient jdbc) {
+    private final sa.waslah.agent.billing.PlanLimits plans;
+
+    public MeController(JdbcClient jdbc, sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
     }
 
@@ -63,6 +66,8 @@ public class MeController {
                 .optional()
                 .orElseGet(() -> Map.of("connected", false));
 
-        return Map.of("user", user, "office", office, "whatsapp", whatsapp);
+        sa.waslah.agent.billing.PlanLimits.Access a = plans.access();
+        return Map.of("user", user, "office", office, "whatsapp", whatsapp,
+                "plan", Map.of("id", a.plan().name(), "name", a.plan().arabicName, "trial", a.trial(), "features", a.features()));
     }
 }

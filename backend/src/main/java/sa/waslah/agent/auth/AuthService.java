@@ -34,8 +34,11 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final TransactionTemplate tx;
     private final PromoService promos;
+    private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public AuthService(JdbcClient jdbc, PasswordEncoder passwords, TransactionTemplate tx, PromoService promos) {
+    public AuthService(JdbcClient jdbc, PasswordEncoder passwords, TransactionTemplate tx, PromoService promos,
+                       sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.tx = tx;
@@ -99,6 +102,9 @@ public class AuthService {
                 jdbc.sql("select suspended_at is not null from offices").query(Boolean.class).optional().orElse(false));
         if (suspended) {
             throw new ApiException(HttpStatus.FORBIDDEN, "office_suspended", "حساب المكتب موقوف. تواصل مع الدعم: support@hidaaco.com");
+        }
+        if ("MARKETER".equals(u.role()) && !TenantContext.call(u.officeId(), () -> plans.has(sa.waslah.agent.billing.PlanLimits.Feature.MARKETER_LOGINS))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "plan_required", "دخول المسوقين متوقف في باقة مكتبك الحالية. كلم مدير المكتب");
         }
         jdbc.sql("update users set last_login_at = now() where id = ?").param(u.id()).update();
         return new SignedIn(u.id(), u.officeId(), u.role());

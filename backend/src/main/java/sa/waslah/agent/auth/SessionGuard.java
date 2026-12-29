@@ -86,7 +86,8 @@ public class SessionGuard {
                             select u.disabled_at, u.password_changed_at,
                                    (select o.suspended_at from offices o where o.id = u.office_id),
                                    u.email_confirmed_at is not null, u.role = 'MARKETER',
-                                   (select m.id from marketers m where m.id = u.marketer_id and m.active)
+                                   (select m.id from marketers m where m.id = u.marketer_id and m.active
+                                      and exists (select 1 from offices o where o.subscription_status = 'TRIAL' or o.plan = 'GROWTH' or o.full_features))
                             from users u where u.id = ? and u.office_id = ?""")
                     .params(userId, officeId)
                     .query((rs, n) -> new Status(ts(rs.getTimestamp(1)), ts(rs.getTimestamp(2)), ts(rs.getTimestamp(3)),

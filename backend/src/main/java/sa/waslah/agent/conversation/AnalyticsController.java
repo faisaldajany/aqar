@@ -35,7 +35,10 @@ public class AnalyticsController {
 
     private final JdbcClient jdbc;
 
-    public AnalyticsController(JdbcClient jdbc) {
+    private final sa.waslah.agent.billing.PlanLimits plans;
+
+    public AnalyticsController(JdbcClient jdbc, sa.waslah.agent.billing.PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
     }
 
@@ -73,13 +76,21 @@ public class AnalyticsController {
         out.put("days", n);
         out.put("funnel", funnel(now));
         out.put("previous", funnel(then));
+        List<Map<String, Object>> gaps = gaps(now, listed());
+        boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.ANALYTICS);
+        out.put("full", full);
+        if (!full) {
+            // What is behind النمو is counted, not hidden: customers who asked for what the office does not have.
+            out.put("gapCustomers", gaps.stream().mapToInt(g -> ((Number) g.get("customers")).intValue()).sum());
+            return out;
+        }
         out.put("numbers", numbers(now));
         out.put("lostReasons", lostReasons(now));
         out.put("hoursToViewing", median(now.stream().filter(r -> r.bookedAt() != null)
                 .map(r -> BigDecimal.valueOf(Math.max(0, Duration.between(r.createdAt(), r.bookedAt()).toMinutes()) / 60.0)).toList()));
         out.put("daysToDeal", median(now.stream().filter(r -> r.won() && r.stageAt() != null)
                 .map(r -> BigDecimal.valueOf(Math.max(0, Duration.between(r.createdAt(), r.stageAt()).toHours()) / 24.0)).toList()));
-        out.put("gaps", gaps(now, listed()));
+        out.put("gaps", gaps);
         return out;
     }
 

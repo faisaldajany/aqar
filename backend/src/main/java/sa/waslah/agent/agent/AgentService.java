@@ -20,7 +20,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.booking.BookingService;
@@ -31,12 +30,13 @@ import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
-import sa.waslah.agent.conversation.CustomerOutreach;
 import sa.waslah.agent.conversation.InboundMessageEvent;
+import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.listing.PropertyOffers;
+import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.rental.Rentals;
 import sa.waslah.agent.report.OwnerReports;
@@ -305,7 +305,7 @@ public class AgentService {
     private boolean ownerReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
         Optional<String> property = ownerReports.answeredBy(conv.waId());
         if (property.isEmpty()) return false;
-        if (CustomerOutreach.isStop(latest.body())) {
+        if (IncomingText.Text.asksToStop(latest.body())) {
             send(e.conversationId(), "أبشر، أوقفنا التقرير الأسبوعي");
         } else {
             handoffQuietly(e, "مالك العقار «" + property.get() + "» رد على التقرير الأسبوعي"

@@ -18,9 +18,9 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
-import sa.waslah.agent.ops.BackgroundWork;
 
 /**
  * Email verification. At signup (and on "أرسل الرمز مرة أخرى") the user gets one email with a 6-digit code and a link;

@@ -19,9 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
-import sa.waslah.agent.ops.BackgroundWork;
 
 /**
  * One-time password reset links. Only a SHA-256 of the token is stored. A link the user asks for lasts 1 hour; one the

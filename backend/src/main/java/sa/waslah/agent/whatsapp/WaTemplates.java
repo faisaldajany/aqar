@@ -14,8 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.config.ReportProperties;
 import sa.waslah.agent.config.WaslahProperties;
-import sa.waslah.agent.report.ReportProperties;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -94,6 +94,13 @@ public class WaTemplates {
             this.body = body;
             this.example = example;
             this.category = category;
+        }
+
+        /** The message as it reads with these in it. */
+        public String fill(List<String> params) {
+            String t = body;
+            for (int i = 0; i < params.size(); i++) t = t.replace("{{" + (i + 1) + "}}", params.get(i));
+            return t;
         }
     }
 
@@ -216,6 +223,11 @@ public class WaTemplates {
      */
     public List<Map<String, Object>> statuses() {
         return accounts.main().map(a -> statuses(a.id())).orElse(List.of());
+    }
+
+    /** Meta's word on this template for the main number, or null if it was never sent to them. */
+    public String status(Kind kind) {
+        return statuses().stream().filter(r -> kind.name().equals(r.get("kind"))).map(r -> (String) r.get("status")).findFirst().orElse(null);
     }
 
     /** The same for one number. */

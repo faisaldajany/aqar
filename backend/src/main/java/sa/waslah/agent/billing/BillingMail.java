@@ -15,11 +15,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
-import sa.waslah.agent.ops.BackgroundWork;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**

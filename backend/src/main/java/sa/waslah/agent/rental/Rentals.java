@@ -11,8 +11,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,12 +24,13 @@ import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
+import sa.waslah.agent.common.Words;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
-import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Rent contracts: some days before one ends (60 unless the office chose otherwise) the tenant, and the owner if the office
@@ -40,7 +39,6 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 @RestController
 public class Rentals {
 
-    private static final Logger log = LoggerFactory.getLogger(Rentals.class);
     static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar"));
 
     public record Input(String title, String tenantName, String tenantPhone, String ownerName, String ownerPhone,
@@ -55,20 +53,18 @@ public class Rentals {
 
     private final Offices offices;
     private final JdbcClient jdbc;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
+    private final WhatsAppSender sender;
     private final WaTemplates templates;
     private final Subscription subscription;
     private final OfficeAlerts alerts;
     private final PlanLimits plans;
 
-    public Rentals(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
+    public Rentals(Offices offices, JdbcClient jdbc, WhatsAppSender sender, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
             PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
+        this.sender = sender;
         this.templates = templates;
         this.subscription = subscription;
         this.alerts = alerts;
@@ -86,12 +82,10 @@ public class Rentals {
     int remind(LocalDate today) {
         List<Due> tenants = due("tenant", today), owners = due("owner", today);
         if (tenants.isEmpty() && owners.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.RENTALS)) return 0;
-        WaAccounts.Account a = accounts.main().orElse(null);
-        WaTemplates.Resolved t = a == null ? null : templates.resolve(a.id(), WaTemplates.Kind.RENEWAL).orElse(null);
-        if (t == null) return 0; // the page says why; tried again next hour
+        if (!sender.ready(WaTemplates.Kind.RENEWAL)) return 0; // the page says why; tried again next hour
         int sent = 0;
-        for (Due d : tenants) sent += send(a, t, d, "tenant");
-        for (Due d : owners) sent += send(a, t, d, "owner");
+        for (Due d : tenants) sent += send(d, "tenant");
+        for (Due d : owners) sent += send(d, "owner");
         return sent;
     }
 
@@ -104,29 +98,21 @@ public class Rentals {
                 .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getDate(5).toLocalDate())).list();
     }
 
-    private int send(WaAccounts.Account a, WaTemplates.Resolved t, Due d, String who) {
+    private int send(Due d, String who) {
         // Marked first: if the server stops in between, one reminder is missed rather than sent twice.
         int mine = jdbc.sql("update rentals set " + who + "_reminded_at = now(), last_error = null where id = ? and " + who + "_reminded_at is null")
                 .param(d.id()).update();
         if (mine == 0) return 0;
-        try {
-            whatsapp.sendTemplate(accounts.credentials(a), d.phone(), t.name(), t.language(),
-                    List.of(oneLine(d.name()), oneLine(d.title()), DAY.format(d.endsOn())));
-            if ("tenant".equals(who)) {
-                alerts.raise(TenantContext.require(), "RENEWAL_SENT", d.id(), "ذكرنا " + d.name() + " بتجديد عقد «" + d.title() + "» قبل انتهائه في "
-                        + DAY.format(d.endsOn()), "renewal-" + d.id() + "-" + d.endsOn());
-            }
-            return 1;
-        } catch (RuntimeException e) {
-            log.warn("Rent reminder not sent: {}", e.getMessage());
+        if (!sender.toPhone(d.phone(), WaTemplates.Kind.RENEWAL, List.of(d.name(), d.title(), DAY.format(d.endsOn()))).ok()) {
             jdbc.sql("update rentals set last_error = ? where id = ?")
                     .params("ما وصل التذكير " + ("tenant".equals(who) ? "للمستأجر" : "للمالك") + ". تأكد من رقمه", d.id()).update();
             return 0;
         }
-    }
-
-    private static String oneLine(String s) {
-        return s.replaceAll("\\s+", " ").trim();
+        if ("tenant".equals(who)) {
+            alerts.raise(TenantContext.require(), "RENEWAL_SENT", d.id(), "ذكرنا " + d.name() + " بتجديد عقد «" + d.title() + "» قبل انتهائه في "
+                    + DAY.format(d.endsOn()), "renewal-" + d.id() + "-" + d.endsOn());
+        }
+        return 1;
     }
 
     /** Who this is, if they were reminded in the last 7 days: «المستأجر سعد رد على تذكير تجديد عقد …». */
@@ -146,7 +132,7 @@ public class Rentals {
     @GetMapping("/api/rentals")
     Map<String, Object> list() {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("templateStatus", templates.statuses().stream().filter(r -> "RENEWAL".equals(r.get("kind"))).map(r -> r.get("status")).findFirst().orElse(null));
+        out.put("templateStatus", templates.status(WaTemplates.Kind.RENEWAL));
         out.put("rentals", jdbc.sql("""
                         select id, title, tenant_name, tenant_phone, owner_name, owner_phone, ends_on, annual_rent, remind_days,
                                tenant_reminded_at, owner_reminded_at, last_error, ended_at is not null
@@ -179,7 +165,7 @@ public class Rentals {
         jdbc.sql("""
                         insert into rentals (office_id, title, tenant_name, tenant_phone, owner_name, owner_phone, ends_on, annual_rent, remind_days)
                         values (?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-                .params(TenantContext.require(), i.title().trim(), i.tenantName().trim(), i.tenantPhone(), blank(i.ownerName()), blank(i.ownerPhone()),
+                .params(TenantContext.require(), i.title().trim(), i.tenantName().trim(), i.tenantPhone(), Words.orNull(i.ownerName()), Words.orNull(i.ownerPhone()),
                         Date.valueOf(i.endsOn()), i.annualRent(), days(i)).update();
         return list();
     }
@@ -196,8 +182,8 @@ public class Rentals {
                             title = :title, tenant_name = :tn, tenant_phone = :tp, owner_name = :on, owner_phone = :op, ends_on = :ends,
                             annual_rent = :rent, remind_days = :days, last_error = null
                         where id = :id and ended_at is null""")
-                .param("tp", i.tenantPhone()).param("ends", Date.valueOf(i.endsOn())).param("op", blank(i.ownerPhone())).param("title", i.title().trim())
-                .param("tn", i.tenantName().trim()).param("on", blank(i.ownerName())).param("rent", i.annualRent()).param("days", days(i)).param("id", id).update();
+                .param("tp", i.tenantPhone()).param("ends", Date.valueOf(i.endsOn())).param("op", Words.orNull(i.ownerPhone())).param("title", i.title().trim())
+                .param("tn", i.tenantName().trim()).param("on", Words.orNull(i.ownerName())).param("rent", i.annualRent()).param("days", days(i)).param("id", id).update();
         if (n == 0) throw none();
         return list();
     }
@@ -228,15 +214,11 @@ public class Rentals {
         return i.remindDays() == null ? 60 : i.remindDays();
     }
 
-    private static String blank(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
-
     private static void check(Input i) {
-        if (blank(i.title()) == null || i.title().length() > 120) throw ApiException.badRequest("bad_title", "اكتب وصف العقار، حتى 120 حرفا");
-        if (blank(i.tenantName()) == null || i.tenantName().length() > 80) throw ApiException.badRequest("bad_tenant", "اكتب اسم المستأجر");
-        if (i.tenantPhone() == null || !i.tenantPhone().matches("9665\\d{8}")) throw ApiException.badRequest("bad_phone", "جوال المستأجر يبدأ بـ05 ويتكون من 10 أرقام");
-        if (blank(i.ownerPhone()) != null && !i.ownerPhone().trim().matches("9665\\d{8}")) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
+        if (Words.orNull(i.title()) == null || i.title().length() > 120) throw ApiException.badRequest("bad_title", "اكتب وصف العقار، حتى 120 حرفا");
+        if (Words.orNull(i.tenantName()) == null || i.tenantName().length() > 80) throw ApiException.badRequest("bad_tenant", "اكتب اسم المستأجر");
+        if (i.tenantPhone() == null || !SaudiNumbers.isMobile(i.tenantPhone())) throw ApiException.badRequest("bad_phone", "جوال المستأجر يبدأ بـ05 ويتكون من 10 أرقام");
+        if (Words.orNull(i.ownerPhone()) != null && !SaudiNumbers.isMobile(i.ownerPhone().trim())) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
         if (i.ownerName() != null && i.ownerName().length() > 80) throw ApiException.badRequest("bad_owner", "اسم المالك حتى 80 حرفا");
         if (i.endsOn() == null) throw ApiException.badRequest("bad_date", "اختر تاريخ نهاية العقد");
         if (i.annualRent() != null && (i.annualRent().signum() < 0 || i.annualRent().compareTo(new BigDecimal("1000000000")) > 0)) throw ApiException.badRequest("bad_rent", "الإيجار السنوي رقم بالريال");

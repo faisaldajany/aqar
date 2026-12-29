@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PaymentGateways;
+import sa.waslah.agent.billing.Referrals;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -22,7 +23,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * Called from promo and billing code, under the office's tenant.
  */
 @Service
-public class AffiliateLedger {
+public class AffiliateLedger implements Referrals {
 
     private final JdbcClient jdbc;
 
@@ -31,6 +32,7 @@ public class AffiliateLedger {
     }
 
     /** The office applied this code: it now belongs to the code's marketer, or to none for a code without one. */
+    @Override
     public void attribute(UUID promoCodeId, UUID affiliateId) {
         UUID office = TenantContext.require();
         if (affiliateId == null) {
@@ -47,12 +49,14 @@ public class AffiliateLedger {
     }
 
     /** The office removed this code: it no longer belongs to the code's marketer. */
+    @Override
     public void detach(UUID promoCodeId) {
         jdbc.sql("delete from affiliate_clients where office_id = ? and promo_code_id = ?")
                 .params(TenantContext.require(), promoCodeId).update();
     }
 
     /** The team gave the code to another marketer (or none): its current clients go with it, from now on. */
+    @Override
     public void reassign(UUID promoCodeId, UUID affiliateId) {
         if (affiliateId == null) {
             jdbc.sql("delete from affiliate_clients where promo_code_id = ?").param(promoCodeId).update();
@@ -78,6 +82,7 @@ public class AffiliateLedger {
     }
 
     /** An invoice of the current office was just paid: the marketer's commission, once per invoice. */
+    @Override
     public void onPaid(UUID invoiceId) {
         UUID office = TenantContext.require();
         record Inv(String kind, String provider, long subtotal) {
@@ -104,6 +109,7 @@ public class AffiliateLedger {
      * The invoice's refunded total changed: the commission becomes the rate on what the office kept, and the difference
      * is a negative entry. Repeating it changes nothing.
      */
+    @Override
     public void onRefund(UUID invoiceId) {
         UUID office = TenantContext.require();
         record Earned(UUID affiliateId, UUID promoCodeId, BigDecimal percent, String kind) {

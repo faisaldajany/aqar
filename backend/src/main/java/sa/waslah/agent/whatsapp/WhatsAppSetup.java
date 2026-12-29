@@ -19,8 +19,8 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.conversation.ConversationStore;
-import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -166,7 +166,7 @@ public class WhatsAppSetup {
         LocalDate since = null;
         if ("number".equals(key)) {
             if (value == null || value.isBlank()) throw ApiException.badRequest("bad_phone", "اكتب رقم جوال المكتب.");
-            phone = OfficeSettingsController.normalizePhone(value);
+            phone = SaudiNumbers.mobile(value);
         }
         if ("registered".equals(key)) {
             try {

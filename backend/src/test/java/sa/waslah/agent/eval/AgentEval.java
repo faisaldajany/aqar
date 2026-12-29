@@ -32,13 +32,13 @@ import sa.waslah.agent.agent.AgentPrompt;
 import sa.waslah.agent.agent.AgentTools;
 import sa.waslah.agent.agent.ReplyGuard;
 import sa.waslah.agent.agent.SearchPlan;
-import sa.waslah.agent.agent.llm.GeminiClient;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
+import sa.waslah.agent.llm.GeminiClient;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * Runs scenarios.yaml against the real model and writes target/eval/report.md and results.json.

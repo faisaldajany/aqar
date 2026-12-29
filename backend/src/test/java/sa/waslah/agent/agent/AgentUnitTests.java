@@ -13,9 +13,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
-import sa.waslah.agent.agent.llm.GeminiClient;
-import sa.waslah.agent.agent.llm.Llm;
-import sa.waslah.agent.agent.llm.ScriptedLlmClient;
+import sa.waslah.agent.llm.GeminiClient;
+import sa.waslah.agent.llm.Llm;
+import sa.waslah.agent.llm.ScriptedLlmClient;
 
 class AgentUnitTests {
 

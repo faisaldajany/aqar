@@ -9,11 +9,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.client.RestClient;
-import sa.waslah.agent.agent.llm.GeminiClient;
-import sa.waslah.agent.agent.llm.Llm;
-import sa.waslah.agent.agent.llm.ScriptedLlmClient;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.config.WaslahProperties;
-import sa.waslah.agent.ops.BackgroundWork;
+import sa.waslah.agent.llm.GeminiClient;
+import sa.waslah.agent.llm.Llm;
+import sa.waslah.agent.llm.ScriptedLlmClient;
 
 @Configuration
 @EnableAsync

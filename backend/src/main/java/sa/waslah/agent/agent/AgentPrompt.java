@@ -3,6 +3,7 @@ package sa.waslah.agent.agent;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import sa.waslah.agent.common.Words;
 
 /** The agent's standing instructions. Kept stable per office so the provider can cache it. */
 public final class AgentPrompt {
@@ -39,7 +40,7 @@ public final class AgentPrompt {
                   أو عقارات. وإذا لم يكن السؤال فيها فاتبع القواعد أعلاه.
                 """);
         for (Fact f : facts) {
-            b.append("- س: ").append(oneLine(f.question())).append("\n  ج: ").append(oneLine(f.answer())).append('\n');
+            b.append("- س: ").append(Words.oneLine(f.question())).append("\n  ج: ").append(Words.oneLine(f.answer())).append('\n');
         }
         return b.toString();
     }
@@ -60,10 +61,6 @@ public final class AgentPrompt {
                         + (hasFal ? " (FAL license " + falLicense + ")." : ".")
                 : "هلا بك، معك المساعد الآلي لمكتب «" + officeName + "»" + (hasFal ? " (رخصة فال: " + falLicense + ")." : ".");
         return intro + "\n" + reply;
-    }
-
-    private static String oneLine(String s) {
-        return s == null ? "" : s.replaceAll("\\s+", " ").trim();
     }
 
     private static String base(String officeName, String falLicense, LocalDate today) {

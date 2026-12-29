@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,9 +13,8 @@ import org.springframework.stereotype.Component;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.Offices;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
-import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Feature 8 (تقرير يومي للمدير): at the office's chosen hour, a short summary of the day goes to the owner's
@@ -32,21 +30,13 @@ public class DailyReport {
     private final Offices offices;
     private final JdbcClient jdbc;
     private final PlanLimits plans;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
-    private final ReportProperties props;
+    private final WhatsAppSender sender;
 
-    private final WaTemplates templates;
-
-    public DailyReport(Offices offices, JdbcClient jdbc, PlanLimits plans, WaAccounts accounts, WhatsAppClient whatsapp, ReportProperties props,
-                       WaTemplates templates) {
+    public DailyReport(Offices offices, JdbcClient jdbc, PlanLimits plans, WhatsAppSender sender) {
         this.offices = offices;
-        this.templates = templates;
         this.jdbc = jdbc;
         this.plans = plans;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
-        this.props = props;
+        this.sender = sender;
     }
 
     @Scheduled(cron = "0 0 * * * *", zone = Riyadh.ID)
@@ -70,25 +60,8 @@ public class DailyReport {
     public Report send(UUID office, LocalDate date) {
         Report r = build(date);
         String phone = jdbc.sql("select owner_phone from offices").query(String.class).optional().orElse(null);
-        String sentTo = null, error = null;
-        Optional<WaAccounts.Account> acct = accounts.main();
-        Optional<WaTemplates.Resolved> template = templates.resolve(acct.map(WaAccounts.Account::id).orElse(null),
-                WaTemplates.Kind.REPORT);
-        if (phone == null) {
-            error = "no owner phone";
-        } else if (template.isEmpty()) {
-            error = "no approved report template";
-        } else if (acct.isEmpty()) {
-            error = "whatsapp not connected";
-        } else {
-            try {
-                whatsapp.sendTemplate(accounts.credentials(acct.get()), phone, template.get().name(),
-                        template.get().language(), r.templateParams());
-                sentTo = phone;
-            } catch (RuntimeException e) {
-                error = e.getMessage();
-            }
-        }
+        String error = phone == null ? "no owner phone" : problem(sender.toPhone(phone, WaTemplates.Kind.REPORT, r.templateParams()));
+        String sentTo = error == null ? phone : null;
         jdbc.sql("""
                 insert into daily_reports (office_id, report_date, body, sent_to, sent_at, error)
                 values (?, ?, ?, ?, case when cast(? as text) is null then null else now() end, ?)
@@ -96,6 +69,15 @@ public class DailyReport {
                 set body = excluded.body, sent_to = excluded.sent_to, sent_at = excluded.sent_at, error = excluded.error""")
                 .params(office, Date.valueOf(date), r.text(), sentTo, sentTo, error).update();
         return r;
+    }
+
+    /** Kept with the report for us to read; the office sees only whether it was sent. */
+    private static String problem(WhatsAppSender.Sent s) {
+        return s.ok() ? null : switch (s.problem()) {
+            case NO_NUMBER -> "whatsapp not connected";
+            case NO_TEMPLATE -> "no approved report template";
+            case REFUSED -> s.error();
+        };
     }
 
     /** Must run under the office's tenant. */

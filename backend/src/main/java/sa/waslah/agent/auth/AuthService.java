@@ -13,7 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.PromoService;
 import sa.waslah.agent.common.ApiException;
-import sa.waslah.agent.office.OfficeSettingsController;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.tenant.TenantContext;
 
 @Service
@@ -48,7 +48,7 @@ public class AuthService {
     }
 
     public SignedIn signup(Signup s) {
-        String fal = OfficeSettingsController.falDigits(s.falLicense()); // checked before anything else
+        String fal = SaudiNumbers.fal(s.falLicense()); // checked before anything else
         String email = normalize(s.email());
         boolean taken = jdbc.sql("select exists(select 1 from users where email = ?)")
                 .param(email).query(Boolean.class).single();

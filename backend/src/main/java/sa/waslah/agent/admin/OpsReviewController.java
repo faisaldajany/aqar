@@ -28,11 +28,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.Redactor;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 

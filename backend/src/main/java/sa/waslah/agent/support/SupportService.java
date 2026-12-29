@@ -29,10 +29,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.auth.SecurityConfig;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.Riyadh;
-import sa.waslah.agent.config.SecurityConfig;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.tenant.TenantFilter;
 

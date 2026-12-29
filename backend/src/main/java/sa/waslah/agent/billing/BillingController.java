@@ -14,8 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,7 +21,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import sa.waslah.agent.auth.EmailConfirmationService;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.config.WaslahProperties;
@@ -48,17 +45,15 @@ public class BillingController {
     private final PromoService promos;
     private final RateLimiter limits;
     private final PaymentGateways gateways;
-    private final EmailConfirmationService confirmations;
     private final MoyasarEvents events;
 
     public BillingController(BillingService billing, Subscription subscription, PlanLimits plans, BillingProperties props,
                              WaslahProperties app, PromoService promos, RateLimiter limits,
-                             PaymentGateways gateways, EmailConfirmationService confirmations,
+                             PaymentGateways gateways,
                              MoyasarEvents events) {
         this.events = events;
         this.limits = limits;
         this.gateways = gateways;
-        this.confirmations = confirmations;
         this.app = app;
         this.promos = promos;
         this.billing = billing;
@@ -124,16 +119,6 @@ public class BillingController {
         }
         out.put("plans", list);
         return out;
-    }
-
-    /** Sends (again) the link that confirms the signed-in user's company email. 3 an hour. */
-    @PostMapping("/api/billing/confirm-email")
-    Map<String, Object> resendConfirmation(@AuthenticationPrincipal
-                                           Jwt jwt) {
-        UUID user = UUID.fromString(jwt.getSubject());
-        limits.check("confirm-send:" + user, 3, Duration.ofHours(1));
-        boolean sent = confirmations.send(user);
-        return Map.of("sent", sent);
     }
 
     /** 10 tries an hour per office, so codes cannot be guessed by trying many. */

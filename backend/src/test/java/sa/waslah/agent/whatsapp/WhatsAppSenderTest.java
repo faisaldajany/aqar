@@ -46,7 +46,7 @@ class WhatsAppSenderTest extends IntegrationTest {
 
     @Test
     void aTextWithinTheDayAndTheTemplateAfterIt() {
-        assertThat(send(chat("now() - interval '1 hour'"))).isEqualTo(new WhatsAppSender.Sent("TEXT", null));
+        assertThat(send(chat("now() - interval '1 hour'"))).isEqualTo(new WhatsAppSender.Sent("TEXT", null, null));
         WhatsAppSender.Sent late = send(chat("now() - interval '3 days'"));
         assertThat(late.via()).isEqualTo("TEMPLATE");
         assertThat(late.ok() || late.error().contains("تذكير الموعد")).as("sent, or says which template Meta has not approved: %s", late).isTrue();

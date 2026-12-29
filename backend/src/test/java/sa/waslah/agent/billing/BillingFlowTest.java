@@ -24,8 +24,8 @@ import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.listing.MarketerStore;
-import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.report.DailyReport;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
@@ -183,12 +183,12 @@ class BillingFlowTest extends IntegrationTest {
 
     @Test
     void phoneAndFalFormats() {
-        assertThat(OfficeSettingsController.normalizePhone("055 123 4567")).isEqualTo("966551234567");
-        assertThat(OfficeSettingsController.normalizePhone("+966 55 123 4567")).isEqualTo("966551234567");
-        assertThat(OfficeSettingsController.normalizePhone("٠٥٥١٢٣٤٥٦٧")).isEqualTo("966551234567");
-        assertThatThrownBy(() -> OfficeSettingsController.normalizePhone("0112345678")).isInstanceOf(ApiException.class);
-        assertThat(OfficeSettingsController.falDigits("1100-012345")).isEqualTo("1100012345");
-        assertThatThrownBy(() -> OfficeSettingsController.falDigits("123")).isInstanceOf(ApiException.class);
+        assertThat(SaudiNumbers.mobile("055 123 4567")).isEqualTo("966551234567");
+        assertThat(SaudiNumbers.mobile("+966 55 123 4567")).isEqualTo("966551234567");
+        assertThat(SaudiNumbers.mobile("٠٥٥١٢٣٤٥٦٧")).isEqualTo("966551234567");
+        assertThatThrownBy(() -> SaudiNumbers.mobile("0112345678")).isInstanceOf(ApiException.class);
+        assertThat(SaudiNumbers.fal("1100-012345")).isEqualTo("1100012345");
+        assertThatThrownBy(() -> SaudiNumbers.fal("123")).isInstanceOf(ApiException.class);
     }
 
     @Test

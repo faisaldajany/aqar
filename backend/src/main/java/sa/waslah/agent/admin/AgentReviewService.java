@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.AgentPrompt;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * Is the agent replying well? Two kinds of check on a customer conversation:

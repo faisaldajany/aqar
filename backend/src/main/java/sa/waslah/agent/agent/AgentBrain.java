@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import sa.waslah.agent.agent.llm.Llm;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * One agent turn: let the model call tools until it writes a reply, then check the reply.

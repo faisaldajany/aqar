@@ -19,7 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import sa.waslah.agent.affiliate.AffiliateLedger;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
@@ -100,12 +99,12 @@ public class PromoService {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
-    private final AffiliateLedger affiliates;
+    private final Referrals referrals;
 
-    public PromoService(JdbcClient jdbc, TransactionTemplate tx, AffiliateLedger affiliates) {
+    public PromoService(JdbcClient jdbc, TransactionTemplate tx, Referrals referrals) {
         this.jdbc = jdbc;
         this.tx = tx;
-        this.affiliates = affiliates;
+        this.referrals = referrals;
     }
 
     /** Uppercase, no spaces: " launch30 " is LAUNCH30. */
@@ -162,7 +161,7 @@ public class PromoService {
                 }
                 claim(office, p);
                 // A marketer's trial code makes the office theirs; a plain one leaves the office's marketer as it is.
-                if (p.affiliateId() != null) affiliates.attribute(p.id(), p.affiliateId());
+                if (p.affiliateId() != null) referrals.attribute(p.id(), p.affiliateId());
                 jdbc.sql("""
                         update offices set subscription_status = 'TRIAL',
                                trial_ends_at = greatest(trial_ends_at, now()) + make_interval(days => ?)""")
@@ -172,7 +171,7 @@ public class PromoService {
 
             Optional<Applied> current = current();
             if (current.isPresent() && current.get().promo().id().equals(p.id())) {
-                affiliates.attribute(p.id(), p.affiliateId());
+                referrals.attribute(p.id(), p.affiliateId());
                 return p;
             }
             if (current.isPresent() && current.get().periodsUsed() > 0 && !current.get().usedUp()) {
@@ -189,7 +188,7 @@ public class PromoService {
             }
             current.ifPresent(this::releaseIfUnused);
             jdbc.sql("update offices set promo_code_id = ?, promo_periods_used = 0").param(p.id()).update();
-            affiliates.attribute(p.id(), p.affiliateId());
+            referrals.attribute(p.id(), p.affiliateId());
             return p;
         });
     }
@@ -200,7 +199,7 @@ public class PromoService {
             lockOffice();
             current().ifPresent(a -> {
                 releaseIfUnused(a);
-                affiliates.detach(a.promo().id());
+                referrals.detach(a.promo().id());
             });
             jdbc.sql("update offices set promo_code_id = null, promo_periods_used = 0").update();
         });
@@ -415,7 +414,7 @@ public class PromoService {
                             f.starts() == null ? null : Timestamp.from(f.starts()), f.expires() == null ? null : Timestamp.from(f.expires()),
                             f.note(), n.affiliateId(), id)
                     .update();
-            if (!Objects.equals(n.affiliateId(), old.affiliateId())) affiliates.reassign(id, n.affiliateId());
+            if (!Objects.equals(n.affiliateId(), old.affiliateId())) referrals.reassign(id, n.affiliateId());
             return byId(id).orElseThrow();
         });
     }

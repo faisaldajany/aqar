@@ -20,10 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.billing.PromoService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Riyadh;
-import sa.waslah.agent.ops.BackgroundWork;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**

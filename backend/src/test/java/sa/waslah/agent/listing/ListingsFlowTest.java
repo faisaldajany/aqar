@@ -28,12 +28,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.LinkedMultiValueMap;
 import sa.waslah.agent.IntegrationTest;
-import sa.waslah.agent.agent.llm.Llm;
-import sa.waslah.agent.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.listing.importing.AqarLinkImporter;
 import sa.waslah.agent.listing.importing.ImportService;
 import sa.waslah.agent.listing.importing.PageFetcher;
+import sa.waslah.agent.llm.Llm;
+import sa.waslah.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** Spreadsheet import, Aqar link drafts, the license guard and plan limits, against a real database. */

@@ -18,12 +18,12 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Service;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * Turns an ad into a draft listing for the office to confirm: either a public Aqar listing URL, or the ad's text

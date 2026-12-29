@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.listing.importing.AqarLinkImporter;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -66,7 +67,7 @@ public class ListingController {
     public record StatusRequest(@NotBlank @Pattern(regexp = "ACTIVE|HIDDEN|SOLD") String status) {
     }
 
-    public record NewMarketer(@NotBlank String name, @NotBlank @Pattern(regexp = "^9665\\d{8}$") String waPhone,
+    public record NewMarketer(@NotBlank String name, @NotBlank @Pattern(regexp = SaudiNumbers.MOBILE) String waPhone,
                               List<String> districts) {
     }
 

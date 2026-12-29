@@ -66,7 +66,7 @@ export default function CommissionsPage() {
             </table></div>
           )}
           {deals.length === 0 ? (
-            <section className="card emptystate"><h2>ما فيه صفقات في هذا الشهر</h2><p className="muted">إذا علمت على عميل «تمت الصفقة» وكتبت قيمتها في <Link href="/customers">العملاء</Link>، تنحسب عمولتها هنا</p></section>
+            <section className="card emptystate"><h2>ما فيه صفقات في هذا الشهر</h2><Link className="btn" href="/customers">العملاء</Link></section>
           ) : (
             <div className="tbl"><table>
               <thead><tr><th>الصفقة</th><th>قيمتها</th><th>المسوق</th><th>عمولة المكتب</th><th>نصيب المسوق</th>{has && <th></th>}</tr></thead>
@@ -132,7 +132,6 @@ function Rates({ data, onSave, onCancel }: { data: CommissionMonth; onSave: (jso
         <label className="f">عمولة المكتب من قيمة الصفقة %<input name="office" type="text" inputMode="decimal" required defaultValue={data.officePercent} /></label>
         {live.map((m) => <label key={m.id} className="f">{`نصيب ${m.name} من العمولة %`}<input name={m.id} type="text" inputMode="decimal" defaultValue={m.percent ?? ""} /></label>)}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>المبالغ اللي عدلتها بنفسك أو صرفتها ما تتغير</p>
       <div className="row"><button className="btn primary">حفظ</button><button type="button" className="btn" onClick={onCancel}>إلغاء</button></div>
     </form>
   );

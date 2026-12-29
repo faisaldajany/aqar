@@ -42,7 +42,6 @@ export function MissedCalls() {
       <div className="followups">
         <div style={{ flex: "1 1 340px" }}>
           <h2 id="mc-h">المكالمات اللي ما انرد عليها</h2>
-          <p className="small muted" style={{ margin: 0 }}>اللي يتصل على جوال المكتب وما ترد عليه، توصله رسالة على واتساب ويكمل معه حداء. تحتاج جوال أندرويد، أو سنترال يقدر يرسل طلب ويب</p>
         </div>
         {!s.url && <button type="button" className="btn primary" disabled={busy} onClick={() => void run("POST")}>شغلها</button>}
       </div>
@@ -60,7 +59,7 @@ export function MissedCalls() {
             </li>
             <li>في محتوى الطلب اختر رقم المتصل من قائمة المتغيرات، ثم جربها من جوال ثاني</li>
           </ol>
-          <p className="small muted" style={{ margin: 0 }}>لا تشارك العنوان مع أحد: من يملكه يقدر يرسل من رقمك. المتصل توصله رسالة وحدة باليوم، والمكتب 50 رسالة باليوم بالكثير</p>
+          <p className="small muted" style={{ margin: 0 }}>لا تشارك العنوان مع أحد، من يملكه يقدر يرسل من رقمك</p>
           <p className="small" role="status" style={{ margin: 0 }}>
             {s.templateStatus !== "APPROVED" ? "تبدأ الرسائل بعد أن تعتمد Meta قالب «الرد على مكالمة ما انرد عليها» على رقمكم"
               : !s.last ? "ما وصلتنا أي مكالمة حتى الآن" : s.last.sent ? `آخر رسالة ${timeAgoAr(s.last.at)}، والمجموع ${s.sentLast30Days} خلال 30 يوم` : `آخر مكالمة ما انرسلت لها رسالة: ${s.last.error}`}

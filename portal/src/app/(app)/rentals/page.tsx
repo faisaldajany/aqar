@@ -41,7 +41,6 @@ export default function RentalsPage() {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h1>عقود الإيجار</h1>
-          <p className="small muted" style={{ margin: 0 }}>قبل نهاية العقد يسأل حداء المستأجر والمالك عن التجديد، وردهم يوصلك</p>
         </div>
         {has && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
       </div>
@@ -51,7 +50,6 @@ export default function RentalsPage() {
       {!data ? !error && <p className="muted">جار التحميل…</p> : live.length === 0 ? has && (
         <section className="card emptystate">
           <h2>أضف أول عقد</h2>
-          <p className="muted">اكتب العقار والمستأجر وتاريخ نهاية العقد، والباقي على حداء</p>
         </section>
       ) : (
         <div className="tbl">
@@ -114,18 +112,18 @@ function RentalForm({ rental, onDone }: { rental: Rental | null; onDone: (d?: Re
     <form className="card" onSubmit={save} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h1>{rental ? "تعديل العقد" : "عقد جديد"}</h1>
       <div className="grid3">
-        <label className="f">العقار<input name="title" type="text" required maxLength={120} defaultValue={rental?.title} placeholder="شقة 12 في الياسمين" /></label>
+        <label className="f">العقار<input name="title" type="text" required maxLength={120} defaultValue={rental?.title} /></label>
         <label className="f">تاريخ نهاية العقد (ميلادي)<input name="endsOn" type="date" required defaultValue={rental?.endsOn} /></label>
-        <label className="f">الإيجار السنوي<input name="annualRent" type="text" inputMode="numeric" defaultValue={rental?.annualRent ?? ""} placeholder="60000" /></label>
+        <label className="f">الإيجار السنوي<input name="annualRent" type="text" inputMode="numeric" defaultValue={rental?.annualRent ?? ""} /></label>
         <label className="f">اسم المستأجر<input name="tenantName" type="text" required maxLength={80} defaultValue={rental?.tenantName} /></label>
-        <label className="f">جوال المستأجر<input name="tenantPhone" type="tel" dir="ltr" required defaultValue={localPhone(rental?.tenantPhone)} placeholder="05XXXXXXXX" /></label>
+        <label className="f">جوال المستأجر<input name="tenantPhone" type="tel" dir="ltr" required defaultValue={localPhone(rental?.tenantPhone)} /></label>
         <label className="f">متى نذكرهم
           <select name="remindDays" defaultValue={days}>
             {[...new Set([30, 60, 90, 120, days])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{`قبل النهاية بـ ${d} يوم`}</option>)}
           </select>
         </label>
         <label className="f">اسم المالك<input name="ownerName" type="text" maxLength={80} defaultValue={rental?.ownerName ?? ""} /></label>
-        <label className="f">جوال المالك<input name="ownerPhone" type="tel" dir="ltr" defaultValue={localPhone(rental?.ownerPhone)} placeholder="05XXXXXXXX" /></label>
+        <label className="f">جوال المالك<input name="ownerPhone" type="tel" dir="ltr" defaultValue={localPhone(rental?.ownerPhone)} /></label>
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">

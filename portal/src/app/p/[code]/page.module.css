@@ -4,7 +4,7 @@
 .gone { min-height: 80vh; display: grid; align-content: center; gap: 8px; text-align: center; }
 .gone .cta { justify-self: center; padding-inline: 32px; }
 .office { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 18px 0; }
-.office b { font-family: Alexandria, sans-serif; font-weight: 600; font-size: 1.05rem; }
+.office b { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; }
 .office span { color: var(--muted); font-size: .85rem; }
 
 .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; background: var(--line); }
@@ -17,19 +17,19 @@
 .thumbs img { display: block; width: 84px; height: 58px; object-fit: cover; }
 
 .body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: clamp(24px, 5vw, 64px); margin-top: 30px; align-items: start; }
-.kind { margin: 0; color: var(--accent); font-weight: 600; }
+.kind { margin: 0; color: var(--accent); font-weight: 700; }
 .about h1 { margin: 4px 0 20px; font-size: clamp(1.7rem, 4.4vw, 2.5rem); line-height: 1.35; text-wrap: balance; }
 .facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 0 0 22px; }
 .facts dt { color: var(--muted); font-size: .85rem; }
-.facts dd { margin: 0; font-weight: 600; font-size: 1.08rem; }
+.facts dd { margin: 0; font-weight: 700; font-size: 1.08rem; }
 .text { max-width: 62ch; line-height: 1.9; white-space: pre-line; }
 .links { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .links a { color: var(--accent); text-underline-offset: 4px; }
 
 .ask { position: sticky; top: 20px; padding: 22px; border-radius: 18px; background: var(--bg); }
-.price { margin: 0; font-family: Alexandria, sans-serif; font-weight: 600; font-size: 1.55rem; }
+.price { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: 1.55rem; }
 .was { margin: 2px 0 0; color: var(--muted); }
-.cta { display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 16px 0 12px; border-radius: 12px; background: var(--btn); color: #fff; font-weight: 600; text-decoration: none; }
+.cta { display: flex; align-items: center; justify-content: center; min-height: 52px; margin: 16px 0 12px; border-radius: 12px; background: var(--btn); color: #fff; font-weight: 700; text-decoration: none; }
 a.cta:active { transform: scale(.98); }
 .cta:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .small { margin: 6px 0 0; color: var(--muted); font-size: .84rem; }

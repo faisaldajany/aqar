@@ -256,7 +256,7 @@ export function ReportError({ error }: { error: unknown }) {
           <label htmlFor={emailId}>{t("بريدك لنرد عليك", "Your email, so we can reply")} <span className="opt">({t("اختياري", "optional")})</span></label>
           <input id={emailId} form="hidaa-report" type="email" dir="ltr" autoComplete="email" maxLength={200} value={email}
             aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? `${emailId}-err` : undefined}
-            onChange={(e) => { setEmail(e.target.value); setEmailError(""); }} placeholder="name@example.com" />
+            onChange={(e) => { setEmail(e.target.value); setEmailError(""); }} />
           {emailError && <p id={`${emailId}-err`} className="ferr" role="alert"><Icon name="alert" size={15} /><span>{emailError}</span></p>}
         </div>
       )}

@@ -69,7 +69,6 @@ export default async function ListingPage({ params }: Props) {
           {l.previousPrice != null && <p className={s.was}>كان <s>{n(l.previousPrice)}</s></p>}
           {l.whatsapp && (demo ? <span className={s.cta}>اسأل عنه على واتساب</span>
             : <a className={s.cta} href={`/api/public/p/${code}/whatsapp`} rel="nofollow">اسأل عنه على واتساب</a>)}
-          <p className={s.small}>{demo ? "صفحة للتجربة. في صفحتك يفتح الزر واتساب مكتبك" : "يرد عليك المكتب، وتقدر تحجز معاينة من نفس المحادثة"}</p>
           <p className={s.small}>ترخيص الإعلان <bdi>{l.adLicense}</bdi>، ينتهي <bdi>{l.licenseExpiry}</bdi></p>
         </aside>
       </div>

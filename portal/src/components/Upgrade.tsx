@@ -25,8 +25,8 @@ export function Upgrade({ feature, fact, note }: { feature: Feature; fact?: stri
   return (
     <aside className="upgrade">
       <div>
-        {fact && <b>{fact}</b>}
-        <p>{note ?? what}</p>
+        <b>{fact ?? what}</b>
+        {note && <p>{note}</p>}
       </div>
       <Link className="btn" href={`/billing?plan=${plan}`}>{`في باقة ${NAME[plan]}`}</Link>
     </aside>

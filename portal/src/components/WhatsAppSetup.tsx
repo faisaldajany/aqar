@@ -133,13 +133,12 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
               </div>
             )}
             <p className="small">في الأثناء جهّز حداء: <Link href="/listings">أضف عقاراتك</Link> · <Link href="/marketers">أضف المسوّقين</Link> · <Link href="/try">جرّب الوكيل</Link></p>
-            <p className="small muted">يتحقق حداء من هذه الخطوة تلقائياً. التاريخ خطأ؟ عدّل خطوة «{label("registered")}».</p>
           </>
         );
       case "connect":
         return (
           <>
-            <p className="small muted">افتح هذه الصفحة على الكمبيوتر إن استطعت، فستمسح رمز QR بالجوال.</p>
+            <p className="small muted">افتحها على الكمبيوتر، لأنك بتمسح الرمز بالجوال</p>
             <ol className="small howto">
               <li>اضغط «اربط عبر Meta» وسجّل الدخول بفيسبوك.</li>
               <li>اختر حساب أعمال المكتب أو أنشئ واحداً.</li>
@@ -183,7 +182,6 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
         <span className="small muted">{state.done} من {state.total} خطوات</span>
       </div>
       <p className="small muted">
-        {has ? "رقمك على واتساب للأعمال. تأكد من هذه الخطوات ثم اربطه." : "نمشي معك من تثبيت التطبيق حتى أول رسالة من عميل. نحفظ تقدّمك، فتكمل من أي جهاز."}{" "}
         <button type="button" className="linkbtn" disabled={busy} onClick={() => choose(!has)}>{has ? "ليس عندي واتساب للأعمال" : "عندي واتساب للأعمال"}</button>
       </p>
       <ol className="wasteps">
@@ -229,9 +227,8 @@ function NumberStep({ has, onSave }: { has: boolean; onSave: (v: string) => Prom
         return v && !saudiMobile(v) ? { phone: "رقم جوال سعودي من 10 أرقام يبدأ بـ 05، مثل 0512345678." } : {};
       }}>
       <p>{has ? "رقم الجوال المسجّل في واتساب للأعمال للمكتب." : "الرقم الذي سيراسله العملاء: جوال سعودي يستقبل رسالة SMS أو اتصالاً لرمز التحقق، ويبقى معك."}</p>
-      {!has && <p className="small muted">إن كان الرقم على واتساب العادي فلا بأس: عند تسجيله في واتساب للأعمال ينقل التطبيق حسابه ومحادثاته.</p>}
       <Field name="phone" label="رقم جوال المكتب">
-        <input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0512345678" maxLength={20} required
+        <input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} required
           data-required="اكتب رقم جوال المكتب الذي سيراسله العملاء." />
       </Field>
       <Submit busyLabel="جارٍ الحفظ…"><Icon name="check" size={16} /> تأكيد الرقم</Submit>
@@ -284,7 +281,7 @@ export function FirstMessageStep({ state }: { state: WaSetup }) {
         <span className="small muted">{state.done} من {state.total} خطوات</span>
       </div>
       <p>من جوال آخر أرسل إلى رقم المكتب رسالة مثل: «السلام عليكم، أبحث عن شقة للإيجار في النرجس».</p>
-      <p className="small muted waiting"><span className="pulse" aria-hidden="true" /> بانتظار أول رسالة… تتأكد هذه الخطوة تلقائياً عند وصولها.</p>
+      <p className="small muted waiting"><span className="pulse" aria-hidden="true" /> بانتظار أول رسالة…</p>
     </section>
   );
 }

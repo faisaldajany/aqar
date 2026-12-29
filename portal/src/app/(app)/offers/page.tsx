@@ -32,7 +32,6 @@ export default function OffersPage() {
       {!list ? !error && <p className="muted">جار التحميل…</p> : open.length === 0 ? has && (
         <section className="card emptystate">
           <h2>ما فيه عروض تنتظرك</h2>
-          <p className="muted">إذا راسلك مالك يبي يبيع أو يأجر عقاره، يسأله حداء عن التفاصيل والصور ويحطها هنا</p>
         </section>
       ) : open.map((o) => <OfferCard key={o.id} o={o} onDismiss={() => void dismiss(o)} />)}
       {done.length > 0 && (
@@ -78,7 +77,6 @@ function OfferCard({ o, onDismiss }: { o: Offer; onDismiss: () => void }) {
         <Link className="btn" href={`/inbox?c=${o.conversationId}`}>المحادثة</Link>
         <button type="button" className="btn" onClick={onDismiss}>ما يناسبني</button>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>تحتاج رقم ترخيص الإعلان لإضافته، وتنتقل معه الصور وبيانات المالك</p>
     </article>
   );
 }

@@ -211,7 +211,6 @@ export default function Dashboard() {
       {ins && stats && (quiet ? (
         <section className="card emptystate">
           <h2>أرقامك تظهر هنا بعد أول عميل</h2>
-          <p className="muted">ترى هنا الاستفسارات يوماً بيوم، والعملاء الجادين، والمواعيد، والأحياء التي يطلبها العملاء ولا عقارات لك فيها. المحادثات التجريبية لا تُحسب.</p>
           <div className="row">
             <Link href="/try" className="btn">جرّب الوكيل</Link>
             {!me.whatsapp.connected || mockWa ? <Link href="/whatsapp" className="btn">اربط رقم المكتب</Link> : null}
@@ -250,7 +249,6 @@ export default function Dashboard() {
 
           <section className="card" aria-labelledby="daily-h">
             <h2 id="daily-h">الاستفسارات يوماً بيوم</h2>
-            <p className="small muted">كل عمود عملاء يوم واحد، والجزء الداكن منهم عملاء جادون.</p>
             <ColumnChart
               label="الاستفسارات يومياً"
               series={[{ key: "serious", label: "عملاء جادون", color: "var(--viz-1)" }, { key: "other", label: "استفسارات أخرى", color: "var(--viz-1-soft)" }]}
@@ -295,7 +293,6 @@ export default function Dashboard() {
           {ins.hours.messages > 0 && (
             <section className="card" aria-labelledby="hours-h">
               <h2 id="hours-h">متى يكتب عملاؤك</h2>
-              <p className="small muted">رسائل العملاء حسب ساعة اليوم. بعد الدوام (10 م – 8 ص) يرد الوكيل فوراً بدل أن ينتظر العميل للصباح.</p>
               <ColumnChart
                 label="رسائل العملاء حسب الساعة"
                 height={150}
@@ -349,7 +346,6 @@ function DealsCard({ d }: { d: Deals }) {
       <section className="card nextstep" aria-label="الصفقات">
         <div>
           <h3>الصفقات</h3>
-          <p className="small muted">علّم العميل «تمت الصفقة» في قائمة العملاء، لترى هنا كم صفقة جاءت من محادثات حداء وقيمتها.</p>
         </div>
         <Link href="/customers" className="btn">قائمة العملاء</Link>
       </section>

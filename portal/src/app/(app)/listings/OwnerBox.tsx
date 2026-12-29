@@ -69,14 +69,14 @@ export function OwnerBox({ listingId }: { listingId: string }) {
     <form className="card" onSubmit={save} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h2>مالك العقار</h2>
       <div className="grid2">
-        <label className="f" htmlFor="oname">اسم المالك<input id="oname" type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="أبو سعد" /></label>
-        <label className="f" htmlFor="ophone">جوال المالك<input id="ophone" type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05XXXXXXXX" /></label>
+        <label className="f" htmlFor="oname">اسم المالك<input id="oname" type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="f" htmlFor="ophone">جوال المالك<input id="ophone" type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
       </div>
       {!has && <Upgrade feature="OWNER_REPORTS" />}
       {has && <label className="check"><input type="checkbox" checked={weekly} disabled={!phone.trim()} onChange={(e) => setWeekly(e.target.checked)} />وافق المالك أن يوصله تقرير على واتساب كل أحد</label>}
       {has && o.preview && (
         <figure className="ownerreport">
-          <figcaption className="small muted">{o.preview.empty ? "ما صار على العقار شي هذا الأسبوع، فما نرسل له تقرير" : "تقرير آخر 7 أيام كما يوصل المالك"}</figcaption>
+          <figcaption className="small muted">{o.preview.empty ? "ما صار على العقار شي هذا الأسبوع، فما نرسل له تقرير" : "تقرير آخر 7 أيام"}</figcaption>
           {!o.preview.empty && <blockquote>{o.preview.text}</blockquote>}
         </figure>
       )}
@@ -93,7 +93,7 @@ export function OwnerBox({ listingId }: { listingId: string }) {
       </div>
       {page && (
         <div className="pagelink">
-          <p className="small muted" style={{ margin: 0 }}>{`صفحة خاصة بالمالك فيها كل عقاراته عندك: كم عميل شافها ومواعيد معايناتها، بدون أسماء العملاء. ${page.lastViewedAt ? `آخر مرة فتحها ${timeAgoAr(page.lastViewedAt)}` : "ما فتحها حتى الآن"}`}</p>
+          <p className="small muted" style={{ margin: 0 }}>{`${page.lastViewedAt ? `آخر مرة فتحها ${timeAgoAr(page.lastViewedAt)}` : "ما فتحها حتى الآن"}`}</p>
           <input readOnly dir="ltr" value={page.url} aria-label="رابط صفحة المالك" onFocus={(e) => e.target.select()} />
           <div className="row">
             <button type="button" className="btn primary" onClick={() => void navigator.clipboard.writeText(page.url).then(() => setDone("انتسخ الرابط"), () => setDone("انسخ الرابط من الخانة"))}>نسخ</button>

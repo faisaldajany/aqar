@@ -12,7 +12,7 @@ import { drawPost, FORMATS, qrImage, type PostFormat } from "./post";
 export default function SharePage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useSession();
-  const posts = useHas("POSTS"), waits = useHas("WAITLIST"), owner = useOwner();
+  const posts = useHas("POSTS"), owner = useOwner();
   const [l, setL] = useState<Listing | null>(null);
   const [link, setLink] = useState<ListingLink | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -66,14 +66,12 @@ export default function SharePage() {
           </div>
           <p className="small muted" style={{ margin: 0 }}>{`انفتحت ${link.views} مرة، منها ${link.scans} من اللوحة، وراسلك منها ${link.clicks} على واتساب`}</p>
           {note && <p className="small" role="status" style={{ margin: 0 }}>{note}</p>}
-          {waits ? <p className="small muted" style={{ margin: 0 }}>إذا انباع العقار، يطلع لمن يفتح الرابط زر «بلغني إذا توفر مثله»</p> : null}
         </section>
         <section className="card" aria-labelledby="qr-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 id="qr-h">رمز لوحة العقار</h2>
           <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {qr && <img src={qr} alt="رمز QR لصفحة العقار" width={116} height={116} style={{ borderRadius: 8, flex: "none" }} />}
-            <p className="muted" style={{ margin: 0 }}>اللي يمر على اللوحة يصور الرمز، وتفتح له صور العقار وسعره وواتساب مكتبك</p>
           </div>
           <div className="row">
             <button type="button" className="btn primary" onClick={() => window.print()}>اطبع اللوحة</button>

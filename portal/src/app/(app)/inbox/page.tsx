@@ -86,7 +86,7 @@ function Inbox() {
               {numbers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           )}
-          {list.length === 0 && <p className="small muted" style={{ padding: 14 }}>لا محادثات بعد. تظهر هنا رسائل العملاء فور وصولها.</p>}
+          {list.length === 0 && <p className="small muted" style={{ padding: 14 }}>لا محادثات بعد</p>}
           {shown.map((c) => (
             <button key={c.id} className="item" aria-current={c.id === active} onClick={() => setActive(c.id)}>
               <span className="row" style={{ justifyContent: "space-between" }}>
@@ -161,7 +161,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
     <aside className="leadside" aria-label="بطاقة العميل">
       <div>
         <div className="row" style={{ justifyContent: "space-between" }}><h3>بطاقة العميل</h3>{t && <span className={`pill ${t[1]}`}>{t[0]}</span>}</div>
-        {Object.keys(l).length === 0 ? <p className="small muted">يجمع الوكيل الطلب أثناء المحادثة.</p> : (
+        {Object.keys(l).length === 0 ? <p className="small muted">ما ذكر طلبه حتى الآن</p> : (
           <dl>
             {l.customerName && <><dt>الاسم</dt><dd>{l.customerName}</dd></>}
             {l.purpose && <><dt>الغرض</dt><dd>{PURPOSE_LABELS[l.purpose] ?? l.purpose}</dd></>}
@@ -195,7 +195,6 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           </select>
           <button className="btn" disabled={!pick} onClick={assign}>حوّل</button>
         </div>
-        <p className="small muted">يتوقف الوكيل في هذه المحادثة حتى تعيدها له.</p>
       </div>
       <div>
         <h3>بيانات العميل</h3>
@@ -209,7 +208,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
             <button className="btn" onClick={() => setErase(false)}>إلغاء</button>
           </div>
         )}
-        <p className="small muted">يحذف الرسائل والاسم والطلب نهائياً (نظام حماية البيانات الشخصية). تبقى الأعداد فقط.</p>
+        {erase && <p className="small muted">يحذف الرسائل والاسم والطلب نهائيا</p>}
       </div></>}
     </aside>
   );

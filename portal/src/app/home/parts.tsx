@@ -72,7 +72,6 @@ export function Matches({ lang }: { lang: Lang }) {
         </ul>
         <div className={s.act}>
           <button type="button" className={s.btn} disabled={!count || sent} onClick={() => setSent(true)}>{sent ? c.sent : c.send(count)}</button>
-          <p className={s.note} role="status">{sent ? c.after : c.before}</p>
         </div>
       </div>
     </div>
@@ -135,7 +134,6 @@ export function Pricing({ lang }: { lang: Lang }) {
         <label className={s.rng} style={{ margin: 0 }}>
           <span>{c.chats} <output>{f(n)}</output></span>
           <input type="range" min={20} max={2400} step={20} value={n} onChange={(e) => setN(Number(e.target.value))} />
-          <span className={s.note} style={{ fontWeight: 400 }}>{c.perDay(Math.max(1, Math.round(n / 30)))}</span>
         </label>
         <div aria-live="polite">
           <p className={s.sum}>{f(cost)} <small>{c.month}</small></p>
@@ -144,7 +142,7 @@ export function Pricing({ lang }: { lang: Lang }) {
         </div>
       </div>
       <table className={s.pl}>
-        <thead><tr><td />{c.names.map((x, i) => <th key={x} scope="col" className={cell(i)}>{x}<small>{c.promises[i]}</small></th>)}</tr></thead>
+        <thead><tr><td />{c.names.map((x, i) => <th key={x} scope="col" className={cell(i)}>{x}</th>)}</tr></thead>
         <tbody>
           {c.rows.map(([head, ...cells]) => (
             <tr key={head}><th scope="row">{head}</th>{cells.map((x, i) => <td key={i} className={cell(i)}>{x === "✓" ? <span role="img" aria-label={c.has}>✓</span> : x || <span className={s.no} role="img" aria-label={c.hasNot}>–</span>}</td>)}</tr>

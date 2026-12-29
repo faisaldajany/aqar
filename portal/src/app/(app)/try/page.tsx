@@ -62,7 +62,6 @@ export default function TryAgentPage() {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h1>جرّب الوكيل</h1>
-          <p className="small muted">اكتب كأنك عميل. يرد الوكيل من عقاراتك ومسوّقيك ومواعيدك الحقيقية، ولا يُرسل شيء على واتساب.</p>
         </div>
         {messages.length > 0 && <button className="btn" onClick={reset}>ابدأ محادثة جديدة</button>}
       </div>
@@ -71,11 +70,11 @@ export default function TryAgentPage() {
         <div className="msgs" aria-live="polite">
           {messages.length === 0 && (
             <div className="tryempty">
-              <p>ابدأ بإحدى هذه الرسائل أو اكتب رسالتك:</p>
+              <p>جرب وحدة</p>
               <div className="row">
                 {SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
               </div>
-              <p className="small muted">ما عندك عقارات بعد؟ <Link href="/listings">أضف عقاراً</Link> ليجد الوكيل ما يعرضه.</p>
+              <p className="small muted">ما عندك عقارات بعد؟ <Link href="/listings">أضف عقاراً</Link></p>
             </div>
           )}
           {messages.map((m) => (
@@ -94,7 +93,7 @@ export default function TryAgentPage() {
         </form>
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      <p className="small muted">تظهر هذه المحادثة في «المحادثات» باسم «تجربة المكتب»، وتُحسب ردودها من رصيد الشهر.</p>
+      <p className="small muted">تنحسب من محادثات الشهر</p>
     </>
   );
 }

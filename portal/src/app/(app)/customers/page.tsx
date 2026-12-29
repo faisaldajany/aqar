@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, latinDigits } from "@/lib/api";
+import { useOwner } from "../session";
+import { api, ApiError, latinDigits, type FollowUpState } from "@/lib/api";
 import { demoOn } from "@/lib/demo";
 
 type Stage = "NEW" | "CONTACTED" | "VIEWING" | "WON" | "LOST";
@@ -63,6 +64,7 @@ export default function CustomersPage() {
 }
 
 function Customers() {
+  const owner = useOwner();
   const params = useSearchParams();
   const [stage, setStage] = useState<Stage | "ALL">((params.get("stage") as Stage) || "ALL");
   const [f, setF] = useState({
@@ -115,7 +117,7 @@ function Customers() {
           <h1>العملاء</h1>
           <p className="small muted" style={{ margin: 0 }}>كل من راسل المكتب، وما يطلبه، وأين وصل. يحدّث حداء المرحلة من المحادثة، وتغيّرها أنت متى شئت.</p>
         </div>
-        <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download onClick={(e) => { if (demoOn()) { e.preventDefault(); void demoDownload(query); } }}>تنزيل Excel</a>
+        {owner && <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download onClick={(e) => { if (demoOn()) { e.preventDefault(); void demoDownload(query); } }}>تنزيل Excel</a>}
       </div>
 
       <div className="tabs" role="tablist" aria-label="مرحلة العميل">
@@ -151,12 +153,12 @@ function Customers() {
             <label className="f">الحي
               <input value={f.district} onChange={(e) => set("district")(e.target.value)} placeholder="مثل الملقا" />
             </label>
-            <label className="f">المسوّق
+            {owner && <label className="f">المسوّق
               <select value={f.marketer} onChange={(e) => set("marketer")(e.target.value)}>
                 <option value="">الكل</option><option value="none">بلا مسوّق</option>
                 {data?.marketers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
-            </label>
+            </label>}
             <label className="f">الميزانية من
               <input inputMode="numeric" value={f.minBudget} onChange={(e) => set("minBudget")(e.target.value)} placeholder="ريال" />
             </label>
@@ -188,12 +190,10 @@ function Customers() {
       {data && data.total > data.customers.length && (
         <p className="small muted">يظهر أول {data.customers.length} من {data.total}. ضيّق البحث، أو نزّل الملف لترى الكل.</p>
       )}
-      <FollowUps />
+      {owner && <FollowUps />}
     </>
   );
 }
-
-type FollowUpState = { days: number | null; sentLast30Days: number; templateStatus: string | null };
 
 /** The automatic check-in with serious customers who stopped replying. */
 function FollowUps() {

@@ -20,6 +20,7 @@ export function MessageBody({ m }: { m: Message }) {
       </a>
     );
   }
-  if (m.type === "audio") return <>رسالة صوتية</>;
+  // What Hidaa heard; null when it could not.
+  if (m.type === "audio") return m.body ? <><span className="voicenote"><Icon name="mic" size={14} />رسالة صوتية</span>{m.body}</> : <>رسالة صوتية</>;
   return <>{m.body ?? `[${m.type}]`}</>;
 }

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/MessageBody";
+import { useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: "العميل", AGENT: "الوكيل", HUMAN: "المكتب", SYSTEM: "النظام" };
@@ -132,6 +133,7 @@ function Inbox() {
 }
 
 function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<void> }) {
+  const owner = useOwner();
   const [d, setD] = useState<ConversationDetails | null>(null);
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [pick, setPick] = useState("");
@@ -142,7 +144,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
     const t = setInterval(() => void load(), 10000);
     return () => clearInterval(t);
   }, [load]);
-  useEffect(() => { api<Marketer[]>("/marketers").then((m) => setMarketers(m.filter((x) => x.active))).catch(() => undefined); }, []);
+  useEffect(() => { if (owner) api<Marketer[]>("/marketers").then((m) => setMarketers(m.filter((x) => x.active))).catch(() => undefined); }, [owner]);
 
   async function assign() {
     if (!pick) return;
@@ -184,7 +186,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           {d.handoffs.map((h) => <p key={h.id} className="small" style={{ margin: "2px 0", whiteSpace: "pre-wrap" }}>{h.marketer ? `إلى ${h.marketer}: ` : ""}{h.summary}</p>)}
         </div>
       )}
-      <div>
+      {owner && <><div>
         <h3>حوّل لمسوّق</h3>
         <div className="row">
           <select aria-label="اختر مسوّقاً" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }}>
@@ -208,7 +210,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           </div>
         )}
         <p className="small muted">يحذف الرسائل والاسم والطلب نهائياً (نظام حماية البيانات الشخصية). تبقى الأعداد فقط.</p>
-      </div>
+      </div></>}
     </aside>
   );
 }

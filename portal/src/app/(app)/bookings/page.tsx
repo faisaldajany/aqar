@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useOwner } from "../session";
 import { ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 
 const STATUS: Record<Booking["status"], [string, string]> = {
@@ -14,6 +15,7 @@ const STATUS: Record<Booking["status"], [string, string]> = {
 };
 
 export default function BookingsPage() {
+  const owner = useOwner();
   const [list, setList] = useState<Booking[]>([]);
   const [review, setReview] = useState<Booking | null>(null);
   const [error, setError] = useState("");
@@ -50,7 +52,7 @@ export default function BookingsPage() {
           <h1>المواعيد</h1>
           <p className="small muted">يحجز الوكيل ضمن ساعاتك. المعاينة مع المسوّق تُؤكَّد تلقائياً، والزيارة الذاتية تنتظر موافقتك.</p>
         </div>
-        <Link className="btn" href="/booking-settings">إعداد المواعيد والرسائل</Link>
+        {owner && <Link className="btn" href="/booking-settings">إعداد المواعيد والرسائل</Link>}
       </div>
       {error && <p className="err">{error}</p>}
 

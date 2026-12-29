@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Listing, type ListingForm } from "@/lib/api";
+import { useOwner } from "../session";
+import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type FollowUpState, type Listing, type ListingForm } from "@/lib/api";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
@@ -30,6 +31,7 @@ export default function ListingsPage() {
 }
 
 function Listings() {
+  const owner = useOwner();
   const tab = useSearchParams().get("tab");
   const [listings, setListings] = useState<Listing[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
@@ -45,10 +47,11 @@ function Listings() {
     } catch {
       setError("تعذّر تحميل العقارات.");
     }
+    if (!owner) return;
     // Customers each listing fits who have not been told about it yet.
     api<Record<string, number>>("/listings/matches").then(setWaiting).catch(() => undefined);
     api<Interest>("/listings/interest?days=30").then(setInterest).catch(() => undefined);
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
     void load();
@@ -99,21 +102,22 @@ function Listings() {
           <h1>العقارات</h1>
           <p className="small muted">الوكيل يعرض العقارات النشطة ذات الترخيص الساري فقط، مع رقم الترخيص وتاريخ انتهائه.</p>
         </div>
-        <div className="row">
+        {owner && <div className="row">
           <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
           <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من إعلان على عقار</button>
           <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدوياً</button>
-        </div>
+        </div>}
       </div>
       {error && <p className="err">{error}</p>}
+      {owner && <AutoListings />}
       {totalWaiting > 0 && (
         <div className="banner" role="status">
           <span><b>{customersAr(totalWaiting)}</b> {totalWaiting === 1 ? "سأل" : "سألوا"} عن عقار مثل عقاراتك ولم {totalWaiting === 1 ? "يصله" : "يصلهم"} بعد. اضغط «يطابق» بجانب العقار لترسله لهم برسالة واحدة.</span>
         </div>
       )}
       <div className="tabs" role="tablist">
-        {([["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوماً"], ["nocard", "بلا موقع أو صور"],
-           ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const).map(([k, label]) => (
+        {(owner ? [["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوماً"], ["nocard", "بلا موقع أو صور"],
+           ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const : [["all", `الكل (${listings.length})`]] as const).map(([k, label]) => (
           <button key={k} className="tab" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{label}</button>
         ))}
       </div>
@@ -138,11 +142,11 @@ function Listings() {
                   <td><span className="mono">{l.adLicense}</span><br />{licensePill(l)}</td>
                   <td className="small">{l.latitude != null ? "موقع ✓" : "بلا موقع"} · {l.uploadedPhotos + l.photoUrls.length} صور{l.videoUrl ? " · فيديو" : ""}</td>
                   <td>
-                    <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
+                    {!owner ? { ACTIVE: "نشط", HIDDEN: "مخفي", SOLD: "مباع/مؤجر" }[l.status] : <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
                       <option value="ACTIVE">نشط</option><option value="HIDDEN">مخفي</option><option value="SOLD">مباع/مؤجر</option>
-                    </select>
+                    </select>}
                   </td>
-                  <td><button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button></td>
+                  <td>{owner && <button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -150,6 +154,46 @@ function Listings() {
         </div>
       )}
     </>
+  );
+}
+
+/** New listings sent to the customers they fit without anyone pressing send. */
+function AutoListings() {
+  const [s, setS] = useState<FollowUpState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { api<FollowUpState>("/customers/followups").then(setS).catch(() => undefined); }, []);
+  if (!s) return null;
+
+  async function change(on: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      setS(await api<FollowUpState>("/customers/auto-listings", { method: "PUT", json: { on } }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="auto-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="followups">
+        <div style={{ flex: "1 1 340px" }}>
+          <h2 id="auto-h">أرسل الجديد تلقائيا</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            كل عقار تضيفه يوصل للعملاء اللي يناسب طلبهم، بين 10 الصباح و8 المساء. العميل توصله رسالة وحدة كل 3 أيام بالكثير، وميتا تحسبها رسالة تسويقية
+          </p>
+        </div>
+        <label className="check"><input type="checkbox" role="switch" checked={s.autoListings} disabled={busy} onChange={(e) => void change(e.target.checked)} />{s.autoListings ? "شغال" : "متوقف"}</label>
+      </div>
+      {s.autoListings && s.listingTemplateStatus !== "APPROVED" && (
+        <p className="small" role="status">توصل الآن لمن راسلكم خلال 24 ساعة فقط. والباقون بعد أن تعتمد Meta قالب «عقار جديد» على رقمكم</p>
+      )}
+      {s.listingsSentLast30Days > 0 && <p className="small muted">{`انرسلت ${s.listingsSentLast30Days} رسالة بعقار جديد خلال 30 يوم`}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+    </section>
   );
 }
 

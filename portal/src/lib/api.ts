@@ -187,7 +187,26 @@ export type ImportCommitted = { created: number; updated: number; skipped: numbe
 export type AqarDraft = { listing: ListingForm; warnings: string[]; missing: string[] };
 export type Alert = { id: string; kind: string; subjectId: string | null; message: string; read: boolean; createdAt: string };
 export type Usage = { plan: string; planName: string; conversations: number; included: number; percent: number; overage: number; overageSar: number; marketersLimit: number };
+/** "اليوم", "أمس", "قبل 5 أيام", "قبل 12 يوم". */
+export function timeAgoAr(iso: string): string {
+  const day = (d: Date) => new Date(d.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" })).getTime();
+  const n = Math.round((day(new Date()) - day(new Date(iso))) / 86_400_000);
+  return n <= 0 ? "اليوم" : n === 1 ? "أمس" : n === 2 ? "قبل يومين" : n <= 10 ? `قبل ${n} أيام` : `قبل ${n} يوم`;
+}
+
 export type Marketer = { id: string; name: string; waPhone: string; districts: string[]; active: boolean };
+
+/** A marketer's own login; active once they have chosen a password. */
+export type MarketerLogin = { marketerId: string; email: string; active: boolean; lastLoginAt: string | null };
+/** The property's owner and their weekly report. */
+export type ListingOwner = {
+  name: string | null; phone: string | null; weekly: boolean; preview: { text: string; empty: boolean } | null;
+  last: { status: "SENDING" | "SENT" | "FAILED"; error: string | null; at: string } | null; sent?: boolean;
+};
+export type FollowUpState = {
+  days: number | null; sentLast30Days: number; templateStatus: string | null;
+  autoListings: boolean; listingsSentLast30Days: number; listingTemplateStatus: string | null;
+};
 
 export function today(): string {
   return new Date().toISOString().slice(0, 10);

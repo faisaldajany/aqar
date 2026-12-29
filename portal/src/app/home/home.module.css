@@ -83,7 +83,7 @@
 @media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}.pl{font-size:14px}.pl th,.pl td{padding:11px 7px}.pl thead th{font-size:17px}}
 
 .faq details{border-top:1px solid var(--t-line)}.faq summary{cursor:pointer;min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;font:500 clamp(18px,1.7vw,24px)/1.55 Alexandria,sans-serif}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";font-size:28px;color:var(--t-accent);transition:transform .22s var(--out)}.faq [open] summary::after{transform:rotate(45deg)}.faq [open] p{animation:ans .26s var(--out)}@keyframes ans{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}.faq details p{padding-bottom:24px;max-width:44em;color:var(--t-soft)}
-.end{background:var(--t-dark);color:#fff}.end h2{font-size:clamp(38px,6.6vw,100px);line-height:1.35;max-width:12em}.foot{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin-top:clamp(56px,8vw,110px);font-size:15px;color:var(--t-mist)}.foot a{min-height:44px;display:flex;align-items:center}.foot p{flex:1 1 320px}
+.end{background:var(--t-dark);color:#fff}.end h2{font-size:clamp(38px,6.6vw,100px);line-height:1.35;max-width:12em}
 
 /* left to right */
 .root[dir=ltr] .sw.no::before{transform:translateX(100%)}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { PartnerView } from "@/components/PartnerView";
+import { SiteFooter } from "@/components/SiteFooter";
 import { api, ApiError } from "@/lib/api";
 import type { PartnerPage } from "@/lib/partner";
 
@@ -37,11 +38,11 @@ export default function PartnerHome() {
         <span className="small muted">{page.affiliate.fullName}</span>
         <button type="button" className="btn" onClick={() => void logout()}>خروج</button>
       </header>
-      <main className="sheet"><div className="view">
+      <div className="sheet"><main className="view">
         <h1>أهلاً {page.affiliate.fullName.split(" ")[0]}</h1>
         <PartnerView page={page} />
         <p className="small muted">للاستفسار عن عمولتك أو التحويلات: <a href="mailto:support@hidaaco.com" dir="ltr">support@hidaaco.com</a></p>
-      </div></main>
+      </main><SiteFooter lang="ar" /></div>
     </div>
   );
 }

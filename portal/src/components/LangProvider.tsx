@@ -25,17 +25,3 @@ export function switchLang(to: Lang) {
   rememberLang(to);
   window.location.reload();
 }
-
-/** The «English» / «العربية» button. */
-export function LangToggle({ className = "linkbtn small" }: { className?: string }) {
-  const { lang } = useLang();
-  const to: Lang = lang === "en" ? "ar" : "en";
-  return (
-    <button type="button" className={className} lang={to} onClick={() => switchLang(to)}>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: "-2px", marginInlineEnd: 4 }}>
-        <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />
-      </svg>
-      {to === "en" ? "English" : "العربية"}
-    </button>
-  );
-}

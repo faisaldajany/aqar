@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 import villa from "@/assets/villa.jpg";
-import { LangToggle, useLang } from "./LangProvider";
+import { useLang } from "./LangProvider";
 import { Logo } from "./Logo";
+import { SiteFooter } from "./SiteFooter";
 
 /**
  * Sign-in, sign-up and the other pages outside the portal: one wide card on the dark ground, with the page's form beside
@@ -21,7 +22,6 @@ export function AuthPage({ children, langs = true, home = "/" }: {
     <div className="auth">
       <header className="authtop">
         <Link href={en && home === "/" ? "/en" : home} aria-label={t("حداء، الصفحة الرئيسية", "Hidaa, home")}><Logo size={28} inverted /></Link>
-        {langs && <LangToggle />}
       </header>
       <div className="authcard">
         <main className="authbody">{children}</main>
@@ -30,6 +30,7 @@ export function AuthPage({ children, langs = true, home = "/" }: {
           <p className="us">{t("عندنا فيلا 5 غرف بـ 1,950,000 ريال. أحجز لك معاينة بكرة 4:30 العصر؟", "We have a 5-bedroom villa at SAR 1,950,000. Shall I book you a viewing tomorrow at 4:30 pm?")}</p>
         </div>
       </div>
+      <SiteFooter lang={langs && en ? "en" : "ar"} other={langs ? "here" : undefined} />
     </div>
   );
 }

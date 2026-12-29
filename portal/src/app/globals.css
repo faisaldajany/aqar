@@ -36,8 +36,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* The frame (components/Shell.tsx): the ground, the menu on it, and the page on one sheet. */
 .shell { min-height: 100dvh; background: var(--ground); }
-.sheet { min-width: 0; margin: 0 8px 8px; padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); min-height: calc(100dvh - 64px); border-radius: 20px; background: var(--surface); color: var(--ink); }
-.view { max-width: 1280px; margin-inline: auto; display: flex; flex-direction: column; gap: 18px; }
+.sheet { display: flex; flex-direction: column; min-width: 0; margin: 0 8px 8px; padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); min-height: calc(100dvh - 64px); border-radius: 20px; background: var(--surface); color: var(--ink); }
+.sheet > .view { flex: 1 0 auto; }
+.view { width: 100%; max-width: 1280px; margin-inline: auto; display: flex; flex-direction: column; gap: 18px; }
 .rail { display: none; }
 .railin { display: flex; flex-direction: column; gap: 6px; width: 264px; height: 100%; padding: 14px 10px; color: var(--on-ground); }
 .railrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font-size: .95rem; font-weight: 500; text-align: start; text-decoration: none; white-space: nowrap; cursor: pointer; }
@@ -136,13 +137,12 @@ select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(-
 .p-ok { background: var(--ok-bg); color: var(--ok); } .p-warn { background: var(--warn-bg); color: var(--warn); } .p-acc { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); color: var(--ink); }
 
 /* Pages outside the portal (components/AuthPage.tsx): one wide card on the ground. */
-.auth { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 clamp(8px, 3vw, 40px) clamp(8px, 4vw, 48px); background: var(--ground); color: var(--on-ground); }
+.auth { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 clamp(8px, 3vw, 40px); background: var(--ground); color: var(--on-ground); }
 .auth > .muted { margin: auto; color: inherit; }
 .auth > .card { margin: auto; color: var(--ink); }
 .authtop { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 1160px; min-height: 76px; padding-inline: 8px; }
 .authtop a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
-.authtop .linkbtn { align-self: center; min-height: 44px; color: #fff; }
-.authcard { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); width: 100%; max-width: 1160px; min-height: min(640px, calc(100dvh - 130px)); margin-block: auto; border-radius: 24px; overflow: hidden; background: var(--surface); color: var(--ink); }
+.authcard { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); width: 100%; max-width: 1160px; min-height: min(640px, calc(100dvh - 260px)); margin-block: auto; border-radius: 24px; overflow: hidden; background: var(--surface); color: var(--ink); }
 .authbody { display: flex; align-items: center; padding: clamp(28px, 4.5vw, 64px) clamp(20px, 5vw, 72px); min-width: 0; }
 .authform { width: 100%; display: flex; flex-direction: column; gap: 18px; }
 .authform h1 { font-size: clamp(1.7rem, 2.8vw, 2.4rem); font-weight: 500; }
@@ -273,7 +273,7 @@ a.btn:not(.primary, .reply) { color: var(--ink); }
 .msgloc:hover { border-color: var(--ink); }
 
 /* legal pages */
-.legal { max-width: 960px; margin: 8px auto clamp(8px, 4vw, 48px); padding: clamp(20px, 5vw, 64px); border-radius: 24px; background: var(--surface); }
+.legal { max-width: 960px; margin: clamp(8px, 3vw, 32px) auto 0; padding: clamp(20px, 5vw, 64px); border-radius: 24px; background: var(--surface); }
 .legal > * { max-width: 760px; margin-inline: auto; }
 .legal header { padding-block: 8px 24px; }
 .legal header a { text-decoration: none; }
@@ -281,13 +281,22 @@ a.btn:not(.primary, .reply) { color: var(--ink); }
 .legal h2 { font-size: 1.15rem; margin-top: 28px; margin-bottom: 6px; }
 .legal p, .legal li { line-height: 1.95; }
 .legal ul { padding-inline-start: 20px; }
-.legal footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
-.legal footer p { margin: 0; line-height: 1.9; }
 
-/* The legal entity under the home page's footer (same dark band as the design's footer). */
-.company-bar { background: var(--t-dark); border-top: 1px solid var(--t-rule); }
-.company-bar p { max-width: 1320px; margin: 0 auto; padding: 14px 24px 28px; font-size: 13px; line-height: 1.9; color: var(--t-mist); }
-.company-bar b { color: #fff; font-weight: 600; }
+/* The footer of every page (components/SiteFooter.tsx): on the ground, or at the end of the portal's sheet. */
+.site-foot { width: 100%; max-width: 1320px; margin-inline: auto; padding: 28px clamp(20px, 4.6vw, 72px); color: var(--t-mist); font-size: .92rem; line-height: 1.9; }
+.site-foot p { margin: 0; }
+.site-foot a, .site-foot button { color: inherit; }
+.site-foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; }
+.site-foot-row > p { flex: 1 1 320px; }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 0 26px; }
+.site-foot nav > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.site-foot :is(a, button):hover { color: #fff; }
+.site-foot :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.site-foot-company { margin-top: 18px !important; padding-top: 16px; border-top: 1px solid var(--t-rule); font-size: .82rem; }
+.site-foot b { font-weight: 600; }
+.sheet .site-foot { max-width: 1280px; margin-top: 56px; padding: 20px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+.sheet .site-foot :is(a, button):hover { color: var(--ink); }
+.sheet .site-foot-company { margin-top: 8px !important; padding-top: 0; border-top: 0; }
 
 /* Operator console */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .9rem; }
@@ -451,12 +460,6 @@ details > summary { cursor: pointer; }
 .tbl.pv td.num, .tbl.pv td.nw { white-space: nowrap; }
 .tbl.pv .pill { white-space: nowrap; }
 .card input:disabled, .card select:disabled { opacity: .55; cursor: not-allowed; }
-
-/* Arabic/English switch at the top of the public pages */
-.lang-bar { display: flex; justify-content: flex-end; padding: 6px 16px; background: var(--ground); }
-.lang-bar a { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; padding: 2px 6px; border-radius: 6px; }
-.lang-bar a:hover { background: rgba(255, 255, 255, 0.12); }
-.lang-bar a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 html:has(#home) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(#home) { scroll-behavior: auto; } }

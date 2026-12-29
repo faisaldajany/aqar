@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { rememberLang, type Lang } from "@/lib/i18n";
+import type { Lang } from "@/lib/i18n";
 import { COPY } from "./copy";
 import s from "./home.module.css";
 
@@ -208,10 +208,4 @@ export function Talk({ lang }: { lang: Lang }) {
       </div>
     </form>
   );
-}
-
-/** The same page in the other language; the choice is remembered, so the office app opens in it too. */
-export function OtherLang({ lang, children }: { lang: Lang; children: ReactNode }) {
-  const to: Lang = lang === "en" ? "ar" : "en";
-  return <a href={to === "en" ? "/en" : "/"} hrefLang={to} lang={to} dir={to === "en" ? "ltr" : "rtl"} onClick={() => rememberLang(to)}>{children}</a>;
 }

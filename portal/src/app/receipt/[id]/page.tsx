@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { SiteFooter } from "@/components/SiteFooter";
 import { api, ApiError, type Invoice } from "@/lib/api";
 
 type Receipt = {
@@ -56,6 +57,7 @@ export default function ReceiptPage() {
   const method = r.paidMethod ? `${METHOD[r.paidMethod] ?? r.paidMethod}${r.paidLast4 ? ` •••• ${r.paidLast4}` : ""}` : null;
 
   return (
+    <>
     <main className="receipt-wrap">
       <div className="receipt-actions noprint">
         <Link href="/billing" className="btn">← الاشتراك</Link>
@@ -122,5 +124,7 @@ export default function ReceiptPage() {
         <footer className="small muted">إيصال دفع صادر من حداء، وكيل لمكاتب العقار · hidaaco.com</footer>
       </article>
     </main>
+    <SiteFooter lang="ar" />
+    </>
   );
 }

@@ -1,10 +1,9 @@
-import { Fragment } from "react";
 import villa from "@/assets/villa.jpg";
-import { CompanyLine } from "@/components/CompanyLine";
+import { SiteFooter } from "@/components/SiteFooter";
 import type { Lang } from "@/lib/i18n";
 import { COPY } from "./copy";
 import s from "./home.module.css";
-import { Compare, Matches, Minutes, OtherLang, Pricing, Talk } from "./parts";
+import { Compare, Matches, Minutes, Pricing, Talk } from "./parts";
 
 const them = s.i, us = s.o;
 /** How wide each set-up bar is on a phone, and when it is drawn. */
@@ -28,7 +27,7 @@ export function HomePage({ lang }: { lang: Lang }) {
               </a>
               <nav aria-label={c.nav.label}>
                 <a className={s.m} href="#try">{c.nav.features}</a><a className={s.m} href="#pricing">{c.nav.pricing}</a><a className={s.m} href="#faq">{c.nav.faq}</a>
-                <OtherLang lang={lang}>{c.close.other}</OtherLang><a href="/login">{c.nav.login}</a>
+                <a href="/login">{c.nav.login}</a>
               </nav>
             </div>
             <h1>
@@ -130,17 +129,12 @@ export function HomePage({ lang }: { lang: Lang }) {
           </div></section>
         </main>
 
-        <section className={s.end} style={{ paddingBottom: 36 }}><div className={s.wrap}>
+        <section className={s.end}><div className={s.wrap}>
           <h2>{c.close.title}</h2>
           <div className={s.go}>{start}<small style={{ color: "var(--t-mist)" }}>{c.trial}</small></div>
-          <footer className={s.foot}>
-            <p>{c.close.about.map((x, i) => <Fragment key={x}>{i > 0 && <br />}{x}</Fragment>)}</p>
-            {(["privacy", "terms", "refund"] as const).map((k) => <a key={k} href={`${lang === "en" ? "/en" : ""}/${k}`}>{c.close[k]}</a>)}
-            <OtherLang lang={lang}>{c.close.other}</OtherLang>
-          </footer>
         </div></section>
       </div>
-      <div className="company-bar" lang={lang} dir={lang === "en" ? "ltr" : "rtl"}><CompanyLine lang={lang} /></div>
+      <SiteFooter lang={lang} other={lang === "en" ? "/" : "/en"} />
     </>
   );
 }

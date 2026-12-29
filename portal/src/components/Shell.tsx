@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import { Logo, LogoMark } from "./Logo";
+import { SiteFooter } from "./SiteFooter";
 
 export type ShellLink = { href: string; label: string; icon: string; current?: boolean };
 
@@ -24,7 +25,7 @@ export function Shell({ home, name, status, navLabel, groups, foot, children }: 
   children: ReactNode;
 }) {
   const path = usePathname();
-  const sheet = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
 
   // A new page starts at its top, and the menu lets go of the link that was chosen.
@@ -70,7 +71,10 @@ export function Shell({ home, name, status, navLabel, groups, foot, children }: 
           {menu}
         </div>
       </dialog>
-      <main className="sheet" ref={sheet}><div className="view">{children}</div></main>
+      <div className="sheet" ref={sheet}>
+        <main className="view">{children}</main>
+        <SiteFooter lang="ar" />
+      </div>
     </div>
   );
 }

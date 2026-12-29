@@ -94,8 +94,6 @@ const ar = {
   },
   close: {
     title: "نص ساعة، ويصير يرد عن مكتبك",
-    about: ["الحداء: صوت الحادي اللي يمشي القافلة طول الليل", "شركة سعودية مقرها الرياض، support@hidaaco.com"],
-    privacy: "سياسة الخصوصية", terms: "الشروط والأحكام", refund: "الإلغاء والاسترجاع", other: "English",
   },
 };
 
@@ -186,8 +184,6 @@ const en: HomeCopy = {
   },
   close: {
     title: "Half an hour, and it answers for your office",
-    about: ["Hidaa: the song of the camel driver that keeps a caravan moving through the night", "A Saudi company based in Riyadh, support@hidaaco.com"],
-    privacy: "Privacy policy", terms: "Terms", refund: "Cancellation and refunds", other: "العربية",
   },
 };
 

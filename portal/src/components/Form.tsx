@@ -150,7 +150,7 @@ export function Submit({ children, busyLabel, className = "btn primary" }: { chi
   useEffect(() => claim(1), []);
   return (
     <>
-      <button type="submit" className={className} disabled={busy}>{busy ? busyLabel ?? t("جارٍ الحفظ…", "Saving…") : children}</button>
+      <button type="submit" className={className} disabled={busy}>{busy ? busyLabel ?? t("جار الحفظ…", "Saving…") : children}</button>
       {failure != null && slot === 1 && <ErrorNote error={failure} />}
     </>
   );
@@ -209,7 +209,7 @@ export function ReportError({ error }: { error: unknown }) {
 
   async function send() {
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setEmailError(t("اكتب بريداً صحيحاً، مثل name@example.com", "Enter a valid email, e.g. name@example.com"));
+      setEmailError(t("اكتب بريدا صحيحا، مثل name@example.com", "Enter a valid email, e.g. name@example.com"));
       return;
     }
     setEmailError("");
@@ -261,19 +261,19 @@ export function ReportError({ error }: { error: unknown }) {
         </div>
       )}
       <p className="fhint">
-        {t("يصل البلاغ إلى support@hidaaco.com ومعه: الصفحة، ونص الخطأ، ورقم الطلب، ونوع المتصفح. لا نرسل كلمات المرور ولا ما كتبته في النموذج.",
-          "The report goes to support@hidaaco.com with the page, the error text, the request number and your browser type. Never your passwords or what you typed in the form.")}
+        {t("يصل البلاغ إلى support@hidaaco.com ومعه: الصفحة، ونص الخطأ، ورقم الطلب، ونوع المتصفح. لا نرسل كلمات المرور ولا ما كتبته في النموذج",
+          "The report goes to support@hidaaco.com with the page, the error text, the request number and your browser type. Never your passwords or what you typed in the form")}
       </p>
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={send}>
-          {busy ? t("جارٍ الإرسال…", "Sending…") : t("أرسل البلاغ", "Send report")}
+          {busy ? t("جار الإرسال…", "Sending…") : t("أرسل البلاغ", "Send report")}
         </button>
         <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>{t("إلغاء", "Cancel")}</button>
       </div>
       {failed && (
         <p className="ferr" role="alert"><Icon name="alert" size={15} />
-          <span>{t(<>تعذّر إرسال البلاغ. <a href={mail}>راسلنا بالبريد</a> وسيصل بالتفاصيل نفسها.</>,
-            <>Couldn&apos;t send the report. <a href={mail}>Email us instead</a>; it carries the same details.</>)}</span>
+          <span>{t(<>تعذر إرسال البلاغ. <a href={mail}>راسلنا بالبريد</a> وسيصل بالتفاصيل نفسها</>,
+            <>Couldn&apos;t send the report. <a href={mail}>Email us instead</a>; it carries the same details</>)}</span>
         </p>
       )}
     </div>
@@ -296,39 +296,39 @@ function messageFor(el: Control, t: T): string {
   const type = el instanceof HTMLInputElement ? el.type : el instanceof HTMLSelectElement ? "select" : "textarea";
   if (v.valueMissing) {
     if (el.dataset.required) return el.dataset.required;
-    if (type === "select" || type === "radio") return t("اختر واحداً.", "Choose one.");
-    if (type === "checkbox") return t("يلزم التأشير هنا للمتابعة.", "Tick this to continue.");
-    if (type === "file") return t("اختر ملفاً.", "Choose a file.");
-    if (type === "date") return t("اختر التاريخ.", "Choose the date.");
-    return t("هذا الحقل مطلوب.", "This field is required.");
+    if (type === "select" || type === "radio") return t("اختر واحدا", "Choose one");
+    if (type === "checkbox") return t("يلزم التأشير هنا للمتابعة", "Tick this to continue");
+    if (type === "file") return t("اختر ملفا", "Choose a file");
+    if (type === "date") return t("اختر التاريخ", "Choose the date");
+    return t("هذا الحقل مطلوب", "This field is required");
   }
   if (el.dataset.error) return el.dataset.error;
   const input = el as HTMLInputElement;
   if (v.typeMismatch) {
-    if (type === "email") return t("اكتب بريداً صحيحاً، مثل name@example.com", "Enter a valid email, e.g. name@example.com");
-    if (type === "url") return t("اكتب رابطاً كاملاً يبدأ بـ https://", "Enter a full link starting with https://");
-    return t("الصيغة غير صحيحة.", "This format isn't valid.");
+    if (type === "email") return t("اكتب بريدا صحيحا، مثل name@example.com", "Enter a valid email, e.g. name@example.com");
+    if (type === "url") return t("اكتب رابطا كاملا يبدأ بـ https://", "Enter a full link starting with https://");
+    return t("الصيغة غير صحيحة", "This format isn't valid");
   }
   if (v.tooShort) {
-    return t(`${input.minLength} أحرف على الأقل (كتبت ${input.value.length}).`, `At least ${input.minLength} characters (you typed ${input.value.length}).`);
+    return t(`${input.minLength} أحرف على الأقل (كتبت ${input.value.length})`, `At least ${input.minLength} characters (you typed ${input.value.length})`);
   }
-  if (v.tooLong) return t(`${input.maxLength} حرفاً على الأكثر.`, `${input.maxLength} characters at most.`);
+  if (v.tooLong) return t(`${input.maxLength} حرفا على الأكثر`, `${input.maxLength} characters at most`);
   if (v.badInput) {
-    if (type === "number") return t("اكتب رقماً فقط.", "Enter a number only.");
-    if (type === "date") return t("اختر تاريخاً صحيحاً.", "Choose a valid date.");
-    return t("القيمة غير صحيحة.", "This value isn't valid.");
+    if (type === "number") return t("اكتب رقما فقط", "Enter a number only");
+    if (type === "date") return t("اختر تاريخا صحيحا", "Choose a valid date");
+    return t("القيمة غير صحيحة", "This value isn't valid");
   }
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   if (v.rangeUnderflow) {
-    if (type === "date") return input.min === today ? t("التاريخ لا يكون قبل اليوم.", "The date can't be before today.") : t(`التاريخ لا يكون قبل ${input.min}.`, `The date can't be before ${input.min}.`);
+    if (type === "date") return input.min === today ? t("التاريخ لا يكون قبل اليوم", "The date can't be before today") : t(`التاريخ لا يكون قبل ${input.min}.`, `The date can't be before ${input.min}.`);
     return t(`أقل قيمة ${input.min}.`, `The minimum is ${input.min}.`);
   }
   if (v.rangeOverflow) {
-    if (type === "date") return input.max === today ? t("التاريخ لا يكون بعد اليوم.", "The date can't be after today.") : t(`التاريخ لا يكون بعد ${input.max}.`, `The date can't be after ${input.max}.`);
+    if (type === "date") return input.max === today ? t("التاريخ لا يكون بعد اليوم", "The date can't be after today") : t(`التاريخ لا يكون بعد ${input.max}.`, `The date can't be after ${input.max}.`);
     return t(`أعلى قيمة ${input.max}.`, `The maximum is ${input.max}.`);
   }
-  if (v.stepMismatch) return t("اكتب رقماً صحيحاً.", "Enter a whole number.");
-  if (v.patternMismatch) return el.title || t("الصيغة غير صحيحة.", "This format isn't valid.");
+  if (v.stepMismatch) return t("اكتب رقما صحيحا", "Enter a whole number");
+  if (v.patternMismatch) return el.title || t("الصيغة غير صحيحة", "This format isn't valid");
   return el.validationMessage;
 }
 

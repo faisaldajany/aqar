@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Me } from "@/lib/api";
 import { SessionContext } from "./session";
 import { Icon } from "@/components/Icon";
-import { Logo } from "@/components/Logo";
+import { Shell } from "@/components/Shell";
 
 const NAV: { href: string; label: string; icon: string; group: "work" | "setup" }[] = [
   { href: "/dashboard", label: "الرئيسية", icon: "home", group: "work" },
@@ -14,9 +14,9 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/customers", label: "العملاء", icon: "person", group: "work" },
   { href: "/handoffs", label: "التحويلات", icon: "handoff", group: "work" },
   { href: "/bookings", label: "المواعيد", icon: "calendar", group: "work" },
-  { href: "/try", label: "جرّب الوكيل", icon: "try", group: "work" },
+  { href: "/try", label: "جرب الوكيل", icon: "try", group: "work" },
   { href: "/listings", label: "العقارات", icon: "building", group: "setup" },
-  { href: "/marketers", label: "المسوّقون", icon: "people", group: "setup" },
+  { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
   { href: "/whatsapp", label: "ربط واتساب", icon: "phone", group: "setup" },
   { href: "/billing", label: "الاشتراك", icon: "card", group: "setup" },
@@ -39,7 +39,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       setMe(m);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) router.replace("/login");
-      else setError("تعذّر الاتصال بالخادم.");
+      else setError("تعذر الاتصال بالخادم");
     }
   }, [router]);
 
@@ -53,36 +53,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (!me) {
-    return <main className="auth"><p className="muted">{error || "جارٍ التحميل…"}</p></main>;
+    return <main className="auth"><p className="muted">{error || "جار التحميل…"}</p></main>;
   }
+
+  const status = !me.whatsapp.connected ? { text: "واتساب غير مربوط", ok: false }
+    : me.whatsapp.verifiedName === "مكتب تجريبي" ? { text: "واتساب تجريبي", ok: false } : { text: "واتساب مربوط", ok: true };
 
   return (
     <SessionContext.Provider value={{ me, refresh }}>
-      <div className="shell">
-        <aside className="side">
-          <Link href="/dashboard" className="brand"><Logo size={26} /></Link>
-          <div className="office">
-            <b>{me.office.name}</b>
-            {me.whatsapp.connected && me.whatsapp.verifiedName === "مكتب تجريبي"
-              ? <span className="pill p-warn">واتساب تجريبي</span>
-              : me.whatsapp.connected ? <span className="pill p-ok">واتساب مربوط</span> : <span className="pill p-idle">واتساب غير مربوط</span>}
-          </div>
-          <nav aria-label="أقسام البوابة">
-            {NAV.filter((n) => n.group === "work").map((n) => (
-              <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}><Icon name={n.icon} />{n.label}</Link>
-            ))}
-            <span className="navsep" role="separator" />
-            {NAV.filter((n) => n.group === "setup").map((n) => (
-              <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}><Icon name={n.icon} />{n.label}</Link>
-            ))}
-          </nav>
-          <div className="sidefoot">
-            <Link href="/contact"><Icon name="help" />الدعم</Link>
-            <button type="button" onClick={logout}><Icon name="out" />خروج</button>
-          </div>
-        </aside>
-        <main className="main"><div className="view">{children}</div></main>
-      </div>
+      <Shell home="/dashboard" name={me.office.name} status={status} navLabel="أقسام البوابة"
+        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g).map((n) => ({ ...n, current: path === n.href })))}
+        foot={<>
+          <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>الدعم</Link>
+          <button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>خروج</button>
+        </>}>
+        {children}
+      </Shell>
     </SessionContext.Provider>
   );
 }

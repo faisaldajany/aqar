@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Logo } from "@/components/Logo";
+import { Shell } from "@/components/Shell";
 import { api, ApiError } from "@/lib/api";
 import { OpsContext } from "./context";
 
@@ -14,7 +13,7 @@ const NAV = [
   { href: "/ops/usage", label: "الاستخدام والتكلفة", icon: "chart" },
   { href: "/ops/reviews", label: "مراجعة الردود", icon: "chat" },
   { href: "/ops/promos", label: "أكواد الخصم", icon: "card" },
-  { href: "/ops/affiliates", label: "المسوّقون بالعمولة", icon: "people" },
+  { href: "/ops/affiliates", label: "المسوقون بالعمولة", icon: "people" },
   { href: "/ops/support", label: "رسائل الدعم", icon: "help" },
   { href: "/ops/audit", label: "سجل العمليات", icon: "check" },
 ];
@@ -31,7 +30,7 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
       .then((s) => setState({ mailConfigured: s.mailConfigured }))
       .catch((e) => {
         if (e instanceof ApiError && (e.status === 404 || e.status === 401)) router.replace("/ops/login");
-        else setError("تعذّر الاتصال بالخادم.");
+        else setError("تعذر الاتصال بالخادم");
       });
   }, [router]);
 
@@ -40,26 +39,15 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
     router.replace("/ops/login");
   }
 
-  if (!state) return <main className="auth"><p className="muted">{error || "جارٍ التحميل…"}</p></main>;
+  if (!state) return <main className="auth"><p className="muted">{error || "جار التحميل…"}</p></main>;
 
   return (
     <OpsContext.Provider value={state}>
-      <div className="shell">
-        <aside className="side">
-          <Link href="/ops" className="brand"><Logo size={26} /></Link>
-          <div className="office"><b>لوحة الإدارة</b><span className="pill p-warn">فريق حداء فقط</span></div>
-          <nav aria-label="أقسام الإدارة">
-            {NAV.map((n) => {
-              const current = n.href === "/ops" ? path === "/ops" || path.startsWith("/ops/offices") : path.startsWith(n.href);
-              return <Link key={n.href} href={n.href} aria-current={current ? "page" : undefined}><Icon name={n.icon} />{n.label}</Link>;
-            })}
-          </nav>
-          <div className="sidefoot">
-            <button type="button" onClick={logout}><Icon name="out" />خروج</button>
-          </div>
-        </aside>
-        <main className="main"><div className="view">{children}</div></main>
-      </div>
+      <Shell home="/ops" name="لوحة الإدارة" status={{ text: "فريق حداء فقط", ok: false }} navLabel="أقسام الإدارة"
+        groups={[NAV.map((n) => ({ ...n, current: n.href === "/ops" ? path === "/ops" || path.startsWith("/ops/offices") : path.startsWith(n.href) }))]}
+        foot={<button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>خروج</button>}>
+        {children}
+      </Shell>
     </OpsContext.Provider>
   );
 }

@@ -230,7 +230,7 @@ function NumberStep({ has, onSave }: { has: boolean; onSave: (v: string) => Prom
       }}>
       <p>{has ? "رقم الجوال المسجّل في واتساب للأعمال للمكتب." : "الرقم الذي سيراسله العملاء: جوال سعودي يستقبل رسالة SMS أو اتصالاً لرمز التحقق، ويبقى معك."}</p>
       {!has && <p className="small muted">إن كان الرقم على واتساب العادي فلا بأس: عند تسجيله في واتساب للأعمال ينقل التطبيق حسابه ومحادثاته.</p>}
-      <Field name="phone" label="رقم جوال المكتب" hint={<>جوال سعودي يبدأ بـ 05، ويقبل أيضاً <bdi dir="ltr">+966</bdi>.</>}>
+      <Field name="phone" label="رقم جوال المكتب">
         <input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0512345678" maxLength={20} required
           data-required="اكتب رقم جوال المكتب الذي سيراسله العملاء." />
       </Field>
@@ -254,8 +254,7 @@ function RegisteredStep({ has, phone, onSave }: { has: boolean; phone: string | 
         </ol>
       )}
       {/* An office already on WhatsApp Business must not get today by default: Meta's 7-day wait counts from this date. */}
-      <Field name="since" label={has ? "منذ متى تستخدمون الرقم على واتساب للأعمال؟" : "تاريخ التسجيل"}
-        hint={has ? "يكفي تاريخ تقريبي، مثل أول الشهر أو السنة التي بدأتم فيها. إن مضى عليه أكثر من 7 أيام تربطون الآن دون انتظار." : "اليوم إن سجّلته الآن."}>
+      <Field name="since" label={has ? "منذ متى تستخدمون الرقم على واتساب للأعمال؟" : "تاريخ التسجيل"}>
         <input id="wa-since" type="date" min="2018-01-01" max={max} defaultValue={has ? undefined : max} required
           data-required={has ? "اختر تاريخ بدء استخدام الرقم على واتساب للأعمال." : "اختر تاريخ تسجيل الرقم في التطبيق."} />
       </Field>

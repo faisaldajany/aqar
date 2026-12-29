@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthPage } from "@/components/AuthPage";
 import { decodeAdPayload, PENDING_AD_KEY, receivePhotos, setPendingPhotos } from "@/lib/adImport";
 
 /**
@@ -38,9 +38,8 @@ export default function ImportAdPage() {
   }, [router]);
 
   return (
-    <main className="auth">
-      <Link href="/" className="brand authbrand"><Logo size={30} /></Link>
-      <div className="card" style={{ maxWidth: 440, display: "flex", flexDirection: "column", gap: 12 }}>
+    <AuthPage langs={false}>
+      <div className="authform">
         {failed ? (
           <>
             <h1>تعذّر قراءة الإعلان</h1>
@@ -54,6 +53,6 @@ export default function ImportAdPage() {
           </>
         )}
       </div>
-    </main>
+    </AuthPage>
   );
 }

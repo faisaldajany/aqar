@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthPage } from "@/components/AuthPage";
 import { api, ApiError } from "@/lib/api";
 
 /** Operator sign-in with the admin key from Secret Manager. */
@@ -29,9 +29,8 @@ export default function OpsLogin() {
   }
 
   return (
-    <main className="auth">
-      <span className="brand authbrand"><Logo size={30} /></span>
-      <form className="card" onSubmit={submit}>
+    <AuthPage langs={false} home="/ops">
+      <form className="authform" onSubmit={submit}>
         <h1>إدارة حداء</h1>
         <p className="small muted">للفريق فقط. المفتاح في Secret Manager باسم admin-token.</p>
         <label className="f" htmlFor="key">مفتاح الإدارة
@@ -41,6 +40,6 @@ export default function OpsLogin() {
         <button className="btn primary" disabled={busy}>{busy ? "جارٍ التحقق…" : "دخول"}</button>
         <p className="small muted" dir="ltr" style={{ textAlign: "left" }}>gcloud secrets versions access latest --secret=admin-token</p>
       </form>
-    </main>
+    </AuthPage>
   );
 }

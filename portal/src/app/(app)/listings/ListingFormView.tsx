@@ -138,14 +138,14 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
           <select id="vacant" value={f.vacant ? "1" : "0"} onChange={(e) => set("vacant", e.target.value === "1")}><option value="1">شاغر</option><option value="0">مسكون</option></select></label>
       </div>
       <div className="grid2">
-        <label className="f" htmlFor="loc">الموقع <span className="small muted">رابط قوقل ماب أو إحداثيات</span>
+        <label className="f" htmlFor="loc">رابط الموقع
           <input id="loc" type="text" dir="ltr" value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="https://maps.google.com/…" /></label>
         <label className="f" htmlFor="video">رابط فيديو أو جولة افتراضية<input id="video" type="url" dir="ltr" value={f.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} /></label>
       </div>
       <label className="f" htmlFor="desc">وصف إضافي يستفيد منه الوكيل<textarea id="desc" rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} /></label>
       {id && (
         <div>
-          <span className="f">الزيارة الذاتية: كيف يدخل العميل دون مسوّق؟ <span className="small muted">تُرسل للعميل بعد تأكيد الموعد فقط</span></span>
+          <span className="f">الزيارة الذاتية: كيف يدخل العميل دون مسوّق؟</span>
           <div className="grid3" style={{ marginTop: 6 }}>
             {(["LOCK", "GUARD", "KEY"] as const).map((m) => (
               <div key={m}>
@@ -162,7 +162,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
       )}
       {id ? (
         <div>
-          <span className="f">الصور ({photos.length}/{MAX_LISTING_PHOTOS}) <span className="small muted">يرسل الوكيل أول 3 صور مع الموقع</span></span>
+          <span className="f">الصور ({photos.length}/{MAX_LISTING_PHOTOS})</span>
           <div className="photos" style={{ marginTop: 6 }}>
             {photos.map((p) => (
               <span key={p.id} style={{ position: "relative" }}>

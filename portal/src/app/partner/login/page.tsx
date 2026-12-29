@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthPage } from "@/components/AuthPage";
 import { api, ApiError } from "@/lib/api";
 
 export default function PartnerLogin() {
@@ -20,18 +20,17 @@ export default function PartnerLogin() {
       await api("/partner/login", { method: "POST", json: { email: f.get("email"), password: f.get("password") } });
       router.replace("/partner");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر تسجيل الدخول.");
+      setError(err instanceof ApiError ? err.message : "تعذر تسجيل الدخول");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <main className="auth">
-      <Link href="/" className="brand authbrand"><Logo size={30} /></Link>
-      <form className="card" onSubmit={submit}>
-        <h1>بوابة المسوّقين</h1>
-        <p className="small muted">لمسوّقي حداء بالعمولة. أصحاب المكاتب يدخلون من <Link href="/login">هنا</Link>.</p>
+    <AuthPage langs={false}>
+      <form className="authform" onSubmit={submit}>
+        <h1>بوابة المسوقين</h1>
+        <p className="small muted">لمسوقي حداء بالعمولة. أصحاب المكاتب يدخلون من <Link href="/login">هنا</Link>.</p>
         <label className="f" htmlFor="email">البريد الإلكتروني
           <input id="email" name="email" type="email" autoComplete="email" required />
         </label>
@@ -39,8 +38,8 @@ export default function PartnerLogin() {
           <input id="password" name="password" type="password" autoComplete="current-password" required />
         </label>
         {error && <p className="err" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? "جارٍ الدخول…" : "دخول"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? "جار الدخول…" : "دخول"}</button>
       </form>
-    </main>
+    </AuthPage>
   );
 }

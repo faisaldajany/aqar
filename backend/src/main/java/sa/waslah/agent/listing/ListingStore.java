@@ -123,6 +123,14 @@ public class ListingStore {
                     property_type  = excluded.property_type,
                     purpose        = excluded.purpose,
                     price          = excluded.price,
+                    -- A drop of 1% or more. Two drops before anyone was told count from the first price.
+                    previous_price = case when excluded.purpose <> listings.purpose or excluded.price > listings.price then null
+                                          when excluded.price <= listings.price * 0.99
+                                              then coalesce(case when listings.price_alerted_at is null then listings.previous_price end, listings.price)
+                                          else listings.previous_price end,
+                    price_dropped_at = case when excluded.purpose <> listings.purpose or excluded.price > listings.price then null
+                                            when excluded.price <= listings.price * 0.99 then now() else listings.price_dropped_at end,
+                    price_alerted_at = case when excluded.price <= listings.price * 0.99 then null else listings.price_alerted_at end,
                     area_sqm       = coalesce(excluded.area_sqm, listings.area_sqm),
                     rooms          = coalesce(excluded.rooms, listings.rooms),
                     license_expiry = excluded.license_expiry,
@@ -168,6 +176,12 @@ public class ListingStore {
                 (Boolean) f.get("vacant"), (UUID) f.get("marketerId"), (Double) f.get("latitude"),
                 (Double) f.get("longitude"), (String) f.get("videoUrl"), null, null, "MANUAL",
                 (String) f.get("aqarUrl"))).id();
+    }
+
+    /** An active listing with a valid license, by its ad license number (how a customer from its public page names it). */
+    public Optional<Listing> byLicense(String license) {
+        return jdbc.sql("select " + COLUMNS + " from listings l where l.ad_license = ? and l.status = 'ACTIVE' and l.license_expiry >= current_date")
+                .param(license).query(ListingStore::map).optional();
     }
 
     public void setStatus(UUID id, String status) {

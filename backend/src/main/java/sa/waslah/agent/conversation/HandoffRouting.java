@@ -177,6 +177,8 @@ public class HandoffRouting {
             m.put("active", rs.getBoolean(3));
             for (String k : List.of("received", "answered", "movedOn", "open", "viewingsDone", "noShows", "upcoming", "deals")) m.put(k, 0);
             m.put("medianAnswerMinutes", null);
+            m.put("rating", null);
+            m.put("ratings", 0);
             m.put("dealValue", BigDecimal.ZERO);
             rows.put(rs.getObject(1, UUID.class), m);
             return null;
@@ -220,7 +222,8 @@ public class HandoffRouting {
 
         jdbc.sql("""
                         select marketer_id, count(*) filter (where status = 'DONE'), count(*) filter (where status = 'NO_SHOW'),
-                               count(*) filter (where status in ('PENDING_APPROVAL', 'CONFIRMED') and starts_at > now())
+                               count(*) filter (where status in ('PENDING_APPROVAL', 'CONFIRMED') and starts_at > now()),
+                               count(rating), avg(rating)
                         from bookings where marketer_id is not null and (starts_at >= :since or starts_at > now())
                         group by marketer_id""")
                 .param("since", since)
@@ -230,6 +233,9 @@ public class HandoffRouting {
                     m.put("viewingsDone", rs.getInt(2));
                     m.put("noShows", rs.getInt(3));
                     m.put("upcoming", rs.getInt(4));
+                    m.put("ratings", rs.getInt(5));
+                    double avg = rs.getDouble(6);
+                    m.put("rating", rs.wasNull() ? null : Math.round(avg * 10) / 10.0);
                     return null;
                 }).list();
 

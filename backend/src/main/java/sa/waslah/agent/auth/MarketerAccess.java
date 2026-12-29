@@ -26,6 +26,7 @@ final class MarketerAccess {
             "POST /api/customers/" + ID + "/stage",
             "GET /api/listings",
             "GET /api/listings/" + ID,
+            "POST /api/listings/" + ID + "/link",
             "GET /api/listings/" + ID + "/photos(/" + ID + ")?").stream().map(Pattern::compile).toList();
 
     private MarketerAccess() {

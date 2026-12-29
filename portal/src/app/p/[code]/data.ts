@@ -1,0 +1,26 @@
+import front from "@/assets/demo-front.jpg";
+import gate from "@/assets/demo-gate.jpg";
+import villa from "@/assets/villa.jpg";
+
+export type PublicListing = {
+  title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; previousPrice: number | null; areaSqm: number | null;
+  rooms: number | null; description: string | null; videoUrl: string | null; latitude: number | null; longitude: number | null; adLicense: string;
+  licenseExpiry: string; photos: string[]; office: string; falLicense: string; whatsapp: boolean;
+};
+
+/** /p/demo: what a page looks like, for visitors of the demo. The office, the property and the numbers are invented. */
+const SAMPLE: PublicListing = {
+  title: "فيلا 5 غرف بفناء داخلي", district: "النرجس", propertyType: "فيلا", purpose: "SALE", price: 1_950_000, previousPrice: 2_100_000, areaSqm: 375, rooms: 5,
+  description: "درج داخلي، مجلس خارجي، موقف سيارتين", videoUrl: null, latitude: 24.805, longitude: 46.6233, adLicense: "7200000001", licenseExpiry: "2027-04-04",
+  photos: [villa.src, front.src, gate.src], office: "مكتب الأفق العقاري", falLicense: "1200000000", whatsapp: true,
+};
+
+/** Read by the server while it renders. Null when the listing is no longer on the market. */
+export async function readListing(code: string): Promise<PublicListing | null> {
+  if (code === "demo") return SAMPLE;
+  if (!/^[a-z0-9]{6,20}$/.test(code)) return null;
+  const res = await fetch(`${process.env.BACKEND_URL}/api/public/p/${code}`, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Listing page: ${res.status}`);
+  return res.json();
+}

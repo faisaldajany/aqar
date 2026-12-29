@@ -14,7 +14,7 @@ export default function PrivacyEn() {
       <p>Hidaa is a platform that gives real-estate brokerage offices an automated agent that replies to their customers on WhatsApp. The real-estate office is responsible for its customers&apos; data, and Hidaa processes it on the office&apos;s behalf and only to provide the service.</p>
       <h2>The data we process</h2>
       <ul>
-        <li>Office data: name, FAL licence number, user details, the office&apos;s WhatsApp number, listings and marketers, and a property owner&apos;s name and mobile when the office adds them.</li>
+        <li>Office data: name, FAL licence number, user details, the office&apos;s WhatsApp number, listings and marketers, and, when the office adds them, a property owner&apos;s name and mobile and lease details (the tenant&apos;s name and mobile and the end date).</li>
         <li>Data of the office&apos;s customers: the name shown on WhatsApp, mobile number, messages, the customer&apos;s request (purpose, district, budget, payment method) and appointments.</li>
         <li>Billing data: invoices and payment status. We do not store card details; payment happens on the payment provider&apos;s page.</li>
       </ul>

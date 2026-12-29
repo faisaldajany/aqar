@@ -20,6 +20,8 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/try", label: "جرب الوكيل", icon: "try", group: "work" },
   { href: "/listings", label: "العقارات", icon: "building", group: "setup" },
   { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
+  { href: "/offers", label: "عروض الملاك", icon: "key", group: "work" },
+  { href: "/rentals", label: "عقود الإيجار", icon: "contract", group: "work" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
   { href: "/whatsapp", label: "أرقام واتساب", icon: "phone", group: "setup" },
   { href: "/billing", label: "الاشتراك", icon: "card", group: "setup" },

@@ -61,6 +61,9 @@ public class AgentService {
     private final sa.waslah.agent.billing.Subscription subscription;
     private final WaTemplates templates;
     private final sa.waslah.agent.report.OwnerReports ownerReports;
+    private final sa.waslah.agent.rental.Rentals rentals;
+    private final sa.waslah.agent.booking.ViewingRatings ratings;
+    private final sa.waslah.agent.listing.PropertyOffers offers;
 
     public AgentService(WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
@@ -68,7 +71,11 @@ public class AgentService {
                         sa.waslah.agent.billing.PlanLimits plans, sa.waslah.agent.office.OfficeAlerts alerts,
                         sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
                         sa.waslah.agent.billing.Subscription subscription, WaTemplates templates,
-                        sa.waslah.agent.report.OwnerReports ownerReports) {
+                        sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
+                        sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers) {
+        this.rentals = rentals;
+        this.ratings = ratings;
+        this.offers = offers;
         this.ownerReports = ownerReports;
         this.templates = templates;
         this.subscription = subscription;
@@ -156,7 +163,7 @@ public class AgentService {
             return;
         }
 
-        if (ownerReplied(e, conv.get(), latestInbound)) {
+        if (ownerReplied(e, conv.get(), latestInbound) || renewalReplied(e, conv.get(), latestInbound) || rated(e)) {
             return;
         }
 
@@ -184,7 +191,7 @@ public class AgentService {
 
         DbAgentTools tools = new DbAgentTools(e.officeId(), e.conversationId(), customer, json, jdbc, listings,
                 marketers, conversations, (m, label, summary) -> alertMarketer(conv.get(), m, label, summary),
-                props.agent().humanPauseHours(), listing -> sendCard(e.conversationId(), listing), bookingService, bookingStore);
+                props.agent().humanPauseHours(), listing -> sendCard(e.conversationId(), listing), bookingService, bookingStore, offers);
 
         String fal = jdbc.sql("select fal_license from offices").query(String.class).optional().orElse(null);
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
@@ -239,6 +246,32 @@ public class AgentService {
             }
         }
         return usage;
+    }
+
+    /** A tenant or owner answering the rent reminder: renewing is between them and the office. */
+    private boolean renewalReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
+        Optional<String> who = rentals.answeredBy(conv.waId());
+        if (who.isEmpty()) return false;
+        String said = who.get() + (latest.body() == null ? "" : ": " + latest.body());
+        send(e.conversationId(), "وصلنا ردك، والمكتب يتواصل معك بخصوص العقد");
+        handoffQuietly(e, said);
+        alerts.raise(e.officeId(), "RENEWAL_REPLY", e.conversationId(), said, "renewal-reply-" + e.messageId());
+        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "renewal_reply", null);
+        return true;
+    }
+
+    /** Thanks the customer for rating a viewing. A bad one goes to the office; a good one with something to answer goes on to the agent. */
+    private boolean rated(InboundMessageEvent e) {
+        sa.waslah.agent.booking.ViewingRatings.Rating r = ratings.of(e.messageId()).orElse(null);
+        if (r == null || (r.stars() > 2 && r.note() != null)) return false;
+        if (r.stars() <= 2) {
+            send(e.conversationId(), "نعتذر أن الزيارة ما كانت على قد توقعك، وشكراً على صراحتك. وصلت ملاحظتك للمكتب ويتواصل معك");
+            handoffQuietly(e, "قيّم معاينة «" + r.listing() + "» بـ" + r.stars() + " من 5" + (r.note() == null ? "" : ": " + r.note()));
+        } else {
+            send(e.conversationId(), "شكراً على تقييمك. تبي نكمل معك على هذا العقار، أو أدور لك عقارات ثانية قريبة منه؟");
+        }
+        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "rated", null);
+        return true;
     }
 
     /** A property owner answering their weekly report is not a customer: the office gets the chat. */

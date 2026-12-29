@@ -157,7 +157,7 @@ function Routing() {
 
 type Perf = {
   marketerId: string; name: string; active: boolean; received: number; answered: number; movedOn: number; open: number;
-  medianAnswerMinutes: number | null; viewingsDone: number; noShows: number; upcoming: number; deals: number; dealValue: number;
+  medianAnswerMinutes: number | null; viewingsDone: number; noShows: number; upcoming: number; deals: number; dealValue: number; rating: number | null; ratings: number;
 };
 
 function minutesAr(m: number | null): string {
@@ -188,7 +188,7 @@ function Performance() {
         <div className="tbl"><table>
           <thead><tr>
             <th>المسوّق</th><th>عملاء استلمهم</th><th>ردّ عليهم</th><th>متوسط زمن الرد</th><th>حُوّلوا لغيره</th>
-            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>صفقات</th>
+            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>تقييم العملاء</th><th>صفقات</th>
           </tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -200,6 +200,7 @@ function Performance() {
                 <td className="num">{r.movedOn || "—"}</td>
                 <td className="num">{r.viewingsDone}{r.upcoming > 0 && <span className="small muted"> · {r.upcoming} قادمة</span>}</td>
                 <td className="num">{r.noShows || "—"}</td>
+                <td className="num">{r.rating == null ? "—" : <>{r.rating} <span className="small muted">{`من 5 (${r.ratings})`}</span></>}</td>
                 <td className="num">{r.deals}{r.dealValue > 0 && <span className="small muted"> · {Math.round(r.dealValue).toLocaleString("en-US")} ريال</span>}</td>
               </tr>
             ))}

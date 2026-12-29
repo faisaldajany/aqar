@@ -78,6 +78,21 @@ public class OutreachController {
         return outreach.setAutoListings(a.on());
     }
 
+    @PutMapping("/api/customers/auto-price-drops")
+    Map<String, Object> setAutoPriceDrops(@RequestBody AutoListings a) {
+        return outreach.setAutoPriceDrops(a.on());
+    }
+
+    @GetMapping("/api/listings/price-drops")
+    Map<UUID, Map<String, Object>> priceDrops() {
+        return outreach.priceDropCounts();
+    }
+
+    @PostMapping("/api/listings/{id}/price-drop/send")
+    Map<String, Object> sendPriceDrop(@PathVariable UUID id) {
+        return outreach.sendPriceDrop(id);
+    }
+
     @PutMapping("/api/customers/followups")
     Map<String, Object> setFollowUps(@RequestBody FollowUps f) {
         return outreach.setFollowUpDays(f == null ? null : f.days());

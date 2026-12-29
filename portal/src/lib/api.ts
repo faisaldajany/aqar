@@ -198,6 +198,22 @@ export type Marketer = { id: string; name: string; waPhone: string; districts: s
 
 /** A marketer's own login; active once they have chosen a password. */
 export type MarketerLogin = { marketerId: string; email: string; active: boolean; lastLoginAt: string | null };
+/** A listing's public page. */
+export type ListingLink = { url: string; views: number; clicks: number };
+/** A property its owner offered the office on WhatsApp. */
+export type Offer = {
+  id: string; conversationId: string; ownerName: string | null; ownerPhone: string; purpose: "SALE" | "RENT" | null; propertyType: string | null;
+  district: string | null; price: number | null; areaSqm: number | null; rooms: number | null; details: string | null;
+  status: "OPEN" | "ACCEPTED" | "DISMISSED"; listingId: string | null; createdAt: string; photos: string[];
+};
+export type Rental = {
+  id: string; title: string; tenantName: string; tenantPhone: string; ownerName: string | null; ownerPhone: string | null; endsOn: string;
+  annualRent: number | null; remindDays: number; tenantRemindedAt: string | null; ownerRemindedAt: string | null; lastError: string | null; ended: boolean;
+};
+export type RentalPage = { templateStatus: string | null; rentals: Rental[] };
+export type MissedCallState = { url: string | null; sentLast30Days: number; last: { sent: boolean; error: string | null; at: string } | null; templateStatus: string | null };
+/** 966512345678 as 0512345678. */
+export const localPhone = (p: string | null | undefined) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
 /** The property's owner and their weekly report. */
 export type ListingOwner = {
   name: string | null; phone: string | null; weekly: boolean; preview: { text: string; empty: boolean } | null;
@@ -206,6 +222,7 @@ export type ListingOwner = {
 export type FollowUpState = {
   days: number | null; sentLast30Days: number; templateStatus: string | null;
   autoListings: boolean; listingsSentLast30Days: number; listingTemplateStatus: string | null;
+  autoPriceDrops: boolean; priceTemplateStatus: string | null;
 };
 
 export function today(): string {
@@ -230,7 +247,7 @@ export type Booking = {
   mode: "WITH_MARKETER" | "SELF_VISIT"; startsAt: string; endsAt: string;
   status: "PENDING_APPROVAL" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "DONE" | "NO_SHOW";
   accessMethod: string | null; accessCode: string | null; customerName: string | null; note: string | null;
-  confirmation: string | null; listingTitle: string; listingDistrict: string; customerWaId: string; marketerName: string | null;
+  rating?: number | null; ratingNote?: string | null; confirmation: string | null; listingTitle: string; listingDistrict: string; customerWaId: string; marketerName: string | null;
 };
 
 export type BookingSettings = {

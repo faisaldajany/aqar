@@ -68,7 +68,7 @@ public class BookingJobs {
         }
         for (BookingStore.Booking b : bookings.dueFollowUps(now)) {
             String text = "هلا " + name(b) + "، كيف كانت زيارتك لـ" + b.listingTitle()
-                    + "؟ إذا أعجبك أحوّلك للمسوّق يكمل معك، وإذا تبي أقترح عليك عقارات ثانية قريبة منه.";
+                    + "؟ قيّمها برقم من 1 إلى 5، وإذا عندك ملاحظة اكتبها معه.";
             service.sendToCustomer(b.conversationId(), text, sa.waslah.agent.whatsapp.WaTemplates.Kind.FOLLOWUP,
                     List.of(name(b), b.listingTitle()));
             bookings.markFollowedUp(b.id());

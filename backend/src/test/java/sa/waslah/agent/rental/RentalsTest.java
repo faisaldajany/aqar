@@ -1,0 +1,80 @@
+package sa.waslah.agent.rental;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import sa.waslah.agent.IntegrationTest;
+import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.whatsapp.EmbeddedSignupService;
+import sa.waslah.agent.whatsapp.MockWhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppClient;
+
+/** Reminding the tenant and the owner before a rent contract ends. */
+class RentalsTest extends IntegrationTest {
+
+    @Autowired AuthService auth;
+    @Autowired EmbeddedSignupService signup;
+    @Autowired Rentals rentals;
+    @Autowired WhatsAppClient whatsapp;
+    @Autowired JdbcClient jdbc;
+
+    UUID office;
+    String pn;
+
+    @BeforeEach
+    void setUp() {
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        office = auth.signup(new AuthService.Signup("مكتب " + tag, "12345678", "مالك", tag + "@rent.sa", "password123")).officeId();
+        pn = "PN-E-" + tag;
+        TenantContext.run(office, () -> signup.complete(new EmbeddedSignupService.Request(null, null, pn, true)));
+    }
+
+    <T> T as(java.util.function.Supplier<T> block) {
+        return TenantContext.call(office, block);
+    }
+
+    static Rentals.Input input(LocalDate ends, String tenant) {
+        return new Rentals.Input("شقة 12 في الياسمين", "سعد", tenant, "أبو فهد", "966550000702", ends, new BigDecimal("60000"), null);
+    }
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> only() {
+        return ((List<Map<String, Object>>) as(() -> rentals.list()).get("rentals")).get(0);
+    }
+
+    @Test
+    void remindsBothOnceAndAgainAfterRenewal() {
+        LocalDate today = LocalDate.of(2027, 1, 10);
+        assertThatThrownBy(() -> as(() -> rentals.add(input(today.plusDays(61), "055")))).isInstanceOf(ApiException.class);
+        as(() -> rentals.add(input(today.plusDays(61), "966550000701")));
+        TenantContext.run(office, () -> jdbc.sql("update wa_templates set status = 'APPROVED' where kind = 'RENEWAL'").update());
+        assertThat(as(() -> rentals.remind(today))).as("61 days left").isZero();
+        assertThat(as(() -> rentals.remind(today.plusDays(1)))).isEqualTo(2);
+        assertThat(as(() -> rentals.remind(today.plusDays(1)))).as("once").isZero();
+        assertThat(((MockWhatsAppClient) whatsapp).sent().stream().filter(s -> s.phoneNumberId().equals(pn)).map(MockWhatsAppClient.Sent::content))
+                .hasSize(2).allMatch(c -> c.contains("شقة 12 في الياسمين") && c.contains("2027"));
+        assertThat(as(() -> rentals.answeredBy("966550000701"))).hasValueSatisfying(s -> assertThat(s).contains("المستأجر سعد"));
+        assertThat(as(() -> rentals.answeredBy("966550000702"))).hasValueSatisfying(s -> assertThat(s).contains("المالك أبو فهد"));
+        assertThat(as(() -> rentals.answeredBy("966550000799"))).isEmpty();
+
+        UUID id = (UUID) only().get("id");
+        assertThatThrownBy(() -> as(() -> rentals.renew(id, new Rentals.Renew(today)))).isInstanceOf(ApiException.class);
+        as(() -> rentals.renew(id, null));
+        assertThat(only().get("endsOn")).isEqualTo(today.plusDays(61).plusYears(1).toString());
+        assertThat(only().get("tenantRemindedAt")).isNull();
+        as(() -> rentals.end(id));
+        assertThat(only().get("ended")).isEqualTo(true);
+        assertThat(as(() -> rentals.remind(today.plusDays(400)))).isZero();
+    }
+}

@@ -84,6 +84,8 @@ export default function BookingsPage() {
                     {b.mode === "SELF_VISIT" ? `زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : `مع ${b.marketerName ?? "مسوّق"}`}
                   </span>
                   <span className={`pill ${STATUS[b.status][1]}`}>{STATUS[b.status][0]}</span>
+                  {b.rating != null && <span className={`pill ${b.rating >= 4 ? "p-ok" : b.rating === 3 ? "p-warn" : "p-bad"}`}>{`تقييم العميل ${b.rating} من 5`}</span>}
+                  {b.ratingNote && <span>«{b.ratingNote}»</span>}
                   {b.accessCode && <span>الرمز <span className="mono">{b.accessCode}</span></span>}
                 </div>
               </div>

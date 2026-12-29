@@ -48,7 +48,14 @@ public class MockWhatsAppClient implements WhatsAppClient {
 
     @Override
     public Media downloadMedia(Credentials from, String mediaId) {
-        return new Media(new byte[] {1, 2, 3}, "audio/ogg; codecs=opus");
+        return new Media(new byte[] {1, 2, 3}, mediaType);
+    }
+
+    private volatile String mediaType = "audio/ogg; codecs=opus";
+
+    /** What the next downloads are, until {@link #reset}. */
+    public void mediaType(String type) {
+        mediaType = type;
     }
 
     @Override
@@ -62,6 +69,7 @@ public class MockWhatsAppClient implements WhatsAppClient {
 
     public void reset() {
         sent.clear();
+        mediaType = "audio/ogg; codecs=opus";
     }
 
     private String record(Credentials from, String to, String kind, String content) {

@@ -1,7 +1,7 @@
-/** The legal entity behind Hidaa, as printed on its commercial registration. */
+/** The company behind Hidaa. The registration was printed as «شركة غين وجذور»; the owner asked for «شركة غين» here. */
 export const COMPANY = {
-  legalName: "شركة غين وجذور",
-  legalNameEn: "Ghain and Roots Company",
+  legalName: "شركة غين",
+  legalNameEn: "Ghain Company",
   form: "شركة ذات مسؤولية محدودة",
   formEn: "limited liability company",
   cr: "7050828479",
@@ -11,7 +11,7 @@ export const COMPANY = {
 
 /**
  * Who owns Hidaa, on every public page. Meta's business verification checks that the site shows the legal name
- * (and that its address matches the documents), so keep this in the server-rendered HTML, word for word as on the CR.
+ * (and that its address matches the documents), so keep this in the server-rendered HTML, and the same as on the CR.
  * The English line keeps the Arabic legal name next to the English one.
  */
 export function CompanyLine({ className, lang = "ar" }: { className?: string; lang?: "ar" | "en" }) {

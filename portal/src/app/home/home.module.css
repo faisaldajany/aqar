@@ -26,7 +26,7 @@
 @keyframes say{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.ask span:not(:last-child){opacity:0}}
 .under{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,6vw,110px);align-items:start}
-.under .say{color:var(--t-open-soft);font-size:clamp(18px,1.65vw,24px);line-height:1.75;max-width:29em}
+.under .say{color:var(--t-open-soft);font-size:clamp(18px,1.65vw,24px);line-height:1.75;max-width:29em}.say span{display:block}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin-top:28px}
 .wa{display:flex;flex-direction:column;gap:8px;font-size:17px;line-height:1.7;color:var(--t-ink)}
 .wa p{padding:10px 16px;border-radius:16px;max-width:88%}.wa .o{background:var(--t-mine);align-self:flex-end;border-end-end-radius:4px}.wa .i{background:#fff;align-self:flex-start;border-end-start-radius:4px}

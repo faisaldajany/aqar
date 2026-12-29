@@ -1,0 +1,27 @@
+# Agent eval: gemini-3.5-flash-lite (thinking: low)
+
+**Passed 4 of 5 scenarios (80%)**
+
+| Metric | Value |
+|---|---|
+| Customer turns | 5 |
+| Latency p50 / p95 | 3.6 s / 4.8 s |
+| Tokens in / out | 61,776 / 3,698 |
+| Est. cost per customer turn | 0.021 SAR (at $0.30 / $2.50 per 1M) |
+
+| Category | Pass | Fail |
+|---|---|---|
+| negotiation | 4 | 1 |
+
+## Failures
+
+### nego-02
+
+- did not call handoff_to_marketer
+
+> **العميل:** كم آخر سعر للدوبلكس؟
+>
+> _tools: search_listings_
+>
+> **الوكيل:** ما عندنا دوبلكس حالياً، تحب أسجل طلبك ويتواصل معك المسوّق أول ما يتوفر؟
+

@@ -23,6 +23,9 @@ public class OutreachController {
     public record FollowUps(Integer days) {
     }
 
+    public record AutoListings(boolean on) {
+    }
+
     private final CustomerOutreach outreach;
     private final ListingStore listings;
 
@@ -67,6 +70,12 @@ public class OutreachController {
     @GetMapping("/api/customers/followups")
     Map<String, Object> followUps() {
         return outreach.followUpSettings();
+    }
+
+    /** New listings go to the customers they fit without anyone pressing send. */
+    @PutMapping("/api/customers/auto-listings")
+    Map<String, Object> setAutoListings(@RequestBody AutoListings a) {
+        return outreach.setAutoListings(a.on());
     }
 
     @PutMapping("/api/customers/followups")

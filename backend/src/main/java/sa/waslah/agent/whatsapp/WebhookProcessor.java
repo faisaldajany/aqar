@@ -116,6 +116,8 @@ public class WebhookProcessor {
                 Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
         if (messageId.isPresent() && "text".equals(c.type()) && sa.waslah.agent.conversation.CustomerOutreach.isStop(c.body())) {
             store.optOut(contactId);
+            // A property owner may say it about their weekly report.
+            jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(waId).update();
         }
         if (messageId.isEmpty() || !conv.agentActive(Instant.now())) {
             return Optional.empty();

@@ -148,4 +148,26 @@ class OutreachTest extends IntegrationTest {
         // Once per quiet spell.
         assertThat(as(() -> outreach.checkIns())).isZero();
     }
+
+    @Test
+    void newListingsGoOutByThemselvesOnceTurnedOn() throws Exception {
+        UUID fits = customer("966550000401", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", null);
+        UUID handled = customer("966550000402", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", null);
+        TenantContext.run(office, () -> {
+            jdbc.sql("update conversations set agent_paused_until = now() + interval '1 day' where id = ?").param(handled).update();
+            jdbc.sql("update listings set created_at = now() - interval '1 hour' where id = ?").param(villa).update();
+        });
+        assertThat(as(() -> outreach.newListings())).as("off").isZero();
+        assertThat(as(() -> outreach.setAutoListings(true)).get("autoListings")).isEqualTo(true);
+        assertThat(as(() -> outreach.newListings())).as("listings from before it was turned on stay out").isZero();
+
+        TenantContext.run(office, () -> jdbc.sql("update offices set auto_new_listing_since = now() - interval '2 hours'").update());
+        // Through the hourly path, which lists the offices itself.
+        outreach.everyOffice();
+        assertThat(as(() -> jdbc.sql("select conversation_id from listing_alerts where status = 'SENT'").query(UUID.class).list()))
+                .as("not the one a person is handling").containsExactly(fits);
+        assertThat(as(() -> jdbc.sql("select message from office_alerts where kind = 'NEW_LISTING_SENT'").query(String.class).single()))
+                .contains("فيلا درج داخلي").contains("عميل واحد");
+        assertThat(as(() -> outreach.newListings())).as("once").isZero();
+    }
 }

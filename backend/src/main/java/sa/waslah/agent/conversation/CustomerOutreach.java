@@ -77,9 +77,14 @@ public class CustomerOutreach {
     private final WaAccounts accounts;
     private final ConversationStore conversations;
     private final MessagingWindowPolicy window;
+    private final sa.waslah.agent.billing.Subscription subscription;
+    private final sa.waslah.agent.office.OfficeAlerts alerts;
 
     public CustomerOutreach(JdbcClient jdbc, ListingStore listings, OutboundMessageService outbound, WaTemplates templates,
-                            WaAccounts accounts, ConversationStore conversations, MessagingWindowPolicy window) {
+                            WaAccounts accounts, ConversationStore conversations, MessagingWindowPolicy window,
+                            sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts) {
+        this.subscription = subscription;
+        this.alerts = alerts;
         this.jdbc = jdbc;
         this.listings = listings;
         this.outbound = outbound;
@@ -233,6 +238,11 @@ public class CustomerOutreach {
                         select count(*) from conversations where checked_in_at > now() - interval '30 days'""")
                 .query(Integer.class).single());
         out.put("templateStatus", templateStatus(WaTemplates.Kind.CHECKIN));
+        out.put("autoListings", jdbc.sql("select auto_new_listing_since is not null from offices").query(Boolean.class).single());
+        out.put("listingsSentLast30Days", jdbc.sql("""
+                        select count(*) from listing_alerts where status = 'SENT' and created_at > now() - interval '30 days'""")
+                .query(Integer.class).single());
+        out.put("listingTemplateStatus", templateStatus(WaTemplates.Kind.NEW_LISTING));
         return out;
     }
 
@@ -252,15 +262,75 @@ public class CustomerOutreach {
     public void hourly() {
         int hour = ZonedDateTime.now(RIYADH).getHour();
         if (hour < 10 || hour >= 20) return;
-        List<UUID> offices = jdbc.sql("select id from offices where quiet_followup_days is not null and suspended_at is null")
-                .query(UUID.class).list();
-        for (UUID office : offices) {
+        everyOffice();
+    }
+
+    void everyOffice() {
+        // The offices table shows nothing outside an office (row-level security), so the list comes from users.
+        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
             try {
-                TenantContext.run(office, this::checkIns);
+                TenantContext.run(office, () -> {
+                    if (!subscription.state().serving(Instant.now())) return;
+                    newListings();
+                    checkIns();
+                });
             } catch (RuntimeException e) {
-                log.warn("Check-ins failed for office {}: {}", office, e.getMessage());
+                log.warn("Customer messages failed for office {}: {}", office, e.getMessage());
             }
         }
+    }
+
+    // ---- New listings, by themselves ----
+
+    static final int AUTO_PER_LISTING = 30, AUTO_PER_DAY = 100;
+
+    record Fresh(UUID id, String title) {
+    }
+
+    /**
+     * Tells customers about listings added since the office turned this on, half an hour after they were added so that
+     * photos and corrections are in. A customer hears about at most one listing every 3 days, and not while a person
+     * from the office is handling the chat. Runs as the office. Returns how many messages went out.
+     */
+    int newListings() {
+        Timestamp since = jdbc.sql("select auto_new_listing_since from offices").query(Timestamp.class).optional().orElse(null);
+        if (since == null) return 0;
+        List<Fresh> fresh = jdbc.sql("""
+                        select id, title from listings
+                        where status = 'ACTIVE' and license_expiry >= current_date and auto_alerted_at is null
+                          and created_at >= ? and created_at > now() - interval '3 days' and created_at < now() - interval '30 minutes'
+                        order by created_at limit 20""")
+                .param(since).query((rs, n) -> new Fresh(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        if (fresh.isEmpty()) return 0;
+        int left = AUTO_PER_DAY - jdbc.sql("select count(*) from listing_alerts where status = 'SENT' and created_at > now() - interval '1 day'")
+                .query(Integer.class).single();
+        int total = 0;
+        for (Fresh l : fresh) {
+            if (left <= 0) break;
+            Set<UUID> withPerson = Set.copyOf(jdbc.sql("select id from conversations where agent_paused_until > now()").query(UUID.class).list());
+            List<UUID> to = matches(l.id()).stream().filter(Match::suggested).map(Match::conversationId)
+                    .filter(id -> !withPerson.contains(id)).limit(Math.min(AUTO_PER_LISTING, left)).toList();
+            int sent = to.isEmpty() ? 0 : (int) send(l.id(), to).stream().filter(Result::sent).count();
+            if (!to.isEmpty() && sent == 0) {
+                // Usually the template is not approved yet: the same for every listing, so try again next hour.
+                log.info("New-listing messages for office {} paused", TenantContext.require());
+                break;
+            }
+            jdbc.sql("update listings set auto_alerted_at = now() where id = ?").param(l.id()).update();
+            if (sent > 0) {
+                alerts.raise(TenantContext.require(), "NEW_LISTING_SENT", l.id(),
+                        "أرسل حداء «" + l.title() + "» إلى " + CustomersController.customersAr(sent), "auto-listing-" + l.id());
+            }
+            total += sent;
+            left -= sent;
+        }
+        return total;
+    }
+
+    /** Turning it on covers listings added from now, not the ones already there. */
+    public Map<String, Object> setAutoListings(boolean on) {
+        jdbc.sql("update offices set auto_new_listing_since = case when ? then coalesce(auto_new_listing_since, now()) end").param(on).update();
+        return followUpSettings();
     }
 
     /** Runs as the office. Returns how many were sent. */

@@ -76,6 +76,8 @@ public final class AgentPrompt {
                   4 أسطر كحد أقصى (عدا قائمة العقارات أو المواعيد)، وسؤال واحد في كل رسالة.
                 - في أول رد لك في المحادثة فقط عرّف بنفسك أنك المساعد الآلي للمكتب.%s
                 - إذا كتب العميل بالإنجليزية فرد بالإنجليزية.
+                - ما يبدأ بـ[رسالة صوتية] كلام العميل مكتوباً آلياً، وقد يكون فيه خطأ: رد عليه كأي رسالة، وإذا كان الحي أو
+                  المبلغ غير واضح فتأكد منه قبل البحث.
                 - لا تستخدم الرموز التعبيرية ولا التنسيق المعقد.
 
                 مهمتك:
@@ -139,9 +141,9 @@ public final class AgentPrompt {
                 """.formatted(officeName, today, fal);
     }
 
-    /** Sent without the model when a customer sends audio before voice support exists. */
+    /** Sent when a voice note could not be fetched or understood. */
     public static final String VOICE_NOTE_REPLY =
-            "هلا بك، وصلتني رسالتك الصوتية. حالياً أقدر أخدمك بالكتابة، ممكن تكتب طلبك؟ وإذا تفضّل أحوّلك للمسوّق.";
+            "هلا بك، ما قدرت أسمع رسالتك الصوتية بوضوح. ممكن تعيدها أو تكتب طلبك؟ وإذا تفضّل أحوّلك للمسوّق.";
 
     /** Used when the model fails or its reply breaks a rule; the conversation goes to a human. */
     public static final String FALLBACK_REPLY =

@@ -47,6 +47,11 @@ public class MockWhatsAppClient implements WhatsAppClient {
     }
 
     @Override
+    public Media downloadMedia(Credentials from, String mediaId) {
+        return new Media(new byte[] {1, 2, 3}, "audio/ogg; codecs=opus");
+    }
+
+    @Override
     public String sendImageId(Credentials from, String toWaId, String mediaId, String caption) {
         return record(from, toWaId, "image", mediaId);
     }

@@ -40,6 +40,10 @@ public class AgentBrain {
         this.specs = AgentTools.specs(json);
     }
 
+    public Llm.Transcript transcribe(byte[] audio, String mimeType) {
+        return client.transcribe(audio, mimeType);
+    }
+
     public String model() {
         return client.model();
     }

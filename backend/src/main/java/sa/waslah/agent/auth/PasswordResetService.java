@@ -31,6 +31,7 @@ public class PasswordResetService {
 
     static final Duration USER_TTL = Duration.ofHours(1);
     static final Duration OPERATOR_TTL = Duration.ofHours(24);
+    static final Duration INVITE_TTL = Duration.ofDays(7);
     static final int MIN_LENGTH = 8;
     public static final String SUBJECT = "إعادة تعيين كلمة المرور — حداء";
 
@@ -62,12 +63,27 @@ public class PasswordResetService {
     }
 
     public Link create(UUID userId, boolean byOperator) {
+        return create(userId, byOperator ? "OPERATOR" : "USER", byOperator ? OPERATOR_TTL : USER_TTL);
+    }
+
+    /** Emails a marketer the link to choose their password; it replaces any earlier invitation. */
+    public void invite(UUID userId, String email, String name, String office) {
+        jdbc.sql("update password_resets set used_at = now() where user_id = ? and used_at is null").param(userId).update();
+        Link link = create(userId, "INVITE", INVITE_TTL);
+        Email message = new Email("اختر كلمة مرورك لتدخل حداء مع " + office, Email.greet(name),
+                List.of("أضافك " + office + " في حداء لترد على عملائك وتتابع مواعيدك من جوالك. اختر كلمة مرور ثم ادخل بهذا البريد."),
+                new Email.Button("اختيار كلمة المرور", link.url()),
+                "الرابط صالح لمدة 7 أيام. إذا لم تكن تعمل مع هذا المكتب فتجاهل الرسالة.");
+        mailThread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> mailer.send(email, "دعوتك إلى حداء من " + office, message)));
+    }
+
+    private Link create(UUID userId, String by, Duration ttl) {
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        Instant expires = Instant.now().plus(byOperator ? OPERATOR_TTL : USER_TTL);
+        Instant expires = Instant.now().plus(ttl);
         jdbc.sql("insert into password_resets (token_hash, user_id, created_by, expires_at) values (?, ?, ?, ?)")
-                .params(sha256(token), userId, byOperator ? "OPERATOR" : "USER", Timestamp.from(expires)).update();
+                .params(sha256(token), userId, by, Timestamp.from(expires)).update();
         return new Link(base() + "/reset?token=" + token, expires);
     }
 
@@ -104,7 +120,7 @@ public class PasswordResetService {
                         from users u
                         where r.token_hash = ? and r.used_at is null and r.expires_at > now()
                           and u.id = r.user_id and u.disabled_at is null
-                        returning r.user_id, u.email, r.created_by = 'USER'""")
+                        returning r.user_id, u.email, r.created_by in ('USER', 'INVITE')""")
                 .param(sha256(token.trim()))
                 .query((rs, n) -> new Claimed(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3)))
                 .optional();

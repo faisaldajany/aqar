@@ -80,8 +80,7 @@ public class DailyReport {
         Report r = build(date);
         String phone = jdbc.sql("select owner_phone from offices").query(String.class).optional().orElse(null);
         String sentTo = null, error = null;
-        Optional<WaAccounts.Account> acct = jdbc.sql("select id from wa_accounts order by connected_at desc limit 1")
-                .query(UUID.class).optional().flatMap(accounts::byId);
+        Optional<WaAccounts.Account> acct = accounts.main();
         Optional<WaTemplates.Resolved> template = templates.resolve(acct.map(WaAccounts.Account::id).orElse(null),
                 WaTemplates.Kind.REPORT);
         if (phone == null) {

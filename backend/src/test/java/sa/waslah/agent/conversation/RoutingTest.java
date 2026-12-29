@@ -130,4 +130,12 @@ class RoutingTest extends IntegrationTest {
         assertThat((Double) khalid.get("medianAnswerMinutes")).isBetween(3.5, 4.5);
         assertThat(khalid.get("movedOn")).isEqualTo(0);
     }
+
+    @Test
+    void theTimedRunFindsTheOffices() throws Exception {
+        TenantContext.run(office, () -> jdbc.sql("update offices set handoff_timeout_minutes = 15").update());
+        UUID h = handoff(conversation("966559990009"), first, 20);
+        routing.everyOffice();
+        assertThat(marketerOf(h)).isEqualTo(second);
+    }
 }

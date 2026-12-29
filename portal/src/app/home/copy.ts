@@ -57,7 +57,7 @@ const ar = {
     title: "تفتح الصبح وتعرف وش عليك", head: "اليوم في مكتبك", sample: "بيانات توضيحية",
     viewings: "معاينات اليوم", viewingRows: [["4:30 م", "أبو فهد، فيلا النرجس", "خالد"], ["6:00 م", "أم سعود، شقة الياسمين", "سارة"], ["7:30 م", "عبدالله، شقة الملقا", "خالد"]],
     needs: "يحتاجون منك شي", needRows: [["اتصال", "نورة تبي تكلم أحد من المكتب"], ["تفاوض", "ناصر يسأل عن آخر سعر"], ["ترخيص", "إعلان فيلا النرجس ينتهي بعد 7 أيام"]],
-    why: [["كل عميل عند مسوق حيه", "مع ملخص طلبه وميزانيته. وإذا تأخر المسوق، يقدر ينتقل العميل لغيره. في باقة النمو"], ["الإعلان المنتهي ما ينعرض", "ينبهك قبل انتهاء ترخيص الإعلان بأسبوع، ويوقف عرضه على العملاء إذا انتهى"]],
+    why: [["كل عميل عند مسوق حيه", "مع ملخص طلبه وميزانيته. وإذا تأخر المسوق، يقدر ينتقل العميل لغيره. في باقة النمو"], ["الإعلان المنتهي ما ينعرض", "ينبهك قبل انتهاء ترخيص الإعلان بأسبوع، ويوقف عرضه على العملاء إذا انتهى"], ["المالك يعرف وش صار على عقاره", "كل أحد يوصله على واتساب كم عميل انعرض عليه عقاره، وكم معاينة انحجزت"], ["المسوق يشوف عملاءه فقط", "يدخل من جواله ويرد عليهم ويتابع مواعيده، وما يشوف عملاء غيره"], ["نزل السعر؟ يعرفون", "العملاء اللي شافوا العقار بسعره القديم توصلهم رسالة بالسعر الجديد"], ["المالك يعرض، وحداء يكتب", "إذا راسلك مالك يبي يبيع أو يأجر عقاره، يسأله عن التفاصيل والصور وتلقاها جاهزة عندك"], ["صفحة لكل عقار", "رابط تنشره في إكس وسناب، فيه الصور والسعر وزر يفتح واتساب مكتبك"], ["عقد الإيجار ما ينتهي فجأة", "يسأل المستأجر والمالك عن التجديد قبل نهاية العقد بشهرين"]],
   },
   limits: {
     title: "يعرف حدوده، والقرار عندك",
@@ -72,7 +72,7 @@ const ar = {
     perDay: (d: number) => `يعني تقريبا ${d === 1 ? "محادثة وحدة" : d === 2 ? "محادثتين" : d <= 10 ? `${d} محادثات` : `${d} محادثة`} باليوم`,
     month: "ر.س بالشهر", day: (x: number) => ["يعني ", `${n(x)} ريال باليوم`, "، ويرد على عملائك ليل ونهار"],
     names: ["البداية", "الأساسي", "النمو"], plan: (name: string, extra: number, cost: number) => `باقة ${name}${extra ? `، فيها ${n(extra)} محادثة زيادة بـ ${n(cost)} ر.س` : ""}`,
-    rows: [["بالشهر", "199 ر.س", "499 ر.س", "999 ر.س"], ["محادثات", "100", "500", "2,000"], ["بعد الحد", "يحولها لك", "0.50 ر.س للمحادثة", "0.50 ر.س للمحادثة"], ["مسوقين", "1", "1", "حتى 5"]],
+    rows: [["بالشهر", "199 ر.س", "499 ر.س", "999 ر.س"], ["محادثات", "100", "500", "2,000"], ["بعد الحد", "يحولها لك", "0.50 ر.س للمحادثة", "0.50 ر.س للمحادثة"], ["مسوقين", "1", "1", "حتى 5"], ["أرقام واتساب", "1", "1", "حتى 5"]],
     terms: ["المحادثة: كل عميل تتواصل معه خلال 24 ساعة، مهما كان عدد الرسائل", "رسوم واتساب تدفعها لميتا مباشرة حسب تسعيرتها، وحداء ما ياخذ عليها أي زيادة", "بدون رسوم تأسيس وبدون عقد، وتلغي متى ما تبي. حداء غير مسجل في ضريبة القيمة المضافة حاليا، فلا تضاف ضريبة على الأسعار"],
   },
   faq: {
@@ -82,7 +82,7 @@ const ar = {
       ["مين يقدر يقرأ محادثات عملائي؟", "أنت وفريق مكتبك. وفريق حداء يقدر يراجعها لتحسين جودة الردود. ما نبيع بياناتك، وما نستخدم محادثات مكتبك لمكتب ثاني"],
       ["وإذا انباع العقار؟", "تعلم عليه «مباع» أو «مؤجر» من لوحتك، ويوقف حداء عرضه على العملاء. تحديث عقاراتك عليك"],
       ["لو عطى العميل معلومة غلط؟", "حداء يرد من العقارات اللي رفعتها فقط. إذا سأل العميل عن شي مو عنده، يقول ما عنده معلومة ويحوله لك"],
-      ["عملائي يرسلون صوتيات", "حاليا حداء يقرأ الرسائل المكتوبة. إذا وصلته صوتية، يطلب من العميل يكتب طلبه ويبلغك"],
+      ["عملائي يرسلون صوتيات", "حداء يسمعها ويرد عليها كتابة، وتلقى كلام العميل مكتوب في المحادثة. وإذا ما كانت واضحة، يطلب منه يعيدها أو يكتب طلبه"],
       ["يرد بأكثر من لغة؟", "إيه، بالعربي والإنجليزي. يرد على العميل بنفس اللغة اللي كتب فيها"],
       ["أقدر ألغي؟", "متى ما تبي، بدون عقد وبدون رسوم إلغاء"],
     ],
@@ -147,7 +147,7 @@ const en: HomeCopy = {
     title: "Open it in the morning and know what needs you", head: "Today at your office", sample: "Sample data",
     viewings: "Today's viewings", viewingRows: [["4:30 pm", "Abu Fahad, Al Narjis villa", "Khalid"], ["6:00 pm", "Umm Saud, Al Yasmin flat", "Sara"], ["7:30 pm", "Abdullah, Al Malqa flat", "Khalid"]],
     needs: "Waiting for you", needRows: [["Call", "Noura wants to talk to someone at the office"], ["Offer", "Nasser is asking for the final price"], ["Licence", "The Al Narjis villa ad expires in 7 days"]],
-    why: [["Each customer goes to their district's marketer", "With a summary of what they want and their budget. If the marketer is slow to answer, the customer can move to another. On the Growth plan"], ["An expired ad is never shown", "It warns you a week before the ad licence ends, and stops showing the property if it does"]],
+    why: [["Each customer goes to their district's marketer", "With a summary of what they want and their budget. If the marketer is slow to answer, the customer can move to another. On the Growth plan"], ["An expired ad is never shown", "It warns you a week before the ad licence ends, and stops showing the property if it does"], ["Owners know what happened with their property", "Every Sunday they get a WhatsApp message with how many customers saw it and how many viewings were booked"], ["A marketer sees only their own customers", "They sign in on their phone, reply and follow their viewings, without seeing anyone else's customers"], ["Price dropped? They hear about it", "Customers who saw the property at the old price get a message with the new one"], ["Owners offer, Hidaa writes it down", "When an owner messages you to sell or let a property, it asks for the details and photos and has them ready for you"], ["A page for every property", "A link to post on X and Snapchat, with the photos, the price and a button that opens your office's WhatsApp"], ["Leases don't end by surprise", "It asks the tenant and the owner about renewing two months before the lease ends"]],
   },
   limits: {
     title: "It knows its limits, and you decide",
@@ -162,7 +162,7 @@ const en: HomeCopy = {
     perDay: (d) => `About ${d} ${d === 1 ? "conversation" : "conversations"} a day`,
     month: "SAR a month", day: (x) => ["That's ", `SAR ${n(x)} a day`, ", with your customers answered day and night"],
     names: ["Starter", "Basic", "Growth"], plan: (name, extra, cost) => `${name} plan${extra ? `, with ${n(extra)} extra conversations for SAR ${n(cost)}` : ""}`,
-    rows: [["A month", "SAR 199", "SAR 499", "SAR 999"], ["Conversations", "100", "500", "2,000"], ["Past the limit", "Handed to you", "SAR 0.50 each", "SAR 0.50 each"], ["Marketers", "1", "1", "Up to 5"]],
+    rows: [["A month", "SAR 199", "SAR 499", "SAR 999"], ["Conversations", "100", "500", "2,000"], ["Past the limit", "Handed to you", "SAR 0.50 each", "SAR 0.50 each"], ["Marketers", "1", "1", "Up to 5"], ["WhatsApp numbers", "1", "1", "Up to 5"]],
     terms: ["A conversation is one customer within 24 hours, however many messages", "You pay WhatsApp's fees straight to Meta at its own rates, and Hidaa adds nothing on top", "No setup fee and no contract, and you can cancel whenever you like. Hidaa is not registered for VAT at the moment, so no VAT is added to the prices"],
   },
   faq: {
@@ -172,7 +172,7 @@ const en: HomeCopy = {
       ["Who can read my customers' chats?", "You and your office's team. The Hidaa team can review them to improve the replies. We don't sell your data, and we don't use your office's chats for another office"],
       ["What if a property is sold?", "Mark it sold or rented in your dashboard, and Hidaa stops showing it to customers. Keeping your listings up to date is up to you"],
       ["What if it gives a customer wrong information?", "Hidaa answers only from the listings you added. If a customer asks about something it doesn't have, it says so and passes them to you"],
-      ["My customers send voice notes", "For now Hidaa reads written messages. When a voice note arrives, it asks the customer to type the request and lets you know"],
+      ["My customers send voice notes", "Hidaa listens to them and replies in writing, and you find what the customer said written out in the chat. If one isn't clear, it asks them to repeat it or type it"],
       ["Does it reply in more than one language?", "Yes, in Arabic and English. It replies in the language the customer wrote in"],
       ["Can I cancel?", "Whenever you like, with no contract and no cancellation fee"],
     ],

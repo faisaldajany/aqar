@@ -69,7 +69,7 @@ public class OfficeSettingsController {
         Instant now = Instant.now();
         Subscription.State sub = subscription.state();
         List<Map<String, Object>> steps = new ArrayList<>();
-        steps.add(step("whatsapp", "اربط رقم واتساب المكتب", "/whatsapp", exists("select 1 from wa_accounts")));
+        steps.add(step("whatsapp", "اربط رقم واتساب المكتب", "/whatsapp", exists("select 1 from wa_accounts where disconnected_at is null")));
         steps.add(step("listings", "أضف عقاراتك", "/listings", exists("select 1 from listings")));
         steps.add(step("marketers", "أضف المسوّقين وأحياءهم", "/marketers", exists("select 1 from marketers where active")));
         steps.add(step("booking", "راجع ساعات المعاينة", "/booking-settings",

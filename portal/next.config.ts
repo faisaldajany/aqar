@@ -7,6 +7,8 @@ const backend = process.env.BACKEND_URL ?? "http://localhost:8080";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // For pages the server renders from the API itself (a listing's public page). Only server code reads it.
+  env: { BACKEND_URL: backend },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
   },

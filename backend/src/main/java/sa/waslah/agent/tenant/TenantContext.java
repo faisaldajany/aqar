@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 public final class TenantContext {
 
     private static final ThreadLocal<UUID> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<UUID> MARKETER = new ThreadLocal<>();
 
     private TenantContext() {
     }
@@ -31,8 +32,22 @@ public final class TenantContext {
         CURRENT.set(officeId);
     }
 
+    /**
+     * Limits the rest of this request to one marketer's own customers. TenantDataSource copies it to the connection as
+     * app.marketer_id, which the marketer_scope policies read. Cleared with the office at the end of the request.
+     */
+    public static void limitTo(UUID marketerId) {
+        MARKETER.set(marketerId);
+    }
+
+    /** The signed-in marketer, when the request is limited to their customers. */
+    public static Optional<UUID> marketer() {
+        return Optional.ofNullable(MARKETER.get());
+    }
+
     static void clear() {
         CURRENT.remove();
+        MARKETER.remove();
     }
 
     /** Runs the block as the given office and restores the previous value afterwards. */

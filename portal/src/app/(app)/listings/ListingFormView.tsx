@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ACCESS_LABELS, api, ApiError, parseLocation, type Listing, type ListingForm, type Marketer } from "@/lib/api";
 import { MAX_LISTING_PHOTOS } from "@/lib/adImport";
+import { OwnerBox } from "./OwnerBox";
 
 const EMPTY: ListingForm = {
   title: "", district: "", propertyType: "", purpose: "SALE", price: 0, areaSqm: null, rooms: null,
@@ -14,8 +15,10 @@ const EMPTY: ListingForm = {
  * Create or edit one listing. Photos are uploaded once the listing exists; photos brought by «أرسل إلى حداء»
  * (pendingPhotos) are shown before saving and uploaded right after the listing is created.
  */
-export default function ListingFormView({ id, initial, pendingPhotos, onDone }: {
+export default function ListingFormView({ id, initial, pendingPhotos, onCreated, onDone }: {
   id?: string; initial?: Partial<ListingForm>; pendingPhotos?: Blob[]; onDone: () => void;
+  /** Runs once a new listing is saved, before the form closes. */
+  onCreated?: (id: string) => Promise<void>;
 }) {
   const [f, setF] = useState<ListingForm>({ ...EMPTY, ...initial });
   const [loc, setLoc] = useState(initial?.latitude != null ? `${initial.latitude}, ${initial.longitude}` : "");
@@ -69,6 +72,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
       }
       else {
         const created = await api<{ id: string }>("/listings", { method: "POST", json: body });
+        await onCreated?.(created.id);
         // The listing exists now: upload the photos the bookmark brought from Aqar. The first refusal says why.
         let failed = 0;
         let reason = "";
@@ -116,6 +120,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
   }
 
   return (
+    <>
     <form className="card" onSubmit={submit} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h2>{id ? "تعديل العقار" : "عقار جديد"}</h2>
       <div className="grid3">
@@ -212,5 +217,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onDone }: 
         <button type="button" className="btn" onClick={onDone}>إلغاء</button>
       </div>
     </form>
+    {id && <OwnerBox listingId={id} />}
+    </>
   );
 }

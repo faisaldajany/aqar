@@ -38,13 +38,21 @@ public class JobsController {
     private final WaTemplates templates;
     private final sa.waslah.agent.conversation.CustomerOutreach outreach;
     private final sa.waslah.agent.conversation.HandoffRouting routing;
+    private final sa.waslah.agent.report.OwnerReports ownerReports;
+    private final sa.waslah.agent.listing.PropertyOffers offers;
+    private final sa.waslah.agent.rental.Rentals rentals;
     private final String token;
 
     public JobsController(BookingJobs bookings, LicenseGuardJob licenses, BillingJobs billing, DailyReport reports,
                           PrivacyService privacy, SupportService support, WaTemplates templates,
                           sa.waslah.agent.conversation.CustomerOutreach outreach,
                           sa.waslah.agent.conversation.HandoffRouting routing,
+                          sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.listing.PropertyOffers offers,
+                          sa.waslah.agent.rental.Rentals rentals,
                           @Value("${waslah.jobs.token:}") String token) {
+        this.ownerReports = ownerReports;
+        this.offers = offers;
+        this.rentals = rentals;
         this.outreach = outreach;
         this.routing = routing;
         this.templates = templates;
@@ -68,10 +76,13 @@ public class JobsController {
             case "bookings" -> {                         // every 5 minutes: reminders and follow-ups,
                 bookings.tick();                         // and unanswered handoffs moved to the next marketer
                 routing.tick();
+                offers.tick();                           // photos owners sent with their property
             }
             case "daily-report" -> {                     // hourly: each office's report at its chosen hour,
                 reports.hourly();                        // and check-ins with quiet customers (daytime only)
-                outreach.hourly();
+                outreach.hourly();                       // new listings to waiting customers too
+                ownerReports.hourly();                   // Sundays: weekly reports to property owners
+                rentals.hourly();                        // rent contracts about to end
             }
             case "license-guard" -> licenses.daily();    // 06:00 Riyadh
             case "billing" -> billing.daily();           // 07:00 Riyadh

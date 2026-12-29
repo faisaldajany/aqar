@@ -74,8 +74,10 @@ public class ListingController {
     private final ListingStore listings;
     private final MarketerStore marketers;
     private final PlanLimits plans;
+    private final MarketerLogins logins;
 
-    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans) {
+    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLogins logins) {
+        this.logins = logins;
         this.listings = listings;
         this.marketers = marketers;
         this.plans = plans;
@@ -173,6 +175,7 @@ public class ListingController {
     @PostMapping("/api/marketers/{id}/deactivate")
     Map<String, Object> deactivate(@PathVariable UUID id) {
         marketers.deactivate(id);
+        logins.revoke(id);
         return Map.of("active", false);
     }
 

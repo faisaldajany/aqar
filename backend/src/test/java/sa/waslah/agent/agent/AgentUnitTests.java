@@ -168,8 +168,16 @@ class AgentUnitTests {
             assertThat(body.path("contents").get(1).path("parts").get(0).path("thoughtSignature").asText()).isEqualTo("abc");
             assertThat(body.path("contents").get(2).path("parts").get(0).path("functionResponse").path("name").asText())
                     .isEqualTo("search_listings");
-            assertThat(body.path("tools").get(0).path("functionDeclarations")).hasSize(7);
+            assertThat(body.path("tools").get(0).path("functionDeclarations")).hasSize(8);
             assertThat(body.path("generationConfig").path("thinkingConfig").path("thinkingLevel").asText()).isEqualTo("low");
+        }
+
+        @Test
+        void sendsAVoiceNoteInlineWithTheBareType() {
+            // Same shape as every other call, so only the audio part is checked.
+            JsonNode part = client.audioBody(new byte[] {1, 2, 3}, "audio/ogg; codecs=opus", JSON.createObjectNode()).path("contents").get(0).path("parts").get(0).path("inlineData");
+            assertThat(part.path("mimeType").asText()).isEqualTo("audio/ogg");
+            assertThat(part.path("data").asText()).isEqualTo("AQID");
         }
 
         @Test

@@ -148,4 +148,64 @@ class OutreachTest extends IntegrationTest {
         // Once per quiet spell.
         assertThat(as(() -> outreach.checkIns())).isZero();
     }
+
+    @Test
+    void newListingsGoOutByThemselvesOnceTurnedOn() throws Exception {
+        UUID fits = customer("966550000401", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", null);
+        UUID handled = customer("966550000402", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", null);
+        TenantContext.run(office, () -> {
+            jdbc.sql("update conversations set agent_paused_until = now() + interval '1 day' where id = ?").param(handled).update();
+            jdbc.sql("update listings set created_at = now() - interval '1 hour' where id = ?").param(villa).update();
+        });
+        assertThat(as(() -> outreach.newListings())).as("off").isZero();
+        assertThat(as(() -> outreach.setAutoListings(true)).get("autoListings")).isEqualTo(true);
+        assertThat(as(() -> outreach.newListings())).as("listings from before it was turned on stay out").isZero();
+
+        TenantContext.run(office, () -> jdbc.sql("update offices set auto_new_listing_since = now() - interval '2 hours'").update());
+        // Through the hourly path, which lists the offices itself.
+        outreach.everyOffice();
+        assertThat(as(() -> jdbc.sql("select conversation_id from listing_alerts where status = 'SENT'").query(UUID.class).list()))
+                .as("not the one a person is handling").containsExactly(fits);
+        assertThat(as(() -> jdbc.sql("select message from office_alerts where kind = 'NEW_LISTING_SENT'").query(String.class).single()))
+                .contains("فيلا درج داخلي").contains("عميل واحد");
+        assertThat(as(() -> outreach.newListings())).as("once").isZero();
+    }
+
+    @Autowired sa.waslah.agent.listing.ListingStore store;
+
+    void price(int price) {
+        TenantContext.run(office, () -> store.upsert(office, new sa.waslah.agent.listing.ListingInput("فيلا درج داخلي", "الملقا", "فيلا", "SALE",
+                new java.math.BigDecimal(price), null, null, "7100000001", java.time.LocalDate.now().plusDays(90), true, null, null, null, null, null, null, "MANUAL", null)));
+    }
+
+    @Test
+    void thoseWhoSawItHearAboutALowerPrice() throws Exception {
+        UUID saw = customer("966550000501", "SALE", "فيلا", "الملقا", 2_000_000, "CASH", null);
+        customer("966550000502", "SALE", "فيلا", "الملقا", 2_000_000, "CASH", null); // never saw it
+        TenantContext.run(office, () -> jdbc.sql("""
+                insert into agent_runs (office_id, conversation_id, model, tool_calls, outcome, created_at)
+                values (?, ?, 'x', ?::jsonb, 'replied', now() - interval '1 day')""")
+                .params(office, saw, "[{\"name\":\"search_listings\",\"args\":{},\"result\":{\"listings\":[{\"id\":\"" + villa + "\"}]}}]").update());
+        price(2_099_000);
+        assertThat(as(() -> outreach.priceDropCounts())).as("under 1% is not a drop").isEmpty();
+        price(2_000_000);
+        price(1_900_000);
+        Map<UUID, Map<String, Object>> drops = as(() -> outreach.priceDropCounts());
+        assertThat(drops.get(villa).get("waiting")).isEqualTo(1);
+        assertThat((java.math.BigDecimal) drops.get(villa).get("was")).as("from the first price, not the step between").isEqualByComparingTo("2099000");
+
+        assertThat(as(() -> outreach.priceDrops())).as("off").isZero();
+        as(() -> outreach.setAutoPriceDrops(true));
+        TenantContext.run(office, () -> {
+            jdbc.sql("update offices set auto_price_drop_since = now() - interval '2 hours'").update();
+            jdbc.sql("update listings set price_dropped_at = now() - interval '1 hour'").update();
+        });
+        assertThat(as(() -> outreach.priceDrops())).isEqualTo(1);
+        assertThat(as(() -> jdbc.sql("select body from messages where conversation_id = ? and direction = 'OUT' order by created_at desc limit 1")
+                .param(saw).query(String.class).single())).contains("نزل سعر").contains("2,099,000").contains("1,900,000");
+        assertThat(as(() -> outreach.priceDrops())).as("once").isZero();
+        assertThat(as(() -> outreach.priceDropCounts()).get(villa).get("waiting")).isEqualTo(0);
+        price(2_200_000);
+        assertThat(as(() -> outreach.priceDropCounts())).as("back up: nothing to tell").isEmpty();
+    }
 }

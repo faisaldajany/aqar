@@ -12,6 +12,7 @@ import { demoOn, stopDemo } from "@/lib/demo";
 
 const NAV: { href: string; label: string; icon: string; group: "work" | "setup" }[] = [
   { href: "/dashboard", label: "الرئيسية", icon: "home", group: "work" },
+  { href: "/analytics", label: "التحليلات", icon: "chart", group: "work" },
   { href: "/inbox", label: "المحادثات", icon: "chat", group: "work" },
   { href: "/customers", label: "العملاء", icon: "person", group: "work" },
   { href: "/handoffs", label: "التحويلات", icon: "handoff", group: "work" },
@@ -19,11 +20,16 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/try", label: "جرب الوكيل", icon: "try", group: "work" },
   { href: "/listings", label: "العقارات", icon: "building", group: "setup" },
   { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
+  { href: "/offers", label: "عروض الملاك", icon: "key", group: "work" },
+  { href: "/rentals", label: "عقود الإيجار", icon: "contract", group: "work" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
-  { href: "/whatsapp", label: "ربط واتساب", icon: "phone", group: "setup" },
+  { href: "/whatsapp", label: "أرقام واتساب", icon: "phone", group: "setup" },
   { href: "/billing", label: "الاشتراك", icon: "card", group: "setup" },
   { href: "/settings", label: "الإعدادات", icon: "gear", group: "setup" },
 ];
+
+/** What a marketer's own login opens; the server refuses the rest too. */
+const MARKETER_PAGES = ["/inbox", "/customers", "/handoffs", "/bookings", "/listings"];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -59,17 +65,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
-  if (!me) {
+  const marketer = me?.user.role === "MARKETER";
+  const outside = marketer && !MARKETER_PAGES.includes(path);
+  useEffect(() => { if (outside) router.replace("/inbox"); }, [outside, router]);
+
+  if (!me || outside) {
     return <main className="auth"><p className="muted">{error || "جار التحميل…"}</p></main>;
   }
 
   const status = !me.whatsapp.connected ? { text: "واتساب غير مربوط", ok: false }
-    : me.whatsapp.verifiedName === "مكتب تجريبي" ? { text: "واتساب تجريبي", ok: false } : { text: "واتساب مربوط", ok: true };
+    : me.whatsapp.verifiedName === "مكتب تجريبي" ? { text: "واتساب تجريبي", ok: false } : { text: (me.whatsapp.numbers ?? 1) > 1 ? `${me.whatsapp.numbers} أرقام مربوطة`.replace("2 أرقام مربوطة", "رقمين مربوطة") : "واتساب مربوط", ok: true };
 
   return (
     <SessionContext.Provider value={{ me, refresh }}>
-      <Shell home="/dashboard" name={me.office.name} status={status} navLabel="أقسام البوابة"
-        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g).map((n) => ({ ...n, current: path === n.href })))}
+      <Shell home={marketer ? "/inbox" : "/dashboard"} name={me.office.name} status={marketer ? { text: me.user.fullName, ok: true } : status} navLabel="أقسام البوابة"
+        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g && (!marketer || MARKETER_PAGES.includes(n.href))).map((n) => ({ ...n, current: path === n.href })))}
         notice={demoOn() ? <DemoGuide path={path} /> : undefined}
         foot={<>
           <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>الدعم</Link>

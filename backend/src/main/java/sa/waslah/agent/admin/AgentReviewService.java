@@ -93,7 +93,7 @@ public class AgentReviewService {
         }
         if (!c.messages().isEmpty()) {
             ConversationArchive.Msg last = c.messages().get(c.messages().size() - 1);
-            boolean intentional = last.run() != null && List.of("plan_limit", "capped", "spam").contains(last.run().outcome());
+            boolean intentional = last.run() != null && List.of("plan_limit", "capped", "spam", "owner_reply", "renewal_reply", "rated").contains(last.run().outcome());
             if ("IN".equals(last.direction()) && last.at().isBefore(now.minus(UNANSWERED_AFTER)) && !c.withMarketer()
                     && c.handoffs().isEmpty() && !intentional) {
                 out.add(new Flag("UNANSWERED", last.n(), null));

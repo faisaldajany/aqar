@@ -9,8 +9,8 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       disallow: ["/api/", "/ops", "/partner", "/import-ad", "/receipt", "/reset", "/verify-email", "/confirm-email",
-        "/dashboard", "/inbox", "/customers", "/handoffs", "/bookings", "/try", "/listings", "/marketers", "/knowledge",
-        "/whatsapp", "/billing", "/settings", "/booking-settings"],
+        "/dashboard", "/analytics", "/inbox", "/customers", "/handoffs", "/bookings", "/try", "/listings", "/marketers", "/knowledge",
+        "/whatsapp", "/billing", "/settings", "/booking-settings", "/offers", "/rentals"],
     }],
     sitemap: `${SITE}/sitemap.xml`,
   };

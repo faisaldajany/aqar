@@ -1,16 +1,18 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError, type Marketer, type Usage } from "@/lib/api";
+import { api, ApiError, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [logins, setLogins] = useState<MarketerLogin[]>([]);
   const [error, setError] = useState("");
 
   const load = () => {
     api<Marketer[]>("/marketers").then(setList).catch(() => setError("تعذّر التحميل."));
+    api<MarketerLogin[]>("/marketers/logins").then(setLogins).catch(() => undefined);
     api<Usage>("/usage").then(setUsage).catch(() => undefined);
   };
   useEffect(load, []);
@@ -40,17 +42,18 @@ export default function MarketersPage() {
       <p className="small muted">يحوّل الوكيل العميل الجاد إلى المسوّق المسؤول عن حيّه مع ملخص، وإذا غطّى الحيَّ أكثر من مسوّق فللأقل انشغالاً. {usage && (usage.marketersLimit === 1 ? "باقتك تسمح بمسوّق واحد." : `باقتك تسمح بـ${usage.marketersLimit} مسوّقين.`)}</p>
       <div className="tbl">
         <table>
-          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th><th></th></tr></thead>
+          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th><th>دخول المسوق</th><th></th></tr></thead>
           <tbody>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
                 <td className="mono">{m.waPhone}</td>
                 <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
+                <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>
                 <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={4} className="muted">لم يُضف مسوّقون بعد.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={5} className="muted">لم يُضف مسوّقون بعد.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -64,6 +67,52 @@ export default function MarketersPage() {
       <Routing />
       <Performance />
     </>
+  );
+}
+
+/** A marketer's own login: invite by email, send again, or end it. */
+function Login({ marketer, login, onChange }: { marketer: Marketer; login?: MarketerLogin; onChange: (l: MarketerLogin[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(init: RequestInit & { json?: unknown }) {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await api<MarketerLogin[]>(`/marketers/${marketer.id}/login`, init));
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (open) {
+    return (
+      <form className="loginform" onSubmit={(e) => { e.preventDefault(); void run({ method: "POST", json: { email: String(new FormData(e.currentTarget).get("email") ?? "").trim() } }); }}>
+        <input name="email" type="email" dir="ltr" required autoFocus defaultValue={login?.email} placeholder="name@example.com" aria-label={`بريد ${marketer.name}`} />
+        <div className="row">
+          <button className="btn primary" disabled={busy}>أرسل الدعوة</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>إلغاء</button>
+        </div>
+        <p className="small muted">يوصله رابط يختار منه كلمة مروره، ويشوف عملاءه هو فقط</p>
+        {error && <p className="err" role="alert">{error}</p>}
+      </form>
+    );
+  }
+  if (!login) return <button className="btn" onClick={() => setOpen(true)}>أعطه دخول</button>;
+  return (
+    <div className="loginform">
+      <bdi className="small">{login.email}</bdi>
+      <span className="small muted">{!login.active ? "بانتظار اختيار كلمة المرور" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</span>
+      <div className="row">
+        {!login.active && <button className="btn" disabled={busy} onClick={() => setOpen(true)}>أعد الدعوة</button>}
+        <button className="btn" disabled={busy} onClick={() => void run({ method: "DELETE" })}>أوقف دخوله</button>
+      </div>
+      {error && <p className="err" role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -108,7 +157,7 @@ function Routing() {
 
 type Perf = {
   marketerId: string; name: string; active: boolean; received: number; answered: number; movedOn: number; open: number;
-  medianAnswerMinutes: number | null; viewingsDone: number; noShows: number; upcoming: number; deals: number; dealValue: number;
+  medianAnswerMinutes: number | null; viewingsDone: number; noShows: number; upcoming: number; deals: number; dealValue: number; rating: number | null; ratings: number;
 };
 
 function minutesAr(m: number | null): string {
@@ -139,7 +188,7 @@ function Performance() {
         <div className="tbl"><table>
           <thead><tr>
             <th>المسوّق</th><th>عملاء استلمهم</th><th>ردّ عليهم</th><th>متوسط زمن الرد</th><th>حُوّلوا لغيره</th>
-            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>صفقات</th>
+            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>تقييم العملاء</th><th>صفقات</th>
           </tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -151,6 +200,7 @@ function Performance() {
                 <td className="num">{r.movedOn || "—"}</td>
                 <td className="num">{r.viewingsDone}{r.upcoming > 0 && <span className="small muted"> · {r.upcoming} قادمة</span>}</td>
                 <td className="num">{r.noShows || "—"}</td>
+                <td className="num">{r.rating == null ? "—" : <>{r.rating} <span className="small muted">{`من 5 (${r.ratings})`}</span></>}</td>
                 <td className="num">{r.deals}{r.dealValue > 0 && <span className="small muted"> · {Math.round(r.dealValue).toLocaleString("en-US")} ريال</span>}</td>
               </tr>
             ))}

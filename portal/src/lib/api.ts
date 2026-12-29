@@ -91,7 +91,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 export type Me = {
   user: { id: string; email: string; fullName: string; role: string; emailVerified?: boolean };
   office: { id: string; name: string; falLicense: string; status: string };
-  whatsapp: { connected: boolean; displayPhone?: string; verifiedName?: string; coexistence?: boolean; status?: string };
+  whatsapp: { connected: boolean; displayPhone?: string; verifiedName?: string; coexistence?: boolean; status?: string; numbers?: number };
 };
 
 export type Conversation = {
@@ -104,6 +104,23 @@ export type Conversation = {
   takenOver: boolean;
   lastBody: string | null;
   lastSender: string | null;
+  /** The office's number replies go out from. */
+  numberId: string | null;
+  numberLabel: string | null;
+};
+
+export type WaNumber = {
+  id: string; displayPhone: string | null; verifiedName: string | null; label: string | null; marketerId: string | null; marketer: string | null;
+  main: boolean; coexistence: boolean; connectedAt: string; templatesApproved: number; customers30d: number; lastMessageAt: string | null;
+};
+export type WaNumbers = { limit: number; planName: string; templatesTotal: number; numbers: WaNumber[] };
+
+/** Each step includes the ones after it. */
+export type Funnel = { customers: number; serious: number; viewings: number; deals: number; value: number };
+export type Analytics = {
+  days: 7 | 30 | 90; funnel: Funnel; previous: Funnel; numbers: (Funnel & { id: string; name: string; phone: string | null; connected: boolean })[];
+  lostReasons: { reason: string | null; count: number }[]; hoursToViewing: number | null; daysToDeal: number | null;
+  gaps: { district: string; type: string; purpose: "SALE" | "RENT"; customers: number; budget: number | null; cheapest: number | null }[];
 };
 
 export type Message = {
@@ -170,7 +187,43 @@ export type ImportCommitted = { created: number; updated: number; skipped: numbe
 export type AqarDraft = { listing: ListingForm; warnings: string[]; missing: string[] };
 export type Alert = { id: string; kind: string; subjectId: string | null; message: string; read: boolean; createdAt: string };
 export type Usage = { plan: string; planName: string; conversations: number; included: number; percent: number; overage: number; overageSar: number; marketersLimit: number };
+/** "اليوم", "أمس", "قبل 5 أيام", "قبل 12 يوم". */
+export function timeAgoAr(iso: string): string {
+  const day = (d: Date) => new Date(d.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" })).getTime();
+  const n = Math.round((day(new Date()) - day(new Date(iso))) / 86_400_000);
+  return n <= 0 ? "اليوم" : n === 1 ? "أمس" : n === 2 ? "قبل يومين" : n <= 10 ? `قبل ${n} أيام` : `قبل ${n} يوم`;
+}
+
 export type Marketer = { id: string; name: string; waPhone: string; districts: string[]; active: boolean };
+
+/** A marketer's own login; active once they have chosen a password. */
+export type MarketerLogin = { marketerId: string; email: string; active: boolean; lastLoginAt: string | null };
+/** A listing's public page. */
+export type ListingLink = { url: string; views: number; clicks: number };
+/** A property its owner offered the office on WhatsApp. */
+export type Offer = {
+  id: string; conversationId: string; ownerName: string | null; ownerPhone: string; purpose: "SALE" | "RENT" | null; propertyType: string | null;
+  district: string | null; price: number | null; areaSqm: number | null; rooms: number | null; details: string | null;
+  status: "OPEN" | "ACCEPTED" | "DISMISSED"; listingId: string | null; createdAt: string; photos: string[];
+};
+export type Rental = {
+  id: string; title: string; tenantName: string; tenantPhone: string; ownerName: string | null; ownerPhone: string | null; endsOn: string;
+  annualRent: number | null; remindDays: number; tenantRemindedAt: string | null; ownerRemindedAt: string | null; lastError: string | null; ended: boolean;
+};
+export type RentalPage = { templateStatus: string | null; rentals: Rental[] };
+export type MissedCallState = { url: string | null; sentLast30Days: number; last: { sent: boolean; error: string | null; at: string } | null; templateStatus: string | null };
+/** 966512345678 as 0512345678. */
+export const localPhone = (p: string | null | undefined) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
+/** The property's owner and their weekly report. */
+export type ListingOwner = {
+  name: string | null; phone: string | null; weekly: boolean; preview: { text: string; empty: boolean } | null;
+  last: { status: "SENDING" | "SENT" | "FAILED"; error: string | null; at: string } | null; sent?: boolean;
+};
+export type FollowUpState = {
+  days: number | null; sentLast30Days: number; templateStatus: string | null;
+  autoListings: boolean; listingsSentLast30Days: number; listingTemplateStatus: string | null;
+  autoPriceDrops: boolean; priceTemplateStatus: string | null;
+};
 
 export function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -194,7 +247,7 @@ export type Booking = {
   mode: "WITH_MARKETER" | "SELF_VISIT"; startsAt: string; endsAt: string;
   status: "PENDING_APPROVAL" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "DONE" | "NO_SHOW";
   accessMethod: string | null; accessCode: string | null; customerName: string | null; note: string | null;
-  confirmation: string | null; listingTitle: string; listingDistrict: string; customerWaId: string; marketerName: string | null;
+  rating?: number | null; ratingNote?: string | null; confirmation: string | null; listingTitle: string; listingDistrict: string; customerWaId: string; marketerName: string | null;
 };
 
 export type BookingSettings = {

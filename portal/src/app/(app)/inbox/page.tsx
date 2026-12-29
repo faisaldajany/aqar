@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/MessageBody";
+import { useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: "العميل", AGENT: "الوكيل", HUMAN: "المكتب", SYSTEM: "النظام" };
@@ -14,6 +15,7 @@ export default function InboxPage() {
 function Inbox() {
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  const [number, setNumber] = useState("");
   const [list, setList] = useState<Conversation[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -48,7 +50,9 @@ function Inbox() {
 
   const conv = list.find((c) => c.id === active);
   const needle = q.trim();
-  const shown = needle ? list.filter((c) => (c.name ?? "").includes(needle) || c.waId.includes(needle) || (c.lastBody ?? "").includes(needle)) : list;
+  const numbers = [...new Map(list.filter((c) => c.numberId).map((c) => [c.numberId!, c.numberLabel ?? "واتساب"]))];
+  const mine = number ? list.filter((c) => c.numberId === number) : list;
+  const shown = needle ? mine.filter((c) => (c.name ?? "").includes(needle) || c.waId.includes(needle) || (c.lastBody ?? "").includes(needle)) : mine;
 
   async function toggleAgent() {
     if (!conv) return;
@@ -76,6 +80,12 @@ function Inbox() {
       <div className="inbox with-side">
         <div className="list">
           <input className="search" type="search" aria-label="بحث في المحادثات" placeholder="بحث بالاسم أو الرقم أو النص" value={q} onChange={(e) => setQ(e.target.value)} />
+          {numbers.length > 1 && (
+            <select className="numpick" aria-label="رقم واتساب" value={number} onChange={(e) => setNumber(e.target.value)}>
+              <option value="">كل الأرقام</option>
+              {numbers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          )}
           {list.length === 0 && <p className="small muted" style={{ padding: 14 }}>لا محادثات بعد. تظهر هنا رسائل العملاء فور وصولها.</p>}
           {shown.map((c) => (
             <button key={c.id} className="item" aria-current={c.id === active} onClick={() => setActive(c.id)}>
@@ -84,6 +94,7 @@ function Inbox() {
                 <span className={`pill ${c.agentActive ? "p-acc" : "p-ok"}`}>{c.agentActive ? "يرد الوكيل" : "المكتب يرد"}</span>
               </span>
               <span className="last">{c.lastBody ?? ""}</span>
+              {numbers.length > 1 && !number && c.numberLabel && <span className="onnumber">{c.numberLabel}</span>}
             </button>
           ))}
         </div>
@@ -91,7 +102,7 @@ function Inbox() {
           {conv ? (
             <>
               <div className="thread-head">
-                <div><b>{conv.name || "عميل"}</b> <span className="mono small muted">{conv.waId}</span></div>
+                <div><b>{conv.name || "عميل"}</b> <span className="mono small muted">{conv.waId}</span>{numbers.length > 1 && conv.numberLabel && <span className="small muted"> على {conv.numberLabel}</span>}</div>
                 <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تولَّ المحادثة" : "أعدها للوكيل"}</button>
               </div>
               <div className="msgs">
@@ -122,6 +133,7 @@ function Inbox() {
 }
 
 function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<void> }) {
+  const owner = useOwner();
   const [d, setD] = useState<ConversationDetails | null>(null);
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [pick, setPick] = useState("");
@@ -132,7 +144,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
     const t = setInterval(() => void load(), 10000);
     return () => clearInterval(t);
   }, [load]);
-  useEffect(() => { api<Marketer[]>("/marketers").then((m) => setMarketers(m.filter((x) => x.active))).catch(() => undefined); }, []);
+  useEffect(() => { if (owner) api<Marketer[]>("/marketers").then((m) => setMarketers(m.filter((x) => x.active))).catch(() => undefined); }, [owner]);
 
   async function assign() {
     if (!pick) return;
@@ -174,7 +186,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           {d.handoffs.map((h) => <p key={h.id} className="small" style={{ margin: "2px 0", whiteSpace: "pre-wrap" }}>{h.marketer ? `إلى ${h.marketer}: ` : ""}{h.summary}</p>)}
         </div>
       )}
-      <div>
+      {owner && <><div>
         <h3>حوّل لمسوّق</h3>
         <div className="row">
           <select aria-label="اختر مسوّقاً" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }}>
@@ -198,7 +210,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           </div>
         )}
         <p className="small muted">يحذف الرسائل والاسم والطلب نهائياً (نظام حماية البيانات الشخصية). تبقى الأعداد فقط.</p>
-      </div>
+      </div></>}
     </aside>
   );
 }

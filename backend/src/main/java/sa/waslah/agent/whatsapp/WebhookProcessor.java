@@ -45,9 +45,12 @@ public class WebhookProcessor {
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final WaslahProperties props;
+    private final sa.waslah.agent.booking.ViewingRatings ratings;
 
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
-                            ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props) {
+                            ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
+                            sa.waslah.agent.booking.ViewingRatings ratings) {
+        this.ratings = ratings;
         this.json = json;
         this.accounts = accounts;
         this.store = store;
@@ -116,7 +119,10 @@ public class WebhookProcessor {
                 Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
         if (messageId.isPresent() && "text".equals(c.type()) && sa.waslah.agent.conversation.CustomerOutreach.isStop(c.body())) {
             store.optOut(contactId);
+            // A property owner may say it about their weekly report.
+            jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(waId).update();
         }
+        if (messageId.isPresent() && "text".equals(c.type())) ratings.take(officeId, conv.id(), messageId.get(), c.body());
         if (messageId.isEmpty() || !conv.agentActive(Instant.now())) {
             return Optional.empty();
         }
@@ -162,7 +168,8 @@ public class WebhookProcessor {
     private void logRaw(UUID officeId, String field, JsonNode change) {
         try {
             jdbc.sql("insert into webhook_events (office_id, field, payload) values (?::uuid, ?, ?::jsonb)")
-                    .params(officeId, field, json.writeValueAsString(change))
+                    // Nobody's number (e.g. one just disconnected): note that it came, not what the customer wrote.
+                    .params(officeId, field, officeId == null ? "{\"unknown_number\": true}" : json.writeValueAsString(change))
                     .update();
         } catch (Exception e) {
             log.warn("Could not log webhook event: {}", e.getMessage());

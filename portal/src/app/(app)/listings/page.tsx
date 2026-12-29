@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Listing, type ListingForm } from "@/lib/api";
+import { useOwner } from "../session";
+import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type FollowUpState, type Listing, type ListingForm, type ListingLink, type Offer } from "@/lib/api";
 import ImportWizard from "./ImportWizard";
 import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
@@ -11,7 +12,7 @@ import { Notice } from "@/lib/errors";
 import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, readFacts, takePendingPhotos, type AdPayload } from "@/lib/adImport";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
-  | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[] } | { kind: "edit"; listing: Listing };
+  | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string } | { kind: "edit"; listing: Listing };
 
 function licensePill(l: Listing) {
   const d = daysUntil(l.licenseExpiry);
@@ -30,7 +31,9 @@ export default function ListingsPage() {
 }
 
 function Listings() {
-  const tab = useSearchParams().get("tab");
+  const owner = useOwner();
+  const params = useSearchParams();
+  const tab = params.get("tab"), offerId = params.get("offer");
   const [listings, setListings] = useState<Listing[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [filter, setFilter] = useState<"all" | "issues" | "nocard" | "quiet">(
@@ -38,6 +41,7 @@ function Listings() {
   const [interest, setInterest] = useState<Interest | null>(null);
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<Record<string, number>>({});
+  const [drops, setDrops] = useState<Record<string, { was: number; waiting: number }>>({});
 
   const load = useCallback(async () => {
     try {
@@ -45,14 +49,29 @@ function Listings() {
     } catch {
       setError("تعذّر تحميل العقارات.");
     }
+    if (!owner) return;
     // Customers each listing fits who have not been told about it yet.
     api<Record<string, number>>("/listings/matches").then(setWaiting).catch(() => undefined);
+    api<Record<string, { was: number; waiting: number }>>("/listings/price-drops").then(setDrops).catch(() => undefined);
     api<Interest>("/listings/interest?days=30").then(setInterest).catch(() => undefined);
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // From «عروض الملاك»: the form filled with what the owner told the agent.
+  useEffect(() => {
+    if (!offerId || !owner) return;
+    api<Offer[]>("/offers").then((all) => {
+      const o = all.find((x) => x.id === offerId && x.status === "OPEN");
+      if (!o) return;
+      setMode({ kind: "new", offer: o.id, initial: {
+        title: [o.propertyType, o.rooms ? `${o.rooms} غرف` : null].filter(Boolean).join(" "), district: o.district ?? "", propertyType: o.propertyType ?? "",
+        purpose: o.purpose ?? "SALE", price: o.price ?? 0, areaSqm: o.areaSqm, rooms: o.rooms, description: o.details,
+      } });
+    }).catch(() => undefined);
+  }, [offerId, owner]);
 
   // An ad sent by «أرسل إلى حداء» (kept by /import-ad for this tab): open it straight away.
   useEffect(() => {
@@ -71,6 +90,7 @@ function Listings() {
   }, []);
 
   const back = () => {
+    if (offerId) window.history.replaceState(null, "", "/listings");
     setMode({ kind: "list" });
     void load();
   };
@@ -82,7 +102,8 @@ function Listings() {
 
   if (mode.kind === "import") return <ImportWizard onDone={back} />;
   if (mode.kind === "aqar") return <AqarLink pending={mode.pending} files={mode.files} onDraft={(d, photos) => setMode({ kind: "new", initial: d, photos })} onCancel={back} />;
-  if (mode.kind === "new") return <ListingFormView initial={mode.initial} pendingPhotos={mode.photos} onDone={back} />;
+  if (mode.kind === "new") return <ListingFormView initial={mode.initial} pendingPhotos={mode.photos} onDone={back}
+    onCreated={mode.offer ? async (id) => { await api(`/offers/${mode.offer}/accept`, { method: "POST", json: { listingId: id } }); } : undefined} />;
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
@@ -99,21 +120,22 @@ function Listings() {
           <h1>العقارات</h1>
           <p className="small muted">الوكيل يعرض العقارات النشطة ذات الترخيص الساري فقط، مع رقم الترخيص وتاريخ انتهائه.</p>
         </div>
-        <div className="row">
+        {owner && <div className="row">
           <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
           <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من إعلان على عقار</button>
           <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدوياً</button>
-        </div>
+        </div>}
       </div>
       {error && <p className="err">{error}</p>}
+      {owner && <AutoListings />}
       {totalWaiting > 0 && (
         <div className="banner" role="status">
           <span><b>{customersAr(totalWaiting)}</b> {totalWaiting === 1 ? "سأل" : "سألوا"} عن عقار مثل عقاراتك ولم {totalWaiting === 1 ? "يصله" : "يصلهم"} بعد. اضغط «يطابق» بجانب العقار لترسله لهم برسالة واحدة.</span>
         </div>
       )}
       <div className="tabs" role="tablist">
-        {([["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوماً"], ["nocard", "بلا موقع أو صور"],
-           ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const).map(([k, label]) => (
+        {(owner ? [["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوماً"], ["nocard", "بلا موقع أو صور"],
+           ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const : [["all", `الكل (${listings.length})`]] as const).map(([k, label]) => (
           <button key={k} className="tab" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{label}</button>
         ))}
       </div>
@@ -134,15 +156,17 @@ function Listings() {
                     )}
                   </td>
                   <td>{l.purpose === "SALE" ? "بيع" : "إيجار"}</td>
-                  <td>{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}</td>
+                  <td>{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}
+                    {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} onSent={load} />}</td>
                   <td><span className="mono">{l.adLicense}</span><br />{licensePill(l)}</td>
                   <td className="small">{l.latitude != null ? "موقع ✓" : "بلا موقع"} · {l.uploadedPhotos + l.photoUrls.length} صور{l.videoUrl ? " · فيديو" : ""}</td>
                   <td>
-                    <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
+                    {!owner ? { ACTIVE: "نشط", HIDDEN: "مخفي", SOLD: "مباع/مؤجر" }[l.status] : <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
                       <option value="ACTIVE">نشط</option><option value="HIDDEN">مخفي</option><option value="SOLD">مباع/مؤجر</option>
-                    </select>
+                    </select>}
                   </td>
-                  <td><button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button></td>
+                  <td><div className="rowbtns">{owner && <button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button>}
+                    {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <PageLink listing={l} />}</div></td>
                 </tr>
               ))}
             </tbody>
@@ -150,6 +174,112 @@ function Listings() {
         </div>
       )}
     </>
+  );
+}
+
+/** The price went down: tell the customers who saw it at the old one. */
+function PriceDrop({ id, drop, onSent }: { id: string; drop: { was: number; waiting: number }; onSent: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  async function send() {
+    setBusy(true);
+    try {
+      const x = await api<{ sent: number; failed: number; error: string | null }>(`/listings/${id}/price-drop/send`, { method: "POST" });
+      setNote(x.sent ? `وصل ${customersAr(x.sent)}${x.failed ? `، وما وصل ${x.failed}` : ""}` : x.error ?? "ما وصل أحد");
+      await onSent();
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "تعذر الإرسال");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="small pricedrop">
+      <span className="muted">كان <s>{fmt(drop.was)}</s></span>
+      {drop.waiting > 0 && <button type="button" className="linkbtn" disabled={busy} onClick={() => void send()}>{busy ? "جار الإرسال…" : `بلغ ${customersAr(drop.waiting)} بالسعر الجديد`}</button>}
+      {note && <span role="status">{note}</span>}
+    </div>
+  );
+}
+
+/** The listing's public page, to share anywhere. */
+function PageLink({ listing }: { listing: Listing }) {
+  const [link, setLink] = useState<ListingLink | null>(null);
+  const [note, setNote] = useState("");
+
+  async function open() {
+    if (link) {
+      setLink(null);
+      return;
+    }
+    try {
+      setLink(await api<ListingLink>(`/listings/${listing.id}/link`, { method: "POST" }));
+      setNote("");
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "تعذر فتح الرابط");
+    }
+  }
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("انتسخ الرابط");
+    } catch {
+      setNote("انسخ الرابط من الخانة");
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="btn" aria-expanded={!!link} onClick={() => void open()}>رابط</button>
+      {link && (
+        <div className="pagelink">
+          <input readOnly dir="ltr" value={link.url} aria-label={`رابط ${listing.title}`} onFocus={(e) => e.target.select()} />
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => void copy(link.url)}>نسخ</button>
+            <a className="btn" href={link.url} target="_blank" rel="noopener noreferrer">فتح</a>
+          </div>
+          <span className="small muted">{`انفتحت ${link.views} مرة، ومنها راسلك ${link.clicks} على واتساب`}</span>
+        </div>
+      )}
+      {note && <span className="small" role="status">{note}</span>}
+    </>
+  );
+}
+
+/** Messages to customers that go out without anyone pressing send. */
+function AutoListings() {
+  const [s, setS] = useState<FollowUpState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { api<FollowUpState>("/customers/followups").then(setS).catch(() => undefined); }, []);
+  if (!s) return null;
+
+  async function change(path: string, on: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      setS(await api<FollowUpState>(path, { method: "PUT", json: { on } }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const waiting = [s.autoListings && s.listingTemplateStatus !== "APPROVED" && "«عقار جديد»", s.autoPriceDrops && s.priceTemplateStatus !== "APPROVED" && "«نزول السعر»"].filter(Boolean);
+  return (
+    <section className="card" aria-labelledby="auto-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <h2 id="auto-h">رسائل يرسلها حداء بنفسه</h2>
+      <label className="check"><input type="checkbox" role="switch" checked={s.autoListings} disabled={busy} onChange={(e) => void change("/customers/auto-listings", e.target.checked)} />العقار الجديد، للعملاء اللي يناسب طلبهم</label>
+      <label className="check"><input type="checkbox" role="switch" checked={s.autoPriceDrops} disabled={busy} onChange={(e) => void change("/customers/auto-price-drops", e.target.checked)} />نزول السعر، للعملاء اللي شافوا العقار قبل</label>
+      <p className="small muted" style={{ margin: 0 }}>
+        {`بين 10 الصباح و8 المساء، والعميل توصله رسالة وحدة كل 3 أيام بالكثير. ميتا تحسبها رسائل تسويقية${s.listingsSentLast30Days > 0 ? `، وانرسل منها ${s.listingsSentLast30Days} خلال 30 يوم` : ""}`}
+      </p>
+      {waiting.length > 0 && <p className="small" role="status">توصل الآن لمن راسلكم خلال 24 ساعة فقط. والباقون بعد أن تعتمد Meta قالب {waiting.join(" و")} على رقمكم</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+    </section>
   );
 }
 

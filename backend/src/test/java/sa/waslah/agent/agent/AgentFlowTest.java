@@ -100,7 +100,36 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
-    void voiceNoteGetsTheTextPromptWithoutCallingTheModel() throws Exception {
+    void voiceNotesAreWrittenOutAndAnswered() throws Exception {
+        ((ScriptedLlmClient) llm).thenHear("أبي فيلا بالنرجس").thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
+        String body = envelope("""
+                "messages":[{"from":"%s","id":"wamid.v2","timestamp":"%d","type":"audio","audio":{"id":"MEDIA2","mime_type":"audio/ogg; codecs=opus"}}]"""
+                .formatted(customer, Instant.now().getEpochSecond()));
+        processor.process(body.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(await(() -> lastSentText())).contains("كم ميزانيتك");
+        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("[رسالة صوتية] أبي فيلا بالنرجس");
+        // The inbox shows what was said.
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select body from messages where type = 'audio'").query(String.class).single()))
+                .isEqualTo("أبي فيلا بالنرجس");
+    }
+
+    @Test
+    void aPropertyOwnerAnsweringTheirReportGoesToTheOffice() throws Exception {
+        TenantContext.run(office, () -> {
+            jdbc.sql("update listings set owner_name = 'أبو سعد', owner_phone = ?, owner_weekly = true").param(customer).update();
+            jdbc.sql("insert into owner_reports (office_id, owner_phone, week, status, body) values (?, ?, current_date, 'SENT', 'x')")
+                    .params(office, customer).update();
+        });
+        inbound("wamid.o1", "كم آخر سومة وصلتكم؟");
+        String summary = await(() -> TenantContext.call(office, () -> jdbc.sql("select summary from handoffs").query(String.class).optional().orElse(null)));
+        assertThat(summary).contains("مالك العقار").contains("كم آخر سومة");
+        assertThat(((ScriptedLlmClient) llm).requests()).isEmpty();
+        assertThat(lastSentText()).isNull();
+    }
+
+    @Test
+    void voiceNoteThatIsNotUnderstoodGetsTheTextPrompt() throws Exception {
         String body = envelope("""
                 "messages":[{"from":"%s","id":"wamid.v1","timestamp":"%d","type":"audio","audio":{"id":"MEDIA1","mime_type":"audio/ogg"}}]"""
                 .formatted(customer, Instant.now().getEpochSecond()));
@@ -228,6 +257,47 @@ class AgentFlowTest extends IntegrationTest {
         TenantContext.run(office, () -> sandbox.reset());
         assertThat(TenantContext.call(office, () -> jdbc.sql(
                 "select count(*) from contacts where wa_id = 'sandbox'").query(Integer.class).single())).isZero();
+    }
+
+    @Autowired sa.waslah.agent.listing.PropertyOffers offers;
+
+    @Test
+    void anOwnerOffersTheirPropertyAndItBecomesAListing() throws Exception {
+        ((ScriptedLlmClient) llm)
+                .thenCall("save_property_offer", "{\"purpose\":\"SALE\",\"property_type\":\"فيلا\",\"district\":\"العارض\",\"price\":2100000,\"rooms\":0}")
+                .thenText("هلا، معك المساعد الآلي. كم مساحتها؟ وأرسل لي صورها");
+        inbound("wamid.of1", "عندي فيلا بالعارض أبي أبيعها بمليونين ومية");
+        await(() -> lastSentText());
+        assertThat(((ScriptedLlmClient) llm).requests().get(1).turns().toString()).contains("area_sqm").contains("photos");
+        processor.process(envelope("""
+                "messages":[{"from":"%s","id":"wamid.of2","timestamp":"%d","type":"image","image":{"id":"PIC1","mime_type":"image/jpeg"}}]"""
+                .formatted(customer, Instant.now().getEpochSecond())).getBytes(StandardCharsets.UTF_8));
+
+        ((MockWhatsAppClient) whatsapp).mediaType("image/jpeg");
+        java.util.List<java.util.Map<String, Object>> list = TenantContext.call(office, () -> {
+            jdbc.sql("select id from property_offers").query(UUID.class).list().forEach(offers::collect);
+            return offers.list();
+        });
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).get("district")).isEqualTo("العارض");
+        assertThat((List<?>) list.get(0).get("photos")).hasSize(1);
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from office_alerts where kind = 'PROPERTY_OFFER'").query(Integer.class).single())).isEqualTo(1);
+
+        TenantContext.run(office, () -> {
+            UUID l = jdbc.sql("select id from listings").query(UUID.class).single();
+            assertThat(offers.accept((UUID) list.get(0).get("id"), new sa.waslah.agent.listing.PropertyOffers.Accept(l)).get("photos")).isEqualTo(1);
+            assertThat(jdbc.sql("select owner_phone from listings").query(String.class).single()).isEqualTo(customer);
+            assertThat(offers.list().get(0).get("status")).isEqualTo("ACCEPTED");
+        });
+    }
+
+    @Test
+    void theLicenseFromAPublicPageFindsThatListing() throws Exception {
+        ((ScriptedLlmClient) llm).thenCall("search_listings", "{\"ad_license\":\"" + license + "\"}")
+                .thenText("هلا، معك المساعد الآلي. الفيلا بـ1,950,000 ريال، ترخيص " + license);
+        inbound("wamid.l1", "السلام عليكم، أبي تفاصيل فيلا درج داخلي في النرجس، ترخيص الإعلان " + license);
+        assertThat(await(() -> lastSentText())).contains(license);
+        assertThat(((ScriptedLlmClient) llm).requests().get(1).turns().toString()).contains("EXACT").contains("فيلا درج داخلي");
     }
 
     private void inbound(String wamid, String text) throws Exception {

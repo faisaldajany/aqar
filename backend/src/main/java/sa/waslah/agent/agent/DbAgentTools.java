@@ -52,7 +52,9 @@ class DbAgentTools implements AgentTools {
     DbAgentTools(UUID officeId, UUID conversationId, String customerLabel, ObjectMapper json, JdbcClient jdbc,
                  ListingStore listings, MarketerStore marketers, ConversationStore conversations,
                  MarketerAlert alert, int pauseHours, CardSender cards,
-                 sa.waslah.agent.booking.BookingService bookings, sa.waslah.agent.booking.BookingStore bookingStore) {
+                 sa.waslah.agent.booking.BookingService bookings, sa.waslah.agent.booking.BookingStore bookingStore,
+                 sa.waslah.agent.listing.PropertyOffers offers) {
+        this.offers = offers;
         this.bookings = bookings;
         this.bookingStore = bookingStore;
         this.officeId = officeId;
@@ -69,6 +71,7 @@ class DbAgentTools implements AgentTools {
     }
 
     private final CardSender cards;
+    private final sa.waslah.agent.listing.PropertyOffers offers;
     private final sa.waslah.agent.booking.BookingService bookings;
     private final sa.waslah.agent.booking.BookingStore bookingStore;
 
@@ -92,6 +95,7 @@ class DbAgentTools implements AgentTools {
                 case BOOK -> book(args);
                 case CANCEL -> cancel(args);
                 case SEND_CARD -> sendCard(args);
+                case OFFER -> offer(args);
                 case HANDOFF -> handoff(args.path("reason").asText("OTHER"), args.path("summary").asText(""), null);
                 default -> error("unknown tool " + name);
             };
@@ -112,8 +116,29 @@ class DbAgentTools implements AgentTools {
 
     private final List<String> errors = new ArrayList<>();
 
+    private JsonNode offer(JsonNode a) {
+        List<String> missing = offers.save(officeId, conversationId, new sa.waslah.agent.listing.PropertyOffers.Details(text(a, "owner_name"),
+                text(a, "purpose"), text(a, "property_type"), text(a, "district"), positive(number(a, "price"), 10), positive(number(a, "area_sqm"), 7),
+                a.path("rooms").asInt(0) > 0 ? a.path("rooms").asInt() : null, text(a, "details")));
+        ObjectNode out = json.createObjectNode().put("saved", true);
+        ArrayNode left = out.putArray("still_missing");
+        missing.forEach(left::add);
+        out.put("note", missing.isEmpty() ? "اكتملت البيانات. أخبره أن المكتب يراجعها ويتواصل معه."
+                : "اسأله عن أول ناقص فقط، وإذا قال لا يعرف فتجاوزه.");
+        return out;
+    }
+
+    /** What fits the column; a model's slip (0, or a number with too many digits) is left out rather than failing the tool. */
+    private static BigDecimal positive(BigDecimal v, int digits) {
+        return v == null || v.signum() <= 0 || v.compareTo(BigDecimal.TEN.pow(digits)) >= 0 ? null : v;
+    }
+
     private JsonNode search(JsonNode a) {
-        SearchPlan.Result<ListingStore.Listing> result = SearchPlan.run(SearchPlan.Request.from(a), listings::search);
+        String license = text(a, "ad_license");
+        Optional<ListingStore.Listing> exact = license == null ? Optional.empty()
+                : listings.byLicense(sa.waslah.agent.common.Digits.latin(license).replaceAll("\\D", ""));
+        SearchPlan.Result<ListingStore.Listing> result = exact.isPresent()
+                ? new SearchPlan.Result<>(SearchPlan.Match.EXACT, List.of(exact.get()), null, null) : SearchPlan.run(SearchPlan.Request.from(a), listings::search);
         List<ListingStore.Listing> found = result.listings();
         ObjectNode out = json.createObjectNode().put("count", found.size()).put("match", result.match().name());
         if (result.area() != null) out.put("area", result.area().arabicName);
@@ -202,7 +227,7 @@ class DbAgentTools implements AgentTools {
             // treat as no date
         }
         try {
-            List<sa.waslah.agent.booking.SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, java.time.Instant.now());
+            List<sa.waslah.agent.booking.SlotEngine.Slot> free = bookings.slots(officeId, id, mode(a), date, java.time.Instant.now(), conversationId);
             ObjectNode out = json.createObjectNode().put("count", free.size());
             ArrayNode arr = out.putArray("slots");
             free.forEach(sl -> arr.addObject().put("start", sl.start().toString()).put("label", sl.label()));
@@ -270,7 +295,7 @@ class DbAgentTools implements AgentTools {
     private JsonNode handoff(String reason, String summary, UUID listingId) {
         Lead lead = lead();
         String district = lead.districts == null ? null : lead.districts.split("[,،]")[0].trim();
-        Optional<MarketerStore.Marketer> m = marketers.forDistrict(district);
+        Optional<MarketerStore.Marketer> m = marketers.ofNumber(conversationId).or(() -> marketers.forDistrict(district));
         String full = (summary == null || summary.isBlank() ? "" : summary + "\n") + leadLine();
         insertHandoff(reason, full, m.map(MarketerStore.Marketer::id).orElse(null), listingId);
         conversations.pauseAgent(conversationId, ConversationStore.humanPauseUntil(Instant.now(), pauseHours));

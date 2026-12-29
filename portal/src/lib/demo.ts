@@ -4,7 +4,7 @@
  * reach the server, and opening any of them ends the demo.
  */
 const KEY = "hidaa_demo";
-const PORTAL = /^\/(dashboard|inbox|customers|handoffs|bookings|booking-settings|try|listings|marketers|knowledge|whatsapp|billing|settings)(\/|$)/;
+const PORTAL = /^\/(dashboard|analytics|inbox|customers|handoffs|bookings|booking-settings|try|listings|marketers|knowledge|whatsapp|billing|settings)(\/|$)/;
 let on = false; // for browsers that refuse storage
 
 export function startDemo() {

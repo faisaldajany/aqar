@@ -4,7 +4,7 @@ import street from "@/assets/demo-street.jpg";
 import villa from "@/assets/villa.jpg";
 import {
   ApiError, latinDigits, saudiMobile, type Alert, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
-  type Insights, type Listing, type ListingForm, type Marketer, type Me, type Message, type OfficeSettings, type Plan,
+  type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
 
 /**
@@ -18,7 +18,7 @@ type Customer = {
   conversationId: string; name: string; phone: string; purpose: "SALE" | "RENT"; propertyType: string; districts: string;
   budgetMin: number | null; budgetMax: number; payment: string | null; timeline: string | null; notes: string | null;
   temperature: Temperature; stage: Stage; stageAuto: boolean; stageAt: string; dealValue: number | null; lostReason: string | null;
-  marketerId: string | null; marketer: string | null; createdAt: string; lastMessageAt: string; bookings: number;
+  marketerId: string | null; marketer: string | null; createdAt: string; lastMessageAt: string; bookings: number; numberId: string;
 };
 type Fact = { id: string; question: string; answer: string; createdAt: string };
 type Body = Record<string, unknown>;
@@ -103,7 +103,8 @@ function build() {
       timeline: pick(["خلال شهر", "خلال أسبوعين", "نهاية العقد الحالي", null]), notes: null, temperature, stage, stageAuto: rnd() < 0.7,
       stageAt: iso(created), dealValue: stage === "WON" ? Math.round((budgetMax * 0.97) / step) * step : null, lostReason: stage === "LOST" ? pick(LOST) : null,
       marketerId: m?.id ?? null, marketer: m?.name ?? null, createdAt: iso(created),
-      lastMessageAt: iso(Math.min(now - 3 * HOUR, created + rnd() * 3 * DAY)), bookings: stage === "VIEWING" || stage === "WON" ? 1 : 0, ...x,
+      lastMessageAt: iso(Math.min(now - 3 * HOUR, created + rnd() * 3 * DAY)), bookings: stage === "VIEWING" || stage === "WON" ? 1 : 0,
+      numberId: m?.id === "m1" && rnd() < 0.6 ? "n2" : rnd() < 0.3 ? "n3" : "n1", ...x,
     };
   };
   const recent = (days: number, minutes: number) => ({ createdAt: iso(now - days * DAY - minutes * MIN), lastMessageAt: iso(now - minutes * MIN), stageAt: iso(now - minutes * MIN) });
@@ -116,6 +117,12 @@ function build() {
     customer(5, { name: "نورة", purpose: "SALE", propertyType: "فيلا", districts: "العارض", budgetMax: 1_600_000, payment: "FINANCE", timeline: null, notes: "تبي تكلم أحد من المكتب", temperature: "WARM", stage: "NEW", dealValue: null, lostReason: null, bookings: 0, ...k("m1"), ...recent(0, 58) }),
     customer(6, { name: "James", purpose: "RENT", propertyType: "دور", districts: "حطين", budgetMax: 100_000, payment: null, timeline: "خلال أسبوعين", temperature: "HOT", stage: "VIEWING", dealValue: null, lostReason: null, bookings: 1, ...k("m3"), ...recent(1, 95) }),
     ...Array.from({ length: 294 }, (_, i) => customer(i + 7, {})),
+  ];
+
+  const numbers: Omit<WaNumber, "customers30d" | "marketer">[] = [
+    { id: "n1", displayPhone: "+966 50 000 0100", verifiedName: "مكتب الأفق العقاري", label: "رقم المكتب", marketerId: null, main: true, coexistence: true, connectedAt: iso(now - 190 * DAY), templatesApproved: 6, lastMessageAt: iso(now - 6 * MIN) },
+    { id: "n2", displayPhone: "+966 50 000 0101", verifiedName: "مكتب الأفق العقاري", label: "جوال خالد", marketerId: "m1", main: false, coexistence: true, connectedAt: iso(now - 185 * DAY), templatesApproved: 6, lastMessageAt: iso(now - 14 * MIN) },
+    { id: "n3", displayPhone: "+966 50 000 0110", verifiedName: "الأفق فرع الشمال", label: "فرع الشمال", marketerId: null, main: false, coexistence: true, connectedAt: iso(now - 182 * DAY), templatesApproved: 6, lastMessageAt: iso(now - 58 * MIN) },
   ];
 
   let n = 0;
@@ -195,7 +202,7 @@ function build() {
     .map(([id, name, monthlySar, annualSar, includedConversations, m, overageSar]) => ({ id, name, monthlySar, annualSar, includedConversations, marketers: m, whatsappNumbers: 1, overageSar, discountedMonthlySar: null, discountedAnnualSar: null }));
 
   return {
-    now, marketers, listings, people, threads, bookings, handoffs, alerts, facts, gaps, msg, showing, plans,
+    now, marketers, numbers, listings, people, threads, bookings, handoffs, alerts, facts, gaps, msg, showing, plans,
     photos: new Map<string, { id: string; url: string }[]>(), sent: new Set<string>(), paused: new Set<string>(["c6"]), erased: new Set<string>(),
     routing: 30 as number | null, followUp: 3 as number | null, next: 1000,
     chat: [] as Message[], chatReady: 0, chatWant: {} as Want, chatListing: null as Listing | null,
@@ -239,6 +246,51 @@ function threadOf(c: Customer): Message[] {
   return out;
 }
 
+const numberName = (id: string) => { const n = office().numbers.find((x) => x.id === id); return n ? n.label ?? n.displayPhone : "رقم مفصول"; };
+
+function numbersState() {
+  const d = office(), month = Date.now() - 30 * DAY;
+  return {
+    limit: 5, planName: "النمو", templatesTotal: 6,
+    numbers: d.numbers.map((n): WaNumber => ({
+      ...n, marketer: d.marketers.find((m) => m.id === n.marketerId)?.name ?? null,
+      customers30d: d.people.filter((c) => c.numberId === n.id && new Date(c.lastMessageAt).getTime() > month).length,
+    })),
+  };
+}
+
+const middle = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** The same questions the server's AnalyticsController answers, over the sample customers. */
+function analytics(days: 7 | 30 | 90): Analytics {
+  const d = office(), first = new Date(`${riyadhDate(Date.now() - (days - 1) * DAY)}T00:00:00+03:00`).getTime();
+  const born = (c: Customer) => new Date(c.createdAt).getTime();
+  const now = d.people.filter((c) => born(c) >= first), then = d.people.filter((c) => born(c) < first && born(c) >= first - days * DAY);
+  const funnel = (xs: Customer[]): Funnel => {
+    const viewings = xs.filter((c) => c.bookings > 0 || c.stage === "VIEWING" || c.stage === "WON"), won = xs.filter((c) => c.stage === "WON");
+    return { customers: xs.length, serious: xs.filter((c) => c.temperature === "HOT" || viewings.includes(c)).length, viewings: viewings.length, deals: won.length, value: won.reduce((t, c) => t + (c.dealValue ?? 0), 0) };
+  };
+  const reasons = new Map<string | null, number>();
+  now.filter((c) => c.stage === "LOST").forEach((c) => reasons.set(c.lostReason, (reasons.get(c.lostReason) ?? 0) + 1));
+  const gaps = new Map<string, Customer[]>();
+  const same = (c: Customer) => d.listings.filter((l) => l.status === "ACTIVE" && l.district === c.districts && l.propertyType === c.propertyType && l.purpose === c.purpose);
+  now.filter((c) => c.stage !== "WON" && !same(c).some((l) => l.price <= c.budgetMax * 1.1)).forEach((c) => {
+    const k = `${c.districts}|${c.propertyType}|${c.purpose}`;
+    gaps.set(k, [...(gaps.get(k) ?? []), c]);
+  });
+  const won = now.filter((c) => c.stage === "WON");
+  return {
+    days, funnel: funnel(now), previous: funnel(then),
+    numbers: d.numbers.map((n) => ({ id: n.id, name: n.label ?? n.displayPhone ?? "واتساب", phone: n.displayPhone, connected: true, ...funnel(now.filter((c) => c.numberId === n.id)) })),
+    lostReasons: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+    hoursToViewing: now.some((c) => c.bookings) ? 5 : null, daysToDeal: won.length ? middle(won.map((c) => Math.min(9, (Date.now() - born(c)) / DAY))) : null,
+    gaps: [...gaps.values()].sort((a, b) => b.length - a.length).slice(0, 10).map((xs) => ({
+      district: xs[0].districts, type: xs[0].propertyType, purpose: xs[0].purpose, customers: xs.length, budget: middle(xs.map((c) => c.budgetMax)),
+      cheapest: same(xs[0]).length ? Math.min(...same(xs[0]).map((l) => l.price)) : null,
+    })),
+  };
+}
+
 const windowOpen = (c: Customer) => Date.now() - new Date(c.lastMessageAt).getTime() < DAY;
 
 function conversations(): Conversation[] {
@@ -248,10 +300,11 @@ function conversations(): Conversation[] {
     return {
       id: c.conversationId, waId: `966${c.phone.slice(1)}`, name: c.name, lastMessageAt: c.lastMessageAt, lastInboundAt: c.lastMessageAt,
       agentActive: !d.paused.has(c.conversationId), takenOver: d.paused.has(c.conversationId), lastBody: last?.body ?? "", lastSender: last?.sender ?? null,
+      numberId: c.numberId, numberLabel: numberName(c.numberId),
     };
   });
   const mine = d.chat.at(-1);
-  return mine ? [{ id: "sandbox", waId: "تجربتك", name: "تجربة المكتب", lastMessageAt: mine.createdAt, lastInboundAt: mine.createdAt, agentActive: !d.paused.has("sandbox"), takenOver: false, lastBody: mine.body, lastSender: mine.sender }, ...list] : list;
+  return mine ? [{ id: "sandbox", waId: "تجربتك", name: "تجربة المكتب", lastMessageAt: mine.createdAt, lastInboundAt: mine.createdAt, agentActive: !d.paused.has("sandbox"), takenOver: false, lastBody: mine.body, lastSender: mine.sender, numberId: null, numberLabel: null }, ...list] : list;
 }
 
 /** Customers a listing fits who are still looking: same type, purpose and district, with a budget up to 10% short. */
@@ -447,10 +500,11 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
     const d = office();
     return { user: { id: "demo", email: "demo@example.com", fullName: "فهد", role: "OWNER", emailVerified: true }, office: { id: "demo", name: d.office.name, falLicense: d.office.falLicense, status: "ACTIVE" },
-      whatsapp: { connected: true, displayPhone: "+966 50 000 0100", verifiedName: d.office.name, coexistence: true, status: "CONNECTED" } };
+      whatsapp: { connected: true, displayPhone: "+966 50 000 0100", verifiedName: d.office.name, coexistence: true, status: "connected", numbers: d.numbers.length } };
   }],
   // dashboard
   ["GET", /^\/insights$/, ({ q }) => insights((Number(q.get("days")) || 30) as 7 | 30 | 90)],
+  ["GET", /^\/analytics$/, ({ q }) => analytics((Number(q.get("days")) || 30) as 7 | 30 | 90)],
   ["GET", /^\/alerts$/, () => office().alerts],
   ["POST", /^\/alerts\/read-all$/, () => { office().alerts = []; }],
   ["POST", /^\/alerts\/([^/]+)\/read$/, ({ id }) => { const d = office(); d.alerts = d.alerts.filter((a) => a.id !== id); }],
@@ -612,6 +666,20 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/reports$/, () => [1, 2, 3, 4, 5].map((n) => ({ date: riyadhDate(Date.now() - n * DAY), body: report(n), sentTo: "0500000100", sentAt: iso(at(-n, "21:00")), error: null }))],
   ["GET", /^\/reports\/today$/, () => ({ body: report(0) })],
   ["POST", /^\/reports\/send-now$/, () => { throw notHere("إرسال التقرير"); }],
+  ["GET", /^\/whatsapp\/numbers$/, numbersState],
+  ["PUT", /^\/whatsapp\/numbers\/([^/]+)$/, ({ id, b }) => {
+    Object.assign(found(office().numbers.find((n) => n.id === id)), { label: str(b.label) || null, marketerId: b.marketerId ?? null });
+    return numbersState();
+  }],
+  ["POST", /^\/whatsapp\/numbers\/([^/]+)\/main$/, ({ id }) => { office().numbers.forEach((n) => { n.main = n.id === id; }); office().numbers.sort((a, b) => Number(b.main) - Number(a.main)); return numbersState(); }],
+  ["DELETE", /^\/whatsapp\/numbers\/([^/]+)$/, ({ id }) => {
+    const d = office();
+    if (d.numbers.length === 1) throw new ApiError(409, "demo", "خل رقم واحد على الأقل في التجربة");
+    d.numbers = d.numbers.filter((n) => n.id !== id);
+    if (!d.numbers.some((n) => n.main)) d.numbers[0].main = true;
+    return numbersState();
+  }],
+  ["POST", /^\/whatsapp\/connect$/, () => { throw notHere("ربط الأرقام"); }],
   ["GET", /^\/whatsapp\/config$/, () => ({ mode: "mock", appId: "", configId: "", graphVersion: "" })],
   ["GET", /^\/whatsapp\/setup$/, () => ({ hasBusinessApp: true, phone: "0500000100", businessAppSince: riyadhDate(Date.now() - 400 * DAY), readyOn: null, daysLeft: 0, officeName: office().office.name, connected: true, current: null, done: 1, total: 1,
     steps: [{ key: "test", label: "أول رسالة", done: true, doneAt: iso(Date.now() - 60 * DAY), auto: true }] })],

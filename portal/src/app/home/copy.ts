@@ -72,7 +72,7 @@ const ar = {
     perDay: (d: number) => `يعني تقريبا ${d === 1 ? "محادثة وحدة" : d === 2 ? "محادثتين" : d <= 10 ? `${d} محادثات` : `${d} محادثة`} باليوم`,
     month: "ر.س بالشهر", day: (x: number) => ["يعني ", `${n(x)} ريال باليوم`, "، ويرد على عملائك ليل ونهار"],
     names: ["البداية", "الأساسي", "النمو"], plan: (name: string, extra: number, cost: number) => `باقة ${name}${extra ? `، فيها ${n(extra)} محادثة زيادة بـ ${n(cost)} ر.س` : ""}`,
-    rows: [["بالشهر", "199 ر.س", "499 ر.س", "999 ر.س"], ["محادثات", "100", "500", "2,000"], ["بعد الحد", "يحولها لك", "0.50 ر.س للمحادثة", "0.50 ر.س للمحادثة"], ["مسوقين", "1", "1", "حتى 5"]],
+    rows: [["بالشهر", "199 ر.س", "499 ر.س", "999 ر.س"], ["محادثات", "100", "500", "2,000"], ["بعد الحد", "يحولها لك", "0.50 ر.س للمحادثة", "0.50 ر.س للمحادثة"], ["مسوقين", "1", "1", "حتى 5"], ["أرقام واتساب", "1", "1", "حتى 5"]],
     terms: ["المحادثة: كل عميل تتواصل معه خلال 24 ساعة، مهما كان عدد الرسائل", "رسوم واتساب تدفعها لميتا مباشرة حسب تسعيرتها، وحداء ما ياخذ عليها أي زيادة", "بدون رسوم تأسيس وبدون عقد، وتلغي متى ما تبي. حداء غير مسجل في ضريبة القيمة المضافة حاليا، فلا تضاف ضريبة على الأسعار"],
   },
   faq: {
@@ -162,7 +162,7 @@ const en: HomeCopy = {
     perDay: (d) => `About ${d} ${d === 1 ? "conversation" : "conversations"} a day`,
     month: "SAR a month", day: (x) => ["That's ", `SAR ${n(x)} a day`, ", with your customers answered day and night"],
     names: ["Starter", "Basic", "Growth"], plan: (name, extra, cost) => `${name} plan${extra ? `, with ${n(extra)} extra conversations for SAR ${n(cost)}` : ""}`,
-    rows: [["A month", "SAR 199", "SAR 499", "SAR 999"], ["Conversations", "100", "500", "2,000"], ["Past the limit", "Handed to you", "SAR 0.50 each", "SAR 0.50 each"], ["Marketers", "1", "1", "Up to 5"]],
+    rows: [["A month", "SAR 199", "SAR 499", "SAR 999"], ["Conversations", "100", "500", "2,000"], ["Past the limit", "Handed to you", "SAR 0.50 each", "SAR 0.50 each"], ["Marketers", "1", "1", "Up to 5"], ["WhatsApp numbers", "1", "1", "Up to 5"]],
     terms: ["A conversation is one customer within 24 hours, however many messages", "You pay WhatsApp's fees straight to Meta at its own rates, and Hidaa adds nothing on top", "No setup fee and no contract, and you can cancel whenever you like. Hidaa is not registered for VAT at the moment, so no VAT is added to the prices"],
   },
   faq: {

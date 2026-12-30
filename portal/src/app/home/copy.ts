@@ -45,7 +45,7 @@ const ar = {
     types: {
       "فيلا": { name: "فيلا", ask: "السلام عليكم، عندكم فيلا بالنرجس حدود 2 مليون؟", what: "فيلا في النرجس، 5 غرف، 375 م²", price: "1,950,000 ريال" },
       "شقة": { name: "شقة", ask: "أبي شقة إيجار بالياسمين حدود 65 ألف", what: "شقة في الياسمين، 3 غرف، 150 م²", price: "60,000 ريال بالسنة" },
-      "دور": { name: "دور", ask: "عندكم دور أرضي بحطين؟", what: "دور أرضي في حطين، 4 غرف، 260 م²", price: "95,000 ريال بالسنة" },
+      "دور": { name: "دور", ask: "عندكم دور علوي بحطين؟", what: "دور علوي في حطين بمدخل مستقل، 4 غرف، 260 م²", price: "95,000 ريال بالسنة" },
       "دوبلكس": { name: "دوبلكس", ask: "أدور دوبلكس للشراء بالياسمين", what: "دوبلكس في الياسمين، 5 غرف، 320 م²", price: "2,350,000 ريال" },
       "أرض": { name: "أرض", ask: "فيه أرض سكنية بالقيروان؟", what: "أرض سكنية في القيروان، شارع 15، 400 م²", price: "1,250,000 ريال" },
       "عمارة": { name: "عمارة", ask: "أبي عمارة استثمار بالعارض", what: "عمارة سكنية في العارض، 600 م²", price: "6,500,000 ريال" },
@@ -140,7 +140,7 @@ const en: HomeCopy = {
     types: {
       "فيلا": { name: "Villa", ask: "Hello, do you have a villa in Al Narjis for around 2 million?", what: "Villa in Al Narjis, 5 bedrooms, 375 m²", price: "SAR 1,950,000" },
       "شقة": { name: "Apartment", ask: "I need an apartment to rent in Al Yasmin, up to 65,000", what: "Apartment in Al Yasmin, 3 bedrooms, 150 m²", price: "SAR 60,000 a year" },
-      "دور": { name: "Floor", ask: "Do you have a ground floor in Hittin?", what: "Ground floor in Hittin, 4 bedrooms, 260 m²", price: "SAR 95,000 a year" },
+      "دور": { name: "Floor", ask: "Do you have an upper floor in Hittin?", what: "Upper floor in Hittin with its own entrance, 4 bedrooms, 260 m²", price: "SAR 95,000 a year" },
       "دوبلكس": { name: "Duplex", ask: "I want to buy a duplex in Al Yasmin", what: "Duplex in Al Yasmin, 5 bedrooms, 320 m²", price: "SAR 2,350,000" },
       "أرض": { name: "Land", ask: "Any residential land in Al Qairawan?", what: "Residential land in Al Qairawan, 15 m street, 400 m²", price: "SAR 1,250,000" },
       "عمارة": { name: "Building", ask: "I want a building to invest in, in Al Arid", what: "Residential building in Al Arid, 600 m²", price: "SAR 6,500,000" },

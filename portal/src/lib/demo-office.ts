@@ -68,7 +68,7 @@ function build() {
     L("4", "فيلا دوبلكس زاوية", "الياسمين", "فيلا", "SALE", 2_350_000, 320, 5, 143, { vacant: false }),
     L("5", "شقة عائلية قريبة من المدارس", "النرجس", "شقة", "RENT", 52_000, 135, 3, 188),
     L("6", "فيلا مودرن درج صالة", "القيروان", "فيلا", "SALE", 1_780_000, 300, 4, 7),
-    L("7", "دور أرضي بحوش", "حطين", "دور", "RENT", 95_000, 260, 4, 120),
+    L("7", "دور علوي بمدخل مستقل", "حطين", "دور", "RENT", 95_000, 260, 4, 120),
     L("8", "شقة غرفتين وصالة", "الصحافة", "شقة", "RENT", 48_000, 110, 2, 61),
     L("9", "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, 166, { uploadedPhotos: 1, priceType: "BID", limitPrice: 1_350_000 }),
     L("10", "مكتب بإطلالة على الشارع", "العليا", "مكتب", "RENT", 120_000, 180, null, 230, { uploadedPhotos: 0 }),
@@ -155,7 +155,7 @@ function build() {
   thread("c5", [["CUSTOMER", "عندكم فلل بالعارض؟"], ["AGENT", "حاليا ما عندنا بالعارض. أقرب شي عندنا فيلا في القيروان بـ 1,780,000 ريال، أرسلها لك؟"], ["CUSTOMER", "لا أبي العارض. أقدر أكلم أحد من المكتب؟"], ["AGENT", "أكيد، حولتك لخالد ومعه تفاصيل طلبك. وإذا توفر عقار بالعارض نرسله لك"]]);
   // Noura spoke instead of typing.
   threads.get("c5")![0].type = "audio";
-  thread("c6", [["CUSTOMER", "Hi, I'm looking for a ground floor to rent in Hittin, up to 100k"], ["AGENT", "Hello! We have a ground floor with a yard in Hittin, 260 m², at SAR 95,000 a year"], ["AGENT", listings[6]],
+  thread("c6", [["CUSTOMER", "Hi, I'm looking for an upper floor to rent in Hittin, up to 100k"], ["AGENT", "Hello! We have an upper floor with its own entrance in Hittin, 260 m², at SAR 95,000 a year"], ["AGENT", listings[6]],
     ["CUSTOMER", "Looks good, can I see it tomorrow?"], ["AGENT", "You're booked for tomorrow at 4:30 pm with Abdulaziz"], ["HUMAN", "Hi James, Abdulaziz here. I'll meet you at the gate"], ["CUSTOMER", "Great, thank you"]]);
 
   const booking = (id: string, c: string, l: string, when: number, status: Booking["status"], mode: Booking["mode"] = "WITH_MARKETER"): Booking => {

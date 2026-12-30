@@ -238,7 +238,7 @@ public final class ReplyGuard {
     /** «عندكم محلات للإيجار؟»: a kind of property is enough to search with. */
     private static final Pattern SEEKS = Pattern.compile("(عندكم|عندك|فيه|[أا]بي|[أا]بغ[ىي]|[أا]دور|[أا]بحث|[أا]حتاج|do you have|looking for)[^\\n؟?]{0,25}(فيل|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|[أا]راضي|دور |[أا]دوار|دوبلكس|عمار|عماير|محل|مكتب |مستودع|استراح|villa|apartment|shop)", Pattern.CASE_INSENSITIVE);
     /** «فيلا النرجس اللي بمليون كم مساحتها؟», before any property was shown: it can only be answered from a search. */
-    private static final Pattern NAMES_ONE = Pattern.compile("(فيل[اتة]|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|دوبلكس|عمار[ةه]).{0,40}(كم|وش|وين|متاح|موجود|باقي|للبيع|لل[إا]يجار)");
+    private static final Pattern NAMES_ONE = Pattern.compile("(فيل[اتة]|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|دوبلكس|عمار[ةه]).{0,40}(كم|وش|وين|متاح|موجود|باقي)");
     static final String SEARCH_FIRST = "تنبيه داخلي لا يراه العميل: العميل ذكر نوع العقار ولم تبحث. استدعِ search_listings الآن بما ذكره فقط ثم أعد كتابة ردك من النتيجة، واسأله عن الناقص بعدها.";
     /** Paying the rent in parts is the owner's to agree to. */
     private static final Pattern INSTALMENTS_OF_RENT = Pattern.compile("(على|ب|ادفع|أدفع|كم|عدد)\\s*((ال)?دفعات|دفعتين|(ثلاث|[أا]ربع|ست|\\d+) دفعات)");

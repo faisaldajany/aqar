@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.Median;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.customers.Stage;
 
 /**
@@ -120,7 +121,7 @@ public class Analytics {
                                (select min(b.created_at) from bookings b where b.conversation_id = c.id
                                        and b.status not in ('REJECTED', 'CANCELLED')),
                                c.source_id
-                        from conversations c""" + Insights.CUSTOMERS + """
+                        from conversations c""" + ConversationStore.CUSTOMERS + """
                         left join leads l on l.conversation_id = c.id
                         where c.created_at >= ?""" + only)
                 .param(Timestamp.from(since))

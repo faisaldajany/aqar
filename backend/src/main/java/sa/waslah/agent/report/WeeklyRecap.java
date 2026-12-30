@@ -62,7 +62,7 @@ public class WeeklyRecap {
     /** Runs as the office. */
     Recap build(int days) {
         Timestamp since = Timestamp.from(Instant.now().minusSeconds(days * 86400L));
-        String real = " join conversations c on c.id = x.conversation_id join contacts k on k.id = c.contact_id and k.wa_id <> :sandbox ";
+        String real = " join conversations c on c.id = x.conversation_id join contacts k on k.id = c.contact_id and k.wa_id <> :sandbox and c.origin <> 'STAFF' ";
         return new Recap(days,
                 count("select count(distinct x.conversation_id) from messages x" + real + "where x.sender = 'AGENT' and x.created_at >= :since", since),
                 count("select count(distinct x.conversation_id) from messages x" + real + """

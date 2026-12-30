@@ -335,16 +335,18 @@ function analytics(days: 7 | 30 | 90): Analytics {
 
 const windowOpen = (c: Customer) => Date.now() - new Date(c.lastMessageAt).getTime() < DAY;
 
+function chatWith(c: Customer): Conversation {
+  const d = office(), last = threadOf(c).at(-1);
+  return {
+    id: c.conversationId, waId: `966${c.phone.slice(1)}`, name: c.name, lastMessageAt: c.lastMessageAt, lastInboundAt: c.lastMessageAt,
+    agentActive: !d.paused.has(c.conversationId), takenOver: d.paused.has(c.conversationId), lastBody: last?.body ?? "", lastSender: last?.sender ?? null,
+    numberId: c.numberId, numberLabel: numberName(c.numberId),
+  };
+}
+
 function conversations(): Conversation[] {
   const d = office();
-  const list = [...d.people].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).slice(0, 40).map((c): Conversation => {
-    const last = threadOf(c).at(-1);
-    return {
-      id: c.conversationId, waId: `966${c.phone.slice(1)}`, name: c.name, lastMessageAt: c.lastMessageAt, lastInboundAt: c.lastMessageAt,
-      agentActive: !d.paused.has(c.conversationId), takenOver: d.paused.has(c.conversationId), lastBody: last?.body ?? "", lastSender: last?.sender ?? null,
-      numberId: c.numberId, numberLabel: numberName(c.numberId),
-    };
-  });
+  const list = [...d.people].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).slice(0, 40).map(chatWith);
   const mine = d.chat.at(-1);
   return mine ? [{ id: "sandbox", waId: "تجربتك", name: "تجربة المكتب", lastMessageAt: mine.createdAt, lastInboundAt: mine.createdAt, agentActive: !d.paused.has("sandbox"), takenOver: false, lastBody: mine.body, lastSender: mine.sender, numberId: null, numberLabel: null }, ...list] : list;
 }
@@ -606,6 +608,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["POST", /^\/customers\/([^/]+)\/stage$/, ({ id, b }) => Object.assign(person(id), { stage: b.stage, stageAuto: false, stageAt: iso(Date.now()), dealValue: b.stage === "WON" ? b.dealValue ?? null : null, lostReason: b.stage === "LOST" ? b.lostReason ?? null : null })],
   // conversations
   ["GET", /^\/conversations$/, conversations],
+  ["GET", /^\/conversations\/([^/]+)$/, ({ id }) => chatWith(person(id))],
   ["GET", /^\/conversations\/([^/]+)\/messages$/, ({ id }) => (id === "sandbox" ? visibleChat() : threadOf(person(id)))],
   ["POST", /^\/conversations\/([^/]+)\/messages$/, ({ id, b }) => {
     const d = office(), m = d.msg("HUMAN", str(b.text), Date.now());

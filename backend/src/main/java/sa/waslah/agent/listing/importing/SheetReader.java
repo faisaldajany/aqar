@@ -41,7 +41,7 @@ public final class SheetReader {
             throw ApiException.badRequest("no_headers", "أول صف في الملف يجب أن يحتوي عناوين الأعمدة.");
         }
         if (t.rows().isEmpty()) {
-            throw ApiException.badRequest("no_rows", "لا توجد صفوف عقارات تحت العناوين.");
+            throw ApiException.badRequest("no_rows", "لا توجد صفوف تحت العناوين");
         }
         return t;
     }
@@ -62,7 +62,7 @@ public final class SheetReader {
                 width = Math.max(width, cells.size());
                 all.add(cells);
                 if (all.size() > MAX_ROWS + 1) {
-                    throw ApiException.badRequest("too_many_rows", "الحد الأقصى " + MAX_ROWS + " عقار في الملف الواحد.");
+                    throw ApiException.badRequest("too_many_rows", "الحد الأقصى " + MAX_ROWS + " صف في الملف الواحد");
                 }
             }
             return split(all, width);
@@ -121,7 +121,7 @@ public final class SheetReader {
                 }
                 row = new ArrayList<>();
                 if (all.size() > MAX_ROWS + 1) {
-                    throw ApiException.badRequest("too_many_rows", "الحد الأقصى " + MAX_ROWS + " عقار في الملف الواحد.");
+                    throw ApiException.badRequest("too_many_rows", "الحد الأقصى " + MAX_ROWS + " صف في الملف الواحد");
                 }
             } else {
                 cell.append(ch);

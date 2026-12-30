@@ -31,8 +31,6 @@ import sa.waslah.agent.listing.Purpose;
 public class Insights {
 
     static final String DAY = "(%s at time zone 'Asia/Riyadh')::date";
-    /** Joined to conversations c: customers only, not the office's test chat. */
-    static final String CUSTOMERS = " join contacts k on k.id = c.contact_id and k.wa_id <> '" + ConversationStore.SANDBOX + "' and c.origin = 'CHAT' ";
 
     private final JdbcClient jdbc;
 
@@ -53,14 +51,14 @@ public class Insights {
             for (String k : List.of("inquiries", "serious", "bookings", "handoffs")) zero.put(k, 0);
             byDay.put(first.plusDays(i), zero);
         }
-        perDay("inquiries", "select " + DAY.formatted("c.created_at") + ", count(*) from conversations c" + CUSTOMERS
+        perDay("inquiries", "select " + DAY.formatted("c.created_at") + ", count(*) from conversations c" + ConversationStore.CUSTOMERS
                 + "where c.created_at >= ? group by 1", from, byDay);
         perDay("serious", "select " + DAY.formatted("c.created_at") + ", count(*) from leads l join conversations c on c.id = l.conversation_id"
-                + CUSTOMERS + "where c.created_at >= ? and l.budget_max is not null and l.payment is not null group by 1", from, byDay);
+                + ConversationStore.CUSTOMERS + "where c.created_at >= ? and l.budget_max is not null and l.payment is not null group by 1", from, byDay);
         perDay("bookings", "select " + DAY.formatted("b.created_at") + ", count(*) from bookings b join conversations c on c.id = b.conversation_id"
-                + CUSTOMERS + "where b.created_at >= ? group by 1", from, byDay);
+                + ConversationStore.CUSTOMERS + "where b.created_at >= ? group by 1", from, byDay);
         perDay("handoffs", "select " + DAY.formatted("h.created_at") + ", count(*) from handoffs h join conversations c on c.id = h.conversation_id"
-                + CUSTOMERS + "where h.created_at >= ? group by 1", from, byDay);
+                + ConversationStore.CUSTOMERS + "where h.created_at >= ? group by 1", from, byDay);
 
         List<Map<String, Object>> series = new ArrayList<>();
         Map<String, Integer> totals = new LinkedHashMap<>();
@@ -73,13 +71,13 @@ public class Insights {
         });
 
         Map<String, Integer> previous = new LinkedHashMap<>();
-        previous.put("inquiries", count("select count(*) from conversations c" + CUSTOMERS
+        previous.put("inquiries", count("select count(*) from conversations c" + ConversationStore.CUSTOMERS
                 + "where c.created_at >= ? and c.created_at < ?", prevFrom, from));
-        previous.put("serious", count("select count(*) from leads l join conversations c on c.id = l.conversation_id" + CUSTOMERS
+        previous.put("serious", count("select count(*) from leads l join conversations c on c.id = l.conversation_id" + ConversationStore.CUSTOMERS
                 + "where c.created_at >= ? and c.created_at < ? and l.budget_max is not null and l.payment is not null", prevFrom, from));
-        previous.put("bookings", count("select count(*) from bookings b join conversations c on c.id = b.conversation_id" + CUSTOMERS
+        previous.put("bookings", count("select count(*) from bookings b join conversations c on c.id = b.conversation_id" + ConversationStore.CUSTOMERS
                 + "where b.created_at >= ? and b.created_at < ?", prevFrom, from));
-        previous.put("handoffs", count("select count(*) from handoffs h join conversations c on c.id = h.conversation_id" + CUSTOMERS
+        previous.put("handoffs", count("select count(*) from handoffs h join conversations c on c.id = h.conversation_id" + ConversationStore.CUSTOMERS
                 + "where h.created_at >= ? and h.created_at < ?", prevFrom, from));
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -89,7 +87,7 @@ public class Insights {
         out.put("totals", totals);
         out.put("previous", previous);
         List<Integer> p50 = jdbc.sql("select percentile_cont(0.5) within group (order by r.latency_ms)::int from agent_runs r "
-                        + "join conversations c on c.id = r.conversation_id" + CUSTOMERS + "where r.outcome = 'replied' and r.created_at >= ?")
+                        + "join conversations c on c.id = r.conversation_id" + ConversationStore.CUSTOMERS + "where r.outcome = 'replied' and r.created_at >= ?")
                 .param(Timestamp.from(from)).query(Integer.class).list();
         out.put("medianReplyMs", p50.isEmpty() ? null : p50.get(0));
         out.put("hours", hours(from));
@@ -101,7 +99,7 @@ public class Insights {
     private Map<String, Object> hours(Instant from) {
         int[] h = new int[24];
         jdbc.sql("select extract(hour from m.created_at at time zone 'Asia/Riyadh')::int, count(*) from messages m "
-                        + "join conversations c on c.id = m.conversation_id" + CUSTOMERS + "where m.direction = 'IN' and m.created_at >= ? group by 1")
+                        + "join conversations c on c.id = m.conversation_id" + ConversationStore.CUSTOMERS + "where m.direction = 'IN' and m.created_at >= ? group by 1")
                 .param(Timestamp.from(from))
                 .query((rs, i) -> h[rs.getInt(1)] = rs.getInt(2)).list();
         int all = 0, after = 0;
@@ -124,7 +122,7 @@ public class Insights {
     /** What customers asked for in the period, next to the office's active listings. */
     private Map<String, Object> demand(Instant from) {
         List<LeadRow> leads = jdbc.sql("select l.purpose, l.property_type, l.districts, l.budget_max, l.payment, l.timeline "
-                        + "from leads l join conversations c on c.id = l.conversation_id" + CUSTOMERS + "where c.created_at >= ?")
+                        + "from leads l join conversations c on c.id = l.conversation_id" + ConversationStore.CUSTOMERS + "where c.created_at >= ?")
                 .param(Timestamp.from(from))
                 .query((rs, i) -> new LeadRow(Stored.as(Purpose.class, rs.getString(1)), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
                         Payment.of(rs.getString(5)), rs.getString(6)))

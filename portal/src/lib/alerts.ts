@@ -18,6 +18,7 @@ const PLACES: Record<string, { label: string; href: (subject: string) => string;
   CANCEL_NOT_SENT: { label: "المحادثة", href: (id) => `/inbox?c=${id}`, needsSubject: true },
   MARKETER_LEFT_VIEWINGS: { label: "المواعيد", href: () => "/bookings" },
   MARKETER_LEFT_CUSTOMERS: { label: "التحويلات", href: () => "/handoffs" },
+  REPLY_FAILED: { label: "المحادثة", href: (id) => `/inbox?c=${id}`, needsSubject: true },
   REPLY_CAP: { label: "المحادثة", href: (id) => `/inbox?c=${id}`, needsSubject: true },
   AGENT_STOPPED: { label: "الاشتراك", href: () => "/billing" },
   PRICE_DROP_SENT: { label: "العقارات", href: () => "/listings" },

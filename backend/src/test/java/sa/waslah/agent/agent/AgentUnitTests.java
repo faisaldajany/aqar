@@ -149,12 +149,18 @@ class AgentUnitTests {
             assertThat(ReplyGuard.correction("سجلت بيانات فيلتك، كم مساحتها؟", Set.of(), false)).isEqualTo(ReplyGuard.MUST_OFFER);
             assertThat(ReplyGuard.correction("سجلت عرض أرضك", Set.of(AgentTools.OFFER), false)).isNull();
             assertThat(ReplyGuard.correction("كم مساحة أرضك؟", Set.of(), false)).isNull();
+            assertThat(ReplyGuard.offering("عندي أرض بالعارض أبي أبيعها، 600 متر، وعلى السوم", Set.of())).isEqualTo(ReplyGuard.MUST_SAVE_OFFER);
+            assertThat(ReplyGuard.offering("عندي شقة بالملقا للإيجار", Set.of())).isEqualTo(ReplyGuard.MUST_SAVE_OFFER);
+            assertThat(ReplyGuard.offering("عندي أرض أبي أبيعها", Set.of(AgentTools.OFFER))).isNull();
+            for (String looking : List.of("عندي مليون وأبي شقة للبيع", "عندكم أرض للبيع؟", "أبي أرض للبيع بالعارض", "عندي موعد بكرة"))
+                assertThat(ReplyGuard.offering(looking, Set.of())).as(looking).isNull();
         }
 
         @Test
         void correctsHandoffPromisesButNotOffers() {
             assertThat(ReplyGuard.correction("أبشر، بيعطيك المسؤول خبر ويراجع معك طلبك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("بالنسبة للعقد بيححولك المسوّق المختص. دقيقة ويخدمك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
+            assertThat(ReplyGuard.correction("أعتذر منك، وسيتم التواصل معك من قبل المسؤول مباشرة", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("سأقوم بتحويلك فوراً للمسوّق.", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), false)).isEqualTo(ReplyGuard.OFFER_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), true)).isNull();

@@ -3,6 +3,8 @@ package sa.waslah.agent.ops;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.BillingJobs;
 import sa.waslah.agent.booking.BookingJobs;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.conversation.Unanswered;
 import sa.waslah.agent.customers.CustomerOutreach;
 import sa.waslah.agent.customers.HandoffRouting;
 import sa.waslah.agent.listing.LicenseGuardJob;
@@ -48,7 +51,9 @@ public class JobsController {
     private final PropertyOffers offers;
     private final Rentals rentals;
     private final WeeklyRecap recap;
+    private final Unanswered missed;
     private final String token;
+    private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     public JobsController(BookingJobs bookings, LicenseGuardJob licenses, BillingJobs billing, DailyReport reports,
                           PrivacyService privacy, SupportService support, WaTemplates templates,
@@ -56,7 +61,9 @@ public class JobsController {
                           HandoffRouting routing,
                           OwnerReports ownerReports, PropertyOffers offers,
                           Rentals rentals, WeeklyRecap recap,
+                          Unanswered missed,
                           @Value("${waslah.jobs.token:}") String token) {
+        this.missed = missed;
         this.ownerReports = ownerReports;
         this.offers = offers;
         this.rentals = rentals;
@@ -79,11 +86,22 @@ public class JobsController {
                 || !MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8))) {
             throw new ApiException(HttpStatus.NOT_FOUND, "not_found", "Not found");
         }
+        // Cloud Scheduler calls again when a run is slow; two at once would send the same reminder twice.
+        if (!running.add(name)) return Map.of("job", name, "running", true);
+        try {
+            return run(name);
+        } finally {
+            running.remove(name);
+        }
+    }
+
+    private Map<String, Object> run(String name) {
         long start = System.currentTimeMillis();
         switch (name) {
             case "bookings" -> {                         // every 5 minutes: reminders and follow-ups,
                 bookings.tick();                         // and unanswered handoffs moved to the next marketer
                 routing.tick();
+                missed.tick();                           // messages left without a reply by a restart
                 offers.tick();                           // photos owners sent with their property
             }
             case "daily-report" -> {                     // hourly: each office's report at its chosen hour,

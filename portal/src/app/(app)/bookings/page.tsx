@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { usePoll } from "@/lib/usePoll";
 import { useOwner } from "../session";
 import { latinDigits, ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 import { ViewingAnswer } from "@/components/ViewingAnswer";
@@ -30,11 +31,8 @@ export default function BookingsPage() {
       setError("تعذر تحميل المواعيد");
     }
   }, []);
-  useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 30000);
-    return () => clearInterval(t);
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  usePoll(load, 30000);
 
   const pending = list.filter((b) => b.status === "PENDING_APPROVAL");
   const byDay = new Map<string, Booking[]>();
@@ -130,8 +128,15 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
 
   async function reject() {
     setBusy(true);
-    await api(`/bookings/${booking.id}/reject`, { method: "POST", json: { reason } }).catch(() => undefined);
-    onClose();
+    setError("");
+    try {
+      await api(`/bookings/${booking.id}/reject`, { method: "POST", json: { reason } });
+      onClose();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الاعتذار عن الطلب");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

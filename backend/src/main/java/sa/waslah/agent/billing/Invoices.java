@@ -42,6 +42,12 @@ public class Invoices {
                 .params(plan.name(), cycle.name(), discount, vat, provider).query(Invoices::map).optional();
     }
 
+    /** The latest few that have a payment page and are not known to be paid; a voided one can still have been paid. */
+    List<UUID> unpaidWithPage() {
+        return jdbc.sql("select id from invoices where status in ('DUE', 'VOID') and provider_ref is not null and created_at > now() - interval '10 days' order by created_at desc limit 5")
+                .query(UUID.class).list();
+    }
+
     public List<Invoice> list() {
         return jdbc.sql(SELECT + " order by created_at desc limit 50").query(Invoices::map).list();
     }

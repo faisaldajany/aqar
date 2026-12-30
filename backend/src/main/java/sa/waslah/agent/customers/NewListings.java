@@ -135,6 +135,7 @@ public class NewListings {
                     .filter(id -> !withPerson.contains(id) && !toldNow.contains(id)).limit(Math.min(ListingAlerts.AUTO_PER_LISTING, left)).toList();
             int sent = to.isEmpty() ? 0 : ListingAlerts.delivered(send(full, fit, to), toldNow);
             if (!to.isEmpty() && sent == 0) {
+                if (told.ready(ListingAlerts.Kind.NEW)) continue; // these customers could not be reached: the next listing has its own
                 // Usually the template is not approved yet: the same for every listing, so try again next hour.
                 log.info("New-listing messages for office {} paused", TenantContext.require());
                 break;

@@ -9,9 +9,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,6 +70,45 @@ class BillingFlowTest extends IntegrationTest {
                 "messages":[{"from":"966557778888","id":"wamid.%s","timestamp":"%d","type":"text","text":{"body":"السلام"}}]}}]}]}"""
                 .formatted(phoneNumberId, tag, Instant.now().getEpochSecond());
         processor.process(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aPaymentWeNeverHeardOfIsFoundBeforeTheAgentStops() {
+        Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
+        ((MockPaymentGateway) gateway).pay(inv.providerRef()); // no notification, and they closed the tab
+        TenantContext.run(office, () -> {
+            jdbc.sql("update offices set trial_ends_at = now() - interval '1 hour'").update();
+            jobs.runFor(office, Instant.now());
+        });
+        assertThat(TenantContext.call(office, () -> subscription.state()).status()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(TenantContext.call(office, () -> invoices.find(inv.id()).orElseThrow()).paid()).isTrue();
+    }
+
+    @Test
+    void twoPaymentsAtOnceBothCount() throws Exception {
+        Invoice month = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
+        Invoice year = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.ANNUAL));
+        Instant trialEnd = TenantContext.call(office, () -> subscription.state()).trialEndsAt();
+        ((MockPaymentGateway) gateway).pay(month.providerRef());
+        ((MockPaymentGateway) gateway).pay(year.providerRef());
+        try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+            List<Future<?>> all = new ArrayList<>();
+            for (Invoice i : List.of(month, year, month, year)) all.add(pool.submit(() -> TenantContext.run(office, () -> billing.confirm(i.id()))));
+            for (Future<?> f : all) f.get(30, TimeUnit.SECONDS);
+        }
+        assertThat(Duration.between(trialEnd, TenantContext.call(office, () -> subscription.state()).paidUntil()).toDays()).as("13 months, once each").isBetween(394L, 398L);
+    }
+
+    @Test
+    void theReportCatchesUpWhenItsHourWasMissed() {
+        TenantContext.run(office, () -> jdbc.sql("update offices set report_enabled = true, report_hour = 9").update());
+        assertThat(TenantContext.call(office, () -> List.of(reports.due(8, Riyadh.today()), reports.due(9, Riyadh.today()), reports.due(11, Riyadh.today()), reports.due(12, Riyadh.today()))))
+                .containsExactly(false, true, true, false);
+    }
+
+    @Test
+    void daysAreRiyadhDays() {
+        assertThat(jdbc.sql("select current_setting('TimeZone')").query(String.class).single()).isEqualTo("Asia/Riyadh");
     }
 
     @Test

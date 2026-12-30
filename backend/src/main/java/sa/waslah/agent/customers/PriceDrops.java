@@ -148,7 +148,10 @@ public class PriceDrops {
                     .filter(m -> !toldNow.contains(m.conversationId()) && (m.lastAlertAt() == null || m.lastAlertAt().isBefore(recent)))
                     .limit(Math.min(ListingAlerts.AUTO_PER_LISTING, left)).toList();
             int sent = to.isEmpty() ? 0 : ListingAlerts.delivered(send(full, to), toldNow);
-            if (!to.isEmpty() && sent == 0) break; // usually the template is not approved yet: try again next hour
+            if (!to.isEmpty() && sent == 0) {
+                if (told.ready(ListingAlerts.Kind.PRICE)) continue; // these customers could not be reached: the next listing has its own
+                break; // the template is not approved yet: try again next hour
+            }
             jdbc.sql("update listings set price_alerted_at = now() where id = ?").param(l.id()).update();
             if (sent > 0) {
                 alerts.raise(TenantContext.require(), "PRICE_DROP_SENT", l.id(), "بلغ حداء " + Customers.customersAr(sent)

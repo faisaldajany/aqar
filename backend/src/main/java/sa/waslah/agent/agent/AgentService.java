@@ -76,7 +76,10 @@ public class AgentService {
         } catch (RuntimeException ex) {
             log.error("Agent failed for conversation {}", e.conversationId(), ex);
             try {
-                TenantContext.run(e.officeId(), () -> runs.failed(e, ex));
+                TenantContext.run(e.officeId(), () -> {
+                    runs.failed(e, ex);
+                    voice.notSent(e.conversationId());
+                });
             } catch (RuntimeException ignored) {
                 // nothing more to do
             }
@@ -117,7 +120,7 @@ public class AgentService {
         AgentBriefing.Office office = briefing.office();
         AgentToolbox.Tools tools = toolbox.open(in);
         AgentBrain.Outcome out = brain.respond(office.system(), ChatHistory.toTurns(in.history()), tools, in.licensesGiven());
-        voice.say(in.conversation(), office.introduced(out.reply(), in.firstReply()));
+        boolean sent = voice.say(in.conversation(), office.introduced(out.reply(), in.firstReply()));
 
         ArrayNode calls = JsonNodeFactory.instance.arrayNode();
         for (AgentBrain.ToolCallLog c : out.toolCalls()) {
@@ -130,7 +133,8 @@ public class AgentService {
         if (!tools.errors().isEmpty()) {
             error = (error == null ? "" : error + " | ") + "tool errors: " + String.join("; ", tools.errors());
         }
-        runs.record(in.event(), brain.model(), out.usage().plus(heard), out.latencyMs(), calls, out.fallback() ? Outcome.FALLBACK : Outcome.REPLIED, error);
+        runs.record(in.event(), brain.model(), out.usage().plus(heard), out.latencyMs(), calls,
+                !sent ? Outcome.ERROR : out.fallback() ? Outcome.FALLBACK : Outcome.REPLIED, sent ? error : "not sent" + (error == null ? "" : " | " + error)); // not one of the plan's conversations when nothing arrived
         limits.warnIfNearlyUsed(in.office());
     }
 }

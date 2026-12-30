@@ -11,8 +11,10 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.office.OfficeAlerts;
@@ -75,8 +77,9 @@ public class MoyasarEvents {
                 default -> paid(body);
             };
         } catch (RuntimeException e) {
-            // Acknowledged anyway: Moyasar retrying the same event would hit the same problem.
             log.warn("Moyasar {} notification not processed: {}", type.isEmpty() ? "invoice" : type, e.getMessage());
+            // Somebody paid and we could not check it now: asked to tell us again. The rest is acknowledged, a retry would hit the same problem.
+            if (type.isEmpty() || type.equals("payment_paid")) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "try_again", "Try again");
             return Map.of("ok", false);
         }
     }

@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -155,7 +154,7 @@ public class ListingController {
     ResponseEntity<byte[]> photo(@PathVariable UUID id, @PathVariable UUID photoId) {
         ListingStore.Photo p = listings.photo(id, photoId)
                 .orElseThrow(() -> ApiException.notFound("no_photo", "الصورة غير موجودة."));
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType())).body(p.bytes());
+        return PhotoResponse.of(p);
     }
 
     @DeleteMapping("/api/listings/{id}/photos/{photoId}")

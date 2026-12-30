@@ -19,6 +19,9 @@ public class BillingJobs {
 
     private static final Logger log = LoggerFactory.getLogger(BillingJobs.class);
 
+    /** The month before is billed on the 1st; the days after catch up when that run did not happen. It is billed once. */
+    static final int OVERAGE_DAYS = 5;
+
     private final Offices offices;
     private final JdbcClient jdbc;
     private final Subscription subscription;
@@ -46,6 +49,7 @@ public class BillingJobs {
 
     /** Must run under the office's tenant. */
     public void runFor(UUID office, Instant now) {
+        billing.confirmUnheard();
         Subscription.State s = subscription.state();
         switch (s.status()) {
             case TRIAL -> {
@@ -89,7 +93,7 @@ public class BillingJobs {
             }
         }
         LocalDate today = LocalDate.ofInstant(now, Riyadh.ZONE);
-        if (today.getDayOfMonth() == 1 && s.status() != SubscriptionStatus.TRIAL) {
+        if (today.getDayOfMonth() <= OVERAGE_DAYS && s.status() != SubscriptionStatus.TRIAL) {
             billing.overage(office, today.minusMonths(1));
         }
     }

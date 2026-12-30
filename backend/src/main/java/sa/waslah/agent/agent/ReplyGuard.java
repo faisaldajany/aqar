@@ -57,7 +57,7 @@ public final class ReplyGuard {
             "فيل|فلل|فل[ةه]|شق[ةه]|شقق|أرض|ارض|أراضي|اراضي|دور|دوبلكس|عمار|محل|عقار|villa|apartment|land|shop",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern HANDOFF_PROMISE = Pattern.compile(
-            "[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
+            "[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|(سيتم|بيتم|راح يتم)\\s+(ال)?تواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
             Pattern.CASE_INSENSITIVE);
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
@@ -171,6 +171,18 @@ public final class ReplyGuard {
 
     static final String MUST_NEGOTIATE = "تنبيه داخلي لا يراه العميل: العميل يسأل عن آخر سعر أو يطلب تنزيلاً، وهذا يقرره المكتب. "
             + "استدعِ handoff_to_marketer الآن بسبب NEGOTIATION ثم أعد كتابة ردك وأخبره أن المسوّق يتواصل معه بخصوص السعر.";
+
+    /** "عندي أرض أبي أبيعها": someone with a property to offer, not someone looking for one. */
+    private static final Pattern OFFERS_OWN = Pattern.compile("(عندي|لدي|عندنا|معي)\\s+(فيل|فل[ةه]|شق[ةه]|[أا]رض|دور|دوبلكس|بيت|عمار[ةه]|محل|مكتب|استراح[ةه]|مستودع|عقار).{0,60}?"
+            + "(\\b|\\s)([أا]بيع|[أا]عرض|للبيع|[أا]+جر|ت[أا]جير|للإيجار|للايجار)");
+
+    static final String MUST_SAVE_OFFER = "تنبيه داخلي لا يراه العميل: العميل مالك يعرض عقاره على المكتب ولم تسجله. "
+            + "استدعِ save_property_offer الآن بما ذكره ثم أعد كتابة ردك حسب نتيجتها.";
+
+    /** A note for the model when an owner offered a property and it was not written down; else null. */
+    static String offering(String customer, Set<String> toolsCalled) {
+        return customer != null && !toolsCalled.contains(AgentTools.OFFER) && OFFERS_OWN.matcher(withoutMarks(customer)).find() ? MUST_SAVE_OFFER : null;
+    }
 
     /** A note for the model when the customer asked for a lower price and it neither handed off nor gave the owner's الحد; else null. */
     static String haggling(String customer, String reply) {

@@ -3,7 +3,6 @@ package sa.waslah.agent.listing;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +28,7 @@ class PropertyOffersController {
     @GetMapping("/api/offers/{id}/photos/{photo}")
     ResponseEntity<byte[]> photo(@PathVariable UUID id, @PathVariable UUID photo) {
         ListingStore.Photo p = propertyOffers.photo(id, photo);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType())).body(p.bytes());
+        return PhotoResponse.of(p);
     }
 
     @PostMapping("/api/offers/{id}/accept")

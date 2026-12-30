@@ -1,10 +1,13 @@
 package sa.waslah.agent.whatsapp;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import sa.waslah.agent.common.ApiException;
 
 /** Records outbound messages instead of calling Meta. Used in local dev and tests. */
 public class MockWhatsAppClient implements WhatsAppClient {
@@ -74,10 +77,19 @@ public class MockWhatsAppClient implements WhatsAppClient {
 
     public void reset() {
         sent.clear();
+        refusing.clear();
         mediaType = "audio/ogg; codecs=opus";
     }
 
+    private final Set<String> refusing = ConcurrentHashMap.newKeySet();
+
+    /** Meta refuses anything to this number from now on, until {@link #reset}. */
+    public void refuse(String waId) {
+        refusing.add(waId);
+    }
+
     private String record(Credentials from, String to, String kind, String content) {
+        if (refusing.contains(to)) throw ApiException.badGateway("wa_send_failed", "رفض واتساب الرسالة: 400");
         String wamid = "wamid.mock." + UUID.randomUUID();
         sent.add(new Sent(from.phoneNumberId(), to, kind, content, wamid));
         log.info("[mock whatsapp] {} -> {} ({}): {}", from.phoneNumberId(), to, kind, content);

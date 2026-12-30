@@ -107,20 +107,14 @@ public class ConversationStore {
     }
 
     /** Inserts a message; returns empty when this wa_message_id was already stored (webhook retry). */
-    /** WhatsApp dates messages to the second: those of the same second keep the order they came in. */
     public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId,
                                         Sender sender, String type, String body, String mediaId, String status, Instant at) {
         return jdbc.sql("""
                 insert into messages (office_id, conversation_id, wa_message_id, direction, sender, type, body, media_id, status, created_at)
-                values (:office, :conversation, :wa, :direction, :sender, :type, :body, :media, :status, coalesce((
-                    select max(m.created_at) + interval '1 millisecond' from messages m
-                    where m.conversation_id = :conversation and m.direction = 'IN' and :direction = 'IN'
-                      and m.created_at >= cast(:at as timestamptz) and m.created_at < cast(:at as timestamptz) + interval '1 second'), cast(:at as timestamptz)))
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (office_id, wa_message_id) do nothing
                 returning id""")
-                .param("office", officeId).param("conversation", conversationId).param("wa", waMessageId).param("direction", sender.direction())
-                .param("sender", sender.name()).param("type", type).param("body", body).param("media", mediaId).param("status", status)
-                .param("at", Timestamp.from(at))
+                .params(officeId, conversationId, waMessageId, sender.direction(), sender.name(), type, body, mediaId, status, Timestamp.from(at))
                 .query(UUID.class).optional();
     }
 

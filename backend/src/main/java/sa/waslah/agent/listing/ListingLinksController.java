@@ -50,8 +50,8 @@ class ListingLinksController {
     }
 
     @GetMapping("/api/public/p/{code}/whatsapp")
-    ResponseEntity<Void> whatsapp(@PathVariable String code, HttpServletRequest http) {
-        return to(listingLinks.whatsapp(code, visitor(http)));
+    ResponseEntity<Void> whatsapp(@PathVariable String code, @RequestParam(required = false) String s, HttpServletRequest http) {
+        return to(listingLinks.whatsapp(code, s, visitor(http)));
     }
 
     @GetMapping("/api/public/p/{code}/gone")

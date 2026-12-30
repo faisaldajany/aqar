@@ -27,7 +27,7 @@ class MyListingsTool implements AssistantTool {
         ObjectNode out = AgentTool.result();
         ArrayNode list = out.putArray("listings");
         for (ListingStore.Listing l : listings.find(staff.marketer(), a.text("words"))) {
-            list.addObject().put("listing_id", l.id().toString()).put("title", l.title()).put("district", l.district()).put("type", l.propertyType())
+            list.addObject().put("listing_id", MarketerListings.shortId(l.id())).put("title", l.title()).put("district", l.district()).put("type", l.propertyType())
                     .put("purpose", l.purpose().name()).put("price_sar", l.price()).put("price_type", l.pricing().name()).put("status", l.status().name())
                     .put("ad_license", l.adLicense()).put("license_expiry", l.licenseExpiry().toString()).put("photos", l.uploadedPhotos() + l.photoUrls().size());
         }

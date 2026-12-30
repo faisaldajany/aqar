@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,16 @@ public class MarketerListings {
                     .split("\\s+")).map(RiyadhAreas::normalize).toList());
             return wanted.stream().allMatch(in::contains);
         }).limit(SHOWN).toList();
+    }
+
+    /** The one a short id from {@link #shortId} means, when it is theirs. */
+    public Optional<UUID> named(MarketerStore.Marketer m, String shortId) {
+        return shortId == null ? Optional.empty() : listings.all().stream().filter(l -> holds(m, l) && shortId(l.id()).equals(shortId.trim())).map(ListingStore.Listing::id).findFirst();
+    }
+
+    /** Models miscopy a whole id now and then; eight letters they do not, and a wrong one finds nothing. */
+    public static String shortId(UUID id) {
+        return id.toString().substring(0, 8);
     }
 
     public ListingStore.Listing setStatus(MarketerStore.Marketer m, UUID id, ListingStatus status) {

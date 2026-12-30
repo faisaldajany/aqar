@@ -102,20 +102,20 @@ class MarketerAssistantTest extends IntegrationTest {
     @Test
     void sellsAndRepricesOnlyTheirOwn() throws Exception {
         ((ScriptedLlmClient) llm).thenCall("find_listings", "{\"words\":\"الملقا\"}")
-                .thenCall("set_price", "{\"listing_id\":\"" + villa + "\",\"price\":1800000}").thenText("تم، صار سعر الفيلا 1,800,000 ريال");
+                .thenCall("set_price", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"price\":1800000}").thenText("تم، صار سعر الفيلا 1,800,000 ريال");
         assertThat(says("نزل سعر فيلا الملقا مليون وثمانمية")).contains("1,800,000");
         assertThat(one("select price::bigint from listings where ad_license = '7100000001'", Long.class)).isEqualTo(1_800_000L);
 
-        ((ScriptedLlmClient) llm).thenCall("set_price", "{\"listing_id\":\"" + villa + "\",\"price\":180000}").thenText("السعر بعيد عن الحالي، متأكد؟");
+        ((ScriptedLlmClient) llm).thenCall("set_price", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"price\":180000}").thenText("السعر بعيد عن الحالي، متأكد؟");
         says("خله 180 ألف");
         assertThat(told()).contains("error");
         assertThat(one("select price::bigint from listings where ad_license = '7100000001'", Long.class)).as("a slip of a zero").isEqualTo(1_800_000L);
 
-        ((ScriptedLlmClient) llm).thenCall("set_listing_status", "{\"listing_id\":\"" + villa + "\",\"status\":\"SOLD\"}").thenText("مبروك، أغلقت الفيلا");
+        ((ScriptedLlmClient) llm).thenCall("set_listing_status", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"status\":\"SOLD\"}").thenText("مبروك، أغلقت الفيلا");
         says("الفيلا انباعت");
         assertThat(one("select status from listings where ad_license = '7100000001'", String.class)).isEqualTo("SOLD");
 
-        ((ScriptedLlmClient) llm).thenCall("set_listing_status", "{\"listing_id\":\"" + saras + "\",\"status\":\"SOLD\"}").thenText("ما لقيتها ضمن عقاراتك");
+        ((ScriptedLlmClient) llm).thenCall("set_listing_status", "{\"listing_id\":\"" + saras.toString().substring(0, 8) + "\",\"status\":\"SOLD\"}").thenText("ما لقيتها ضمن عقاراتك");
         says("وفيلا حطين بعد انباعت");
         assertThat(one("select status from listings where ad_license = '7100000002'", String.class)).as("another marketer's").isEqualTo("ACTIVE");
 
@@ -144,7 +144,7 @@ class MarketerAssistantTest extends IntegrationTest {
         assertThat(one("select marketer_id from listings where ad_license = '7100000009'", UUID.class)).isEqualTo(khalid);
 
         // The same photos are not added again.
-        ((ScriptedLlmClient) llm).thenCall("add_photos", "{\"listing_id\":\"" + villa + "\"}").thenText("أرسل الصور");
+        ((ScriptedLlmClient) llm).thenCall("add_photos", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\"}").thenText("أرسل الصور");
         says("ضيف الصور للفيلا");
         assertThat(told()).contains("error");
     }

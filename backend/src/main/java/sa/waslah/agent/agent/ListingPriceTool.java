@@ -23,7 +23,7 @@ class ListingPriceTool implements AssistantTool {
 
     @Override
     public JsonNode run(ToolArgs a, Staff staff) {
-        UUID id = a.id("listing_id");
+        UUID id = listings.named(staff.marketer(), a.text("listing_id")).orElse(null);
         if (id == null) return AgentTool.error("listing_id must be an id returned by find_listings");
         ListingStore.Listing l = listings.setPrice(staff.marketer(), id, a.positive("price", 12), a.yes("sure"));
         return AgentTool.result().put("saved", true).put("title", l.title()).put("price_sar", l.price());

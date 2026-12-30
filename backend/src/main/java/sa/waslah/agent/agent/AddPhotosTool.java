@@ -27,7 +27,7 @@ class AddPhotosTool implements AssistantTool {
 
     @Override
     public JsonNode run(ToolArgs a, Staff staff) {
-        UUID id = a.id("listing_id");
+        UUID id = listings.named(staff.marketer(), a.text("listing_id")).orElse(null);
         if (id == null) return AgentTool.error("listing_id must be an id returned by find_listings");
         int n = listings.addPhotos(staff.marketer(), id, staff.conversation());
         return n == 0 ? AgentTool.error("ما وصلتني صور جديدة في المحادثة") : AgentTool.result().put("photos_added", n);

@@ -59,6 +59,12 @@ public class BookingStore {
                 .params(Timestamp.from(from), Timestamp.from(to)).query(BookingStore::map).list();
     }
 
+    /** The one whose id starts so, among those around today. */
+    public Optional<Booking> named(String shortId) {
+        return shortId == null || shortId.length() < 8 ? Optional.empty()
+                : jdbc.sql(SELECT + " where left(b.id::text, 8) = ? and b.starts_at > now() - interval '14 days' limit 1").param(shortId.trim()).query(BookingStore::map).optional();
+    }
+
     public List<Booking> pending() {
         return jdbc.sql(SELECT + " where b.status = 'PENDING_APPROVAL' and b.starts_at > now() order by b.starts_at")
                 .query(BookingStore::map).list();

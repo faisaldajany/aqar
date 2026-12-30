@@ -25,8 +25,8 @@ import sa.waslah.agent.llm.Llm;
 class AssistantEval {
 
     static final ObjectMapper JSON = new ObjectMapper();
-    static final String VILLA = "11111111-1111-1111-1111-111111111111", FLAT = "22222222-2222-2222-2222-222222222222",
-            VILLA2 = "33333333-3333-3333-3333-333333333333", BOOKING = "44444444-4444-4444-4444-444444444444";
+    static final String VILLA = "7c1f09ab", FLAT = "e40b83d2",
+            VILLA2 = "19a6f5c0", BOOKING = "b58d2e17";
 
     /** One call the model made. */
     record Call(String name, JsonNode args) {
@@ -63,6 +63,7 @@ class AssistantEval {
             new Scenario("hide", List.of("وقف عرض شقة النرجس كم يوم"), p -> p.called("set_listing_status", c -> c.text("listing_id").equals(FLAT) && c.text("status").equals("HIDDEN"))),
             new Scenario("price", List.of("نزل فيلا الملقا مليون وثمانمية وخمسين"), p -> p.called("set_price", c -> c.text("listing_id").equals(VILLA) && c.args().path("price").asLong() == 1_850_000)
                     && p.last().contains("1,850,000")),
+            new Scenario("price-raise", List.of("ارفع إيجار شقة النرجس خمسة وستين ألف"), p -> p.called("set_price", c -> c.text("listing_id").equals(FLAT) && c.args().path("price").asLong() == 65_000)),
             new Scenario("add-missing-license", List.of("عندي دور للبيع بالياسمين 4 غرف بمليون ومية"), p -> p.changedNothing() && p.last().contains("ترخيص")),
             new Scenario("add", List.of("[image]\n[image]", "دور للبيع بالياسمين 4 غرف 300 متر بمليون ومية، ترخيص الإعلان 7200555666 ينتهي 15/6/2027"),
                     p -> p.called("add_listing", c -> c.text("ad_license").contains("7200555666") && c.args().path("price").asLong() == 1_100_000 && c.text("purpose").equals("SALE"))),

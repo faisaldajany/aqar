@@ -38,7 +38,7 @@ class AddListingTool implements AssistantTool {
         MarketerListings.Added n = listings.add(staff.marketer(), new MarketerListings.Draft(a.text("property_type"), a.text("district"), Purpose.of(a.text("purpose")),
                 a.positive("price", 12), pricing == null ? null : PriceType.of(pricing), a.positive("area_sqm", 8), rooms == null ? null : rooms.intValue(),
                 license == null ? null : Digits.latin(license).replaceAll("\\D", ""), ends, a.text("details")), staff.conversation());
-        return AgentTool.result().put("added", true).put("listing_id", n.id().toString()).put("title", n.title()).put("photos_added", n.photos())
+        return AgentTool.result().put("added", true).put("listing_id", MarketerListings.shortId(n.id())).put("title", n.title()).put("photos_added", n.photos())
                 .put("license_expiry", String.valueOf(ends)).put("public_page", n.url());
     }
 }

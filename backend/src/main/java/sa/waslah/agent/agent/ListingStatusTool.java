@@ -25,7 +25,7 @@ class ListingStatusTool implements AssistantTool {
 
     @Override
     public JsonNode run(ToolArgs a, Staff staff) {
-        UUID id = a.id("listing_id");
+        UUID id = listings.named(staff.marketer(), a.text("listing_id")).orElse(null);
         String to = a.text("status");
         if (id == null) return AgentTool.error("listing_id must be an id returned by find_listings");
         if (to == null) return AgentTool.error("status is SOLD, HIDDEN or ACTIVE");

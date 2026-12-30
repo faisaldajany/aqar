@@ -18,7 +18,7 @@ type Customer = {
   districts: string | null; budgetMin: number | null; budgetMax: number | null; payment: string | null; timeline: string | null;
   notes: string | null; temperature: Temperature; stage: Stage; stageAuto: boolean; stageAt: string | null; dealValue: number | null;
   lostReason: string | null; marketerId: string | null; marketer: string | null; createdAt: string; lastMessageAt: string | null;
-  bookings: number;
+  bookings: number; imported?: boolean; mayWrite?: boolean;
 };
 type Page = {
   customers: Customer[]; total: number; stages: Record<"ALL" | Stage, number>; types: string[];
@@ -118,7 +118,10 @@ function Customers() {
         <div>
           <h1>العملاء</h1>
         </div>
+        <div className="row">
+        {owner && <Link className="btn primary" href="/customers/import">أضف عملاءك القدام</Link>}
         {owner && <a className="btn" href={`/api/customers/export${query ? `?${query}` : ""}`} download onClick={(e) => { if (demoOn()) { e.preventDefault(); void demoDownload(query); } }}>تنزيل Excel</a>}
+        </div>
       </div>
 
       <div className="tabs" role="tablist" aria-label="مرحلة العميل">
@@ -282,6 +285,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
       </div>
       <div className="meta small">
         <Status tone={tCls}>{tLabel}</Status>
+        {c.imported && <span className="muted">من ملفك</span>}
         <span className="muted">{c.marketer ?? "بلا مسوق"}</span>
         <span className="muted">{ago(c.lastMessageAt ?? c.createdAt)}</span>
       </div>

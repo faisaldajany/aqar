@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { LogoMark } from "@/components/Logo";
 import { priceText } from "@/lib/price";
+import { adQuery } from "@/lib/ad";
 import { readGone, readListing } from "./data";
 import { Gallery } from "./Gallery";
-import { Viewed } from "./Viewed";
+import { Viewed } from "@/components/Viewed";
 import s from "./page.module.css";
 
-type Props = { params: Promise<{ code: string }> };
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ s?: string }> };
 const listing = cache(readListing);
 const n = (x: number) => Number(x).toLocaleString("en-US");
 
@@ -23,8 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One listing, for whoever the office shares its link with. The office is the brand here; Hidaa is a line at the end. */
-export default async function ListingPage({ params }: Props) {
-  const { code } = await params;
+export default async function ListingPage({ params, searchParams }: Props) {
+  const { code } = await params, ad = adQuery((await searchParams).s);
   const l = await listing(code);
   if (!l) {
     const was = await readGone(code);
@@ -50,7 +51,7 @@ export default async function ListingPage({ params }: Props) {
   const demo = code === "demo";
   return (
     <div className={s.ground} lang="ar" dir="rtl"><main className={s.page}>
-      {!demo && <Viewed code={code} />}
+      {!demo && <Viewed page={`p/${code}`} />}
       <header className={s.office}><b>{l.office}</b><span>رخصة فال <bdi>{l.falLicense}</bdi></span></header>
       <Gallery photos={l.photos} alt={`${l.title} في ${l.district}`} />
       <div className={s.body}>
@@ -68,7 +69,7 @@ export default async function ListingPage({ params }: Props) {
           <p className={s.price}>{priceText(l)}</p>
           {l.previousPrice != null && <p className={s.was}>كان <s>{n(l.previousPrice)}</s></p>}
           {l.whatsapp && (demo ? <span className={s.cta}>اسأل عنه على واتساب</span>
-            : <a className={s.cta} href={`/api/public/p/${code}/whatsapp`} rel="nofollow">اسأل عنه على واتساب</a>)}
+            : <a className={s.cta} href={`/api/public/p/${code}/whatsapp${ad}`} rel="nofollow">اسأل عنه على واتساب</a>)}
           <p className={s.small}>ترخيص الإعلان <bdi>{l.adLicense}</bdi>، ينتهي <bdi>{l.licenseExpiry}</bdi></p>
         </aside>
       </div>

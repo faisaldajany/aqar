@@ -23,7 +23,9 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 public class MarketerListings {
 
     private static final int SHOWN = 8;
-    private static final BigDecimal FAR_BELOW = new BigDecimal("0.5"), FAR_ABOVE = new BigDecimal("2");
+    private static final BigDecimal FAR_BELOW = new BigDecimal("0.5"), FAR_ABOVE = new BigDecimal("2"), THOUSAND = new BigDecimal(1000);
+    /** The code of a refusal that the marketer can answer with yes. */
+    public static final String UNLIKELY = "unlikely_price";
 
     /** What the marketer said of a new property. */
     public record Draft(String propertyType, String district, Purpose purpose, BigDecimal price, PriceType priceType, BigDecimal areaSqm, Integer rooms,
@@ -79,13 +81,13 @@ public class MarketerListings {
         return listings.find(id).orElseThrow();
     }
 
-    /** @param sure the marketer confirmed a price far from the one before, which is usually a slip of a zero */
+    /** @param sure the marketer confirmed a price that looks like a slip */
     public ListingStore.Listing setPrice(MarketerStore.Marketer m, UUID id, BigDecimal price, boolean sure) {
         ListingStore.Listing l = require(m, id);
         if (l.pricing() == PriceType.BID) throw ApiException.conflict("on_bid", "العقار على السوم، والسومات يعتمدها المكتب من البوابة");
         if (price == null || price.signum() <= 0) throw ApiException.badRequest("price", "السعر غير صحيح");
-        if (!sure && (price.compareTo(l.price().multiply(FAR_BELOW)) < 0 || price.compareTo(l.price().multiply(FAR_ABOVE)) > 0)) {
-            throw ApiException.conflict("far_price", "السعر الجديد " + Money.riyals(price) + " بعيد عن الحالي " + Money.riyals(l.price()) + ". تأكد منه قبل");
+        if (!sure && unlikely(l, price)) {
+            throw ApiException.conflict(UNLIKELY, "السعر الجديد " + Money.riyals(price) + " غريب، والحالي " + Money.riyals(l.price()) + ". اسأله: متأكد من هذا السعر؟");
         }
         listings.upsert(TenantContext.require(), ListingInput.repriced(l, price));
         if (!l.active()) listings.setStatus(id, l.status()); // saving puts a hidden one back on the market
@@ -130,6 +132,12 @@ public class MarketerListings {
             added++;
         }
         return added;
+    }
+
+    /** Far from the price before, or not a round thousand: «مليون وثمانمية وخمسين» heard as 1,800,050. */
+    private static boolean unlikely(ListingStore.Listing l, BigDecimal price) {
+        return price.compareTo(l.price().multiply(FAR_BELOW)) < 0 || price.compareTo(l.price().multiply(FAR_ABOVE)) > 0
+                || (l.purpose() == Purpose.SALE && price.remainder(THOUSAND).signum() != 0);
     }
 
     private static boolean holds(MarketerStore.Marketer m, ListingStore.Listing l) {

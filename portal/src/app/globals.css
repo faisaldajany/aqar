@@ -581,6 +581,9 @@ html:has(#home) { scroll-behavior: smooth; }
 :is(.wide, .slim) .morecell { padding-inline-start: 0 !important; } :is(.wide, .slim) .morecell::before { content: none !important; }
 @container (max-width: 480px) { .loginform .rowbtns { grid-auto-flow: row; } }
 .btn.more { align-self: center; margin: 10px auto 0; display: flex; }
+/* Fields and their button on one line, the button level with the fields. */
+.adform { display: grid; grid-template-columns: 2fr 1.4fr 1fr auto; gap: 12px; align-items: end; }
+@media (max-width: 760px) { .adform { grid-template-columns: minmax(0, 1fr); } }
 .stacked { display: flex; flex-direction: column; gap: 14px; }
 .custlist.loading { opacity: .6; }
 /* Buttons that share a line on a phone fill it, equally. A line that also holds text or a field is left as it is. */

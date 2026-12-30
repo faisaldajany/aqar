@@ -8,6 +8,7 @@ import { RecapCard } from "@/components/RecapCard";
 import { Upgrade } from "@/components/Upgrade";
 import { api, customersAr, type Alert, type Booking, type Demand, type Insights, type Onboarding, type Stats, type UpgradeSignal, type Usage } from "@/lib/api";
 import { useSession } from "../session";
+import { ViewingAnswer } from "@/components/ViewingAnswer";
 import { Status, type Tone } from "@/components/Status";
 import { Few } from "@/components/Few";
 import { alertPlace } from "@/lib/alerts";
@@ -391,7 +392,7 @@ function TodayViewings({ list }: { list: Booking[] }) {
                 <b>{b.listingTitle}</b> · {b.listingDistrict}
                 <br /><span className="muted">{b.customerName ?? b.customerWaId.replace(/^9665/, "05")} · {b.mode === "SELF_VISIT" ? "زيارة ذاتية" : b.marketerName ?? "مع مسوق"}</span>
               </span>
-              <Status tone={cls}>{label}</Status>
+              {b.status === "CONFIRMED" && (b.comingAt || b.changeAskedAt) ? <ViewingAnswer b={b} /> : <Status tone={cls}>{label}</Status>}
             </li>
           );
         })}

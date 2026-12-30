@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "../session";
 import { ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
+import { ViewingAnswer } from "@/components/ViewingAnswer";
 import { Status, type Tone } from "@/components/Status";
 import { Few } from "@/components/Few";
 
@@ -86,6 +87,7 @@ export default function BookingsPage() {
                     {b.mode === "SELF_VISIT" ? `زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : `مع ${b.marketerName ?? "مسوق"}`}
                   </Status>
                   <Status tone={STATUS[b.status][1]}>{STATUS[b.status][0]}</Status>
+                  <ViewingAnswer b={b} />
                   {b.rating != null && <Status tone={b.rating >= 4 ? "ok" : b.rating === 3 ? "warn" : "bad"}>{`تقييم العميل ${b.rating} من 5`}</Status>}
                   {b.ratingNote && <span>«{b.ratingNote}»</span>}
                   {b.accessCode && <span>الرمز <span className="mono">{b.accessCode}</span></span>}

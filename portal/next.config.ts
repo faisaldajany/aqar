@@ -10,7 +10,11 @@ const config: NextConfig = {
   // For pages the server renders from the API itself (a listing's public page). Only server code reads it.
   env: { BACKEND_URL: backend },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${backend}/api/:path*` },
+      // An ad's short link: the API counts the click and sends the visitor on.
+      { source: "/s/:code([a-z0-9]{6})", destination: `${backend}/api/public/s/:code` },
+    ];
   },
   // Security headers on every page. The CSP is deliberately limited to directives that cannot break the
   // Facebook SDK (WhatsApp Embedded Signup) or the Moyasar redirect: no framing, no <base> or plugin tricks,

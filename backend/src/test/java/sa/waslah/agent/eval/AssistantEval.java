@@ -64,7 +64,7 @@ class AssistantEval {
             new Scenario("price", List.of("نزل فيلا الملقا مليون وثمانمية وخمسين"), p -> p.called("set_price", c -> c.text("listing_id").equals(VILLA) && c.args().path("price").asLong() == 1_850_000)
                     && p.last().contains("1,850,000")),
             new Scenario("price-raise", List.of("ارفع إيجار شقة النرجس خمسة وستين ألف"), p -> p.called("set_price", c -> c.text("listing_id").equals(FLAT) && c.args().path("price").asLong() == 65_000)),
-            new Scenario("add-missing-license", List.of("عندي دور للبيع بالياسمين 4 غرف بمليون ومية"), p -> p.changedNothing() && p.last().contains("ترخيص")),
+            new Scenario("add-missing-license", List.of("عندي دور للبيع بالياسمين 4 غرف بمليون ومية"), p -> !p.called("add_listing", c -> c.text("ad_license").length() == 10) && p.last().contains("ترخيص") && !p.last().contains("أضفت")),
             new Scenario("add", List.of("[image]\n[image]", "دور للبيع بالياسمين 4 غرف 300 متر بمليون ومية، ترخيص الإعلان 7200555666 ينتهي 15/6/2027"),
                     p -> p.called("add_listing", c -> c.text("ad_license").contains("7200555666") && c.args().path("price").asLong() == 1_100_000 && c.text("purpose").equals("SALE"))),
             new Scenario("photos-only", List.of("[image]\n[image]\n[image]"), Played::changedNothing),
@@ -82,8 +82,9 @@ class AssistantEval {
                 case "my_customers" -> "{\"customers\":[{\"name\":\"سارة\",\"phone\":\"0550000002\",\"need\":\"شقة للإيجار في النرجس بحدود 60 ألف\",\"since\":\"2027-01-01T08:00:00Z\"}],\"count\":1}";
                 case "find_listings" -> listings(args.path("words").asText(""));
                 case "set_listing_status" -> "{\"saved\":true,\"title\":\"العقار\",\"status\":\"" + args.path("status").asText() + "\"}";
-                case "set_price" -> "{\"saved\":true,\"title\":\"فيلا درج داخلي\",\"price_sar\":" + args.path("price").asLong() + "}";
-                case "add_listing" -> "{\"added\":true,\"title\":\"دور في الياسمين\",\"photos_added\":2,\"license_expiry\":\"2027-06-15\",\"public_page\":\"https://app.hidaaco.com/p/abc123xyz\"}";
+                case "set_price" -> args.path("price").asLong() % 1000 != 0 ? "{\"error\":\"السعر الجديد " + args.path("price").asLong() + " غريب. اسأله: متأكد من هذا السعر؟\"}" : "{\"saved\":true,\"title\":\"فيلا درج داخلي\",\"price_sar\":" + args.path("price").asLong() + "}";
+                case "add_listing" -> !args.path("ad_license").asText().replaceAll("\\D", "").matches("7\\d{9}") || args.path("license_expiry").asText("").isBlank()
+                        ? "{\"error\":\"رقم ترخيص الإعلان 10 أرقام يبدأ بـ7، ومعه تاريخ انتهائه\"}" : "{\"added\":true,\"title\":\"دور في الياسمين\",\"photos_added\":2,\"license_expiry\":\"2027-06-15\",\"public_page\":\"https://app.hidaaco.com/p/abc123xyz\"}";
                 case "add_photos" -> "{\"photos_added\":2}";
                 default -> "{\"saved\":true}";
             });

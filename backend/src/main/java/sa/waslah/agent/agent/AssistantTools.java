@@ -39,10 +39,10 @@ public final class AssistantTools {
                 AgentTools.tool(json, PRICE, "Change a listing's price.", """
                         {"type":"object","properties":{
                           "listing_id":{"type":"string","description":"An id returned by find_listings"},
-                          "price":{"type":"number","description":"SAR as a full number: مليون وثمانمية = 1800000"},
+                          "price":{"type":"number","description":"SAR as a full number. People leave out ألف: مليون وثمانمية = 1800000, مليون وثمانمية وخمسين = 1850000, ثمانمية وخمسين = 850000"},
                           "sure":{"type":"boolean","description":"true only after the tool said the price is far from the current one and the marketer confirmed it"}},
                          "required":["listing_id","price"]}"""),
-                AgentTools.tool(json, ADD, "Add a property to the office, with the photos sent in this chat. Call it once everything required is known; never invent a value.", """
+                AgentTools.tool(json, ADD, "Add a property to the office, with the photos sent in this chat. Call it only once every required value was given by the marketer; while the license number or its end date is missing, ask for them instead of calling it.", """
                         {"type":"object","properties":{
                           "property_type":{"type":"string","description":"فيلا، شقة، أرض، دور، عمارة، محل"},
                           "district":{"type":"string"},

@@ -21,6 +21,8 @@ const NAV: { href: string; label: string; icon: string; group: "work" | "setup" 
   { href: "/listings", label: "العقارات", icon: "building", group: "setup" },
   { href: "/marketers", label: "المسوقون", icon: "people", group: "setup" },
   { href: "/offers", label: "عروض الملاك", icon: "key", group: "work" },
+  { href: "/marketing", label: "التسويق", icon: "megaphone", group: "work" },
+  { href: "/partners", label: "التعاون", icon: "link", group: "work" },
   { href: "/rentals", label: "عقود الإيجار", icon: "contract", group: "work" },
   { href: "/commissions", label: "العمولات", icon: "percent", group: "work" },
   { href: "/knowledge", label: "معلومات للوكيل", icon: "book", group: "setup" },
@@ -80,7 +82,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SessionContext.Provider value={{ me, refresh }}>
       <Shell home={marketer ? "/inbox" : "/dashboard"} name={me.office.name} status={marketer ? { text: me.user.fullName, ok: true } : status} navLabel="أقسام البوابة"
-        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g && (!marketer || MARKETER_PAGES.includes(n.href))).map((n) => ({ ...n, current: path === n.href })))}
+        groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g && (!marketer || MARKETER_PAGES.includes(n.href))).map((n) => ({ ...n, current: path === n.href || path === `${n.href}/import` })))}
         notice={demoOn() ? <DemoGuide path={path} /> : undefined}
         foot={<>
           <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>الدعم</Link>

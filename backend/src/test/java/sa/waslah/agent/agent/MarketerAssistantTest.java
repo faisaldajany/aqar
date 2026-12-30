@@ -110,6 +110,13 @@ class MarketerAssistantTest extends IntegrationTest {
         says("خله 180 ألف");
         assertThat(told()).contains("error");
         assertThat(one("select price::bigint from listings where ad_license = '7100000001'", Long.class)).as("a slip of a zero").isEqualTo(1_800_000L);
+        // «sure» from the model for a price nobody asked about changes nothing; for the one asked about, it does.
+        ((ScriptedLlmClient) llm).thenCall("set_price", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"price\":190000,\"sure\":true}").thenText("متأكد؟");
+        says("خله 190 ألف");
+        assertThat(one("select price::bigint from listings where ad_license = '7100000001'", Long.class)).isEqualTo(1_800_000L);
+        ((ScriptedLlmClient) llm).thenCall("set_price", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"price\":190000,\"sure\":true}").thenText("تم، صار 190,000");
+        says("ايه متأكد");
+        assertThat(one("select price::bigint from listings where ad_license = '7100000001'", Long.class)).isEqualTo(190_000L);
 
         ((ScriptedLlmClient) llm).thenCall("set_listing_status", "{\"listing_id\":\"" + villa.toString().substring(0, 8) + "\",\"status\":\"SOLD\"}").thenText("مبروك، أغلقت الفيلا");
         says("الفيلا انباعت");
@@ -119,7 +126,7 @@ class MarketerAssistantTest extends IntegrationTest {
         says("وفيلا حطين بعد انباعت");
         assertThat(one("select status from listings where ad_license = '7100000002'", String.class)).as("another marketer's").isEqualTo("ACTIVE");
 
-        assertThat(one("select count(*) from office_alerts where kind = 'MARKETER_CHANGE'", Integer.class)).as("the office hears of both changes").isEqualTo(2);
+        assertThat(one("select count(*) from office_alerts where kind = 'MARKETER_CHANGE'", Integer.class)).as("the office hears of every change").isEqualTo(3);
         assertThat(one("select count(*) from agent_sessions", Integer.class)).as("none of the plan's conversations").isZero();
         assertThat(one("select origin from conversations", String.class)).isEqualTo("STAFF");
     }

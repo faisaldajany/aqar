@@ -6,6 +6,7 @@ import {
   ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
+import { growthRoutes, resetGrowth } from "./demo-growth";
 import { priceText } from "./price";
 
 /**
@@ -47,7 +48,7 @@ function build() {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
 
   const marketers: Marketer[] = [
-    { id: "m1", name: "خالد", waPhone: "966500000101", districts: ["النرجس", "القيروان", "العارض"], active: true },
+    { id: "m1", name: "خالد", waPhone: "966500000101", districts: ["النرجس", "القيروان", "العارض"], active: true, assistant: true },
     { id: "m2", name: "سارة", waPhone: "966500000102", districts: ["الياسمين", "الصحافة"], active: true },
     { id: "m3", name: "عبدالعزيز", waPhone: "966500000103", districts: ["الملقا", "حطين", "العليا"], active: true },
   ];
@@ -174,6 +175,9 @@ function build() {
     booking("b7", someone("شقة", "الصحافة"), "8", at(2, "17:15"), "CONFIRMED"), booking("b8", someone("شقة", "النرجس"), "5", at(3, "19:00"), "CONFIRMED"),
   ];
 
+  bookings[0].comingAt = iso(now - 2 * HOUR);
+  bookings[1].comingAt = iso(now - HOUR);
+  bookings[2].changeAskedAt = iso(now - 25 * MIN);
   bookings.push({ ...booking("b9", someone("فيلا", "الياسمين"), "4", at(-1, "18:00"), "DONE"), rating: 5, ratingNote: "العقار نفس الصور والمسوق محترم" },
     { ...booking("b10", someone("شقة", "الملقا"), "3", at(-1, "19:30"), "DONE"), rating: 2, ratingNote: "تأخر علي ربع ساعة" });
 
@@ -259,7 +263,7 @@ let D: ReturnType<typeof build> | null = null;
 const office = () => (D ??= build());
 
 /** Starts the office over, for a new visit. */
-export function resetDemo() { D = null; }
+export function resetDemo() { D = null; resetGrowth(); }
 
 function photosOf(l: Listing): { id: string; url: string }[] {
   const pictures = l.propertyType === "فيلا" ? [villa, front, gate, street] : [front, street, gate];
@@ -564,7 +568,7 @@ function raiseBid(id: string, amount: number): Listing {
 }
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
-const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS"];
+const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
@@ -862,11 +866,16 @@ function visibleChat(): Message[] {
   return Date.now() >= chatReady ? chat : chat.slice(0, chat.findLastIndex((m) => m.sender === "CUSTOMER") + 1);
 }
 
+const GROWTH = growthRoutes({
+  listings: () => office().listings, marketers: () => office().marketers, gaps: () => analytics(90).gaps, office: () => office().office, nextId: () => String(++office().next),
+  waiting: (type, purpose, district, price) => office().people.filter((c) => c.propertyType === type && c.purpose === purpose && c.districts === district && c.budgetMax * 1.1 >= price && c.stage !== "WON" && c.stage !== "LOST").length,
+});
+
 /** Answers one portal call from the sample office. Called by api() while the demo is on. */
 export async function demoAnswer(path: string, method: string, json: unknown, body: unknown): Promise<unknown> {
   const [route, query = ""] = path.split("?");
   await new Promise((r) => setTimeout(r, 90));
-  for (const [verb, pattern, answer] of ROUTES) {
+  for (const [verb, pattern, answer] of [...ROUTES, ...GROWTH]) {
     const m = verb === method ? route.match(pattern) : null;
     if (!m) continue;
     const out = answer({ id: decodeURIComponent(m[1] ?? ""), id2: decodeURIComponent(m[2] ?? ""), q: new URLSearchParams(query), b: (json ?? {}) as Body, form: body instanceof FormData ? body : null });

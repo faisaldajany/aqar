@@ -38,7 +38,7 @@ public class WaTemplates {
     public static final String COMING = "جاي", ANOTHER_TIME = "أبي وقت ثاني";
     /** Under the renewal question, a bid sent to the owner, and the question after a viewing. */
     public static final String RENEW = "أبي أجدد", LEAVE = "ما أبي أجدد", AGREE = "موافق", DISAGREE = "مو موافق", MY_PRICE = "يناسبني سعر ثاني",
-            WHY_PRICE = "السعر", WHY_PLACE = "الموقع", WHY_HOME = "العقار نفسه";
+            WHY_PRICE = "السعر", WHY_PLACE = "الموقع", WHY_HOME = "العقار نفسه", MY_DAY = "تفاصيل يومي";
 
     public enum Kind {
         HANDOFF("تنبيه المسوق", "hidaa_handoff_v1",
@@ -88,7 +88,11 @@ public class WaTemplates {
         /** To a customer who saw a property some days ago and went quiet. */
         WHY_NOT("سبب التوقف بعد المعاينة", "hidaa_why_not_v1",
                 "أهلاً {{1}}، عاينت {{2}} وودنا نعرف رأيك. وش أكثر شيء ما ناسبك فيه؟",
-                List.of("أبو فهد", "فيلا درج داخلي"), "UTILITY", WHY_PRICE, WHY_PLACE, WHY_HOME);
+                List.of("أبو فهد", "فيلا درج داخلي"), "UTILITY", WHY_PRICE, WHY_PLACE, WHY_HOME),
+        /** To a marketer in the morning: today's viewings and who is waiting for them. */
+        MARKETER_DAY("يوم المسوق", "hidaa_marketer_day_v1",
+                "صباح الخير {{1}}، يومك فيه {{2}}: {{3}}. وينتظرون ردك: {{4}} من العملاء.",
+                List.of("خالد", "معاينتان", "5:00 م فيلا في النرجس مع سعد، 7:00 م شقة في الملقا مع نورة", "2"), "UTILITY", MY_DAY);
 
         /** What the office calls it. */
         public final String label;
@@ -228,7 +232,7 @@ public class WaTemplates {
             case REMINDER -> props.agent().reminderTemplate();
             case FOLLOWUP -> props.agent().followUpTemplate();
             case REPORT -> report.template();
-            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL, OWNER_BID, WHY_NOT -> null; // only the office's own approved templates
+            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL, OWNER_BID, WHY_NOT, MARKETER_DAY -> null; // only the office's own approved templates
         };
         if (configured == null || configured.isBlank()) return Optional.empty();
         String lang = kind == Kind.REPORT ? report.templateLanguage() : props.agent().handoffTemplateLanguage();

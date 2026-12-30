@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.listing.Installments;
 
 /** The agent's tools, opened for one chat at a time. They run as the office, so they see only its data. */
 @Component
@@ -19,8 +21,10 @@ class AgentToolbox {
 
     private final JdbcClient jdbc;
     private final Map<String, AgentTool> tools;
+    private final Installments installments;
 
-    AgentToolbox(JdbcClient jdbc, List<AgentTool> tools) {
+    AgentToolbox(JdbcClient jdbc, List<AgentTool> tools, Installments installments) {
+        this.installments = installments;
         this.jdbc = jdbc;
         this.tools = tools.stream().collect(Collectors.toMap(AgentTool::name, Function.identity()));
     }
@@ -56,6 +60,11 @@ class AgentToolbox {
                 errors.add(detail.length() > 300 ? detail.substring(0, 300) : detail);
                 return AgentTool.error("tool failed");
             }
+        }
+
+        @Override
+        public Set<String> off() {
+            return installments.terms().isPresent() ? Set.of() : Set.of(INSTALLMENT);
         }
 
         @Override

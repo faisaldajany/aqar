@@ -221,6 +221,19 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
+    void aPhotoOfAnAdIsReadAndAnswered() throws Exception {
+        ((MockWhatsAppClient) whatsapp).mediaType("image/jpeg");
+        ((ScriptedLlmClient) llm).thenSee("{\"is_ad\":true,\"property_type\":\"فيلا\",\"district\":\"النرجس\",\"purpose\":\"SALE\",\"ad_license\":\"" + license + "\"}")
+                .thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
+        processor.process(envelope("""
+                "messages":[{"from":"%s","id":"wamid.p1","timestamp":"%d","type":"image","image":{"id":"MEDIA3","mime_type":"image/jpeg","caption":"موجودة؟"}}]"""
+                .formatted(customer, Instant.now().getEpochSecond())).getBytes(StandardCharsets.UTF_8));
+
+        assertThat(await(() -> lastSentText())).contains("كم ميزانيتك");
+        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("موجودة؟").contains("إعلان: فيلا للبيع في النرجس، ترخيص " + license);
+    }
+
+    @Test
     void aPropertyOwnerAnsweringTheirReportGoesToTheOffice() throws Exception {
         TenantContext.run(office, () -> {
             jdbc.sql("update listings set owner_name = 'أبو سعد', owner_phone = ?, owner_weekly = true").param(customer).update();

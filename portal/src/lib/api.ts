@@ -102,7 +102,14 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 
 /** What a plan adds (PlanLimits.Feature on the server). */
 export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
-  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT";
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT" | "MARKETER_DAY" | "INSTALLMENTS" | "DEPOSITS";
+
+export type Deposit = {
+  id: string; conversationId: string; customer?: string | null; listingId: string; listing: string; amount: number; holder: "OWNER" | "OFFICE"; dueOn: string;
+  status: "ASKED" | "PAID" | "DONE" | "RETURNED" | "CANCELLED"; createdAt: string;
+};
+/** What the office's estimates of an instalment are based on; null when it gives none. */
+export type InstallmentTerms = { terms: { rate: number; years: number; down: number } | null; example: string | null };
 
 export type Me = {
   /** What the office may use now; during the trial, everything. */

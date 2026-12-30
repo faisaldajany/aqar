@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/MessageBody";
-import { useOwner } from "../session";
+import { useHas, useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { usePoll } from "@/lib/usePoll";
@@ -150,6 +151,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [pick, setPick] = useState("");
   const [erase, setErase] = useState(false);
+  const deposits = useHas("DEPOSITS");
   const load = useCallback(() => api<ConversationDetails>(`/conversations/${id}/details`).then(setD).catch(() => undefined), [id]);
   useEffect(() => { void load(); }, [load]);
   usePoll(load, 10000);
@@ -205,6 +207,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           <button className="btn" disabled={!pick} onClick={assign}>حول</button>
         </div>
       </div>
+      {deposits && <Link className="btn" href={`/commissions?deposit=${id}`}>سجل عربون</Link>}
       <div>
         <h3>بيانات العميل</h3>
         {!erase ? <button className="btn" onClick={() => setErase(true)}>حذف بيانات العميل بطلبه</button> : (

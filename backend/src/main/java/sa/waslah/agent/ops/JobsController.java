@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.BillingJobs;
 import sa.waslah.agent.booking.BookingJobs;
+import sa.waslah.agent.booking.MarketerDay;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.conversation.Unanswered;
 import sa.waslah.agent.customers.CustomerOutreach;
+import sa.waslah.agent.customers.Deposits;
 import sa.waslah.agent.customers.HandoffRouting;
 import sa.waslah.agent.listing.LicenseGuardJob;
 import sa.waslah.agent.listing.PropertyOffers;
@@ -51,6 +53,8 @@ public class JobsController {
     private final PropertyOffers offers;
     private final Rentals rentals;
     private final WeeklyRecap recap;
+    private final MarketerDay marketerDay;
+    private final Deposits deposits;
     private final Unanswered missed;
     private final String token;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
@@ -60,10 +64,12 @@ public class JobsController {
                           CustomerOutreach outreach,
                           HandoffRouting routing,
                           OwnerReports ownerReports, PropertyOffers offers,
-                          Rentals rentals, WeeklyRecap recap,
+                          Rentals rentals, WeeklyRecap recap, MarketerDay marketerDay, Deposits deposits,
                           Unanswered missed,
                           @Value("${waslah.jobs.token:}") String token) {
         this.missed = missed;
+        this.marketerDay = marketerDay;
+        this.deposits = deposits;
         this.ownerReports = ownerReports;
         this.offers = offers;
         this.rentals = rentals;
@@ -109,6 +115,8 @@ public class JobsController {
                 outreach.hourly();                       // new listings to waiting customers too
                 ownerReports.hourly();                   // Sundays: weekly reports to property owners
                 rentals.hourly();                        // rent contracts about to end
+                marketerDay.hourly();                    // mornings: each marketer's viewings
+                deposits.hourly();                       // deposits past their day
                 recap.hourly();                          // Sundays: the week's email to the office
             }
             case "license-guard" -> licenses.daily();    // 06:00 Riyadh

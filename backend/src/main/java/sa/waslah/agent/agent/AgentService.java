@@ -36,6 +36,7 @@ public class AgentService {
     private final ChatHistory history;
     private final List<BeforeTheAgent> before;
     private final VoiceNotes voiceNotes;
+    private final SharedAds sharedAds;
     private final AgentBriefing briefing;
     private final AgentBrain brain;
     private final AgentToolbox toolbox;
@@ -46,7 +47,7 @@ public class AgentService {
 
     public AgentService(WaslahProperties props, ChatTurns turns, ConversationStore conversations,
                         Subscription subscription, ChatHistory history, List<BeforeTheAgent> before,
-                        VoiceNotes voiceNotes, AgentBriefing briefing, AgentBrain brain, AgentToolbox toolbox,
+                        VoiceNotes voiceNotes, SharedAds sharedAds, AgentBriefing briefing, AgentBrain brain, AgentToolbox toolbox,
                         AgentVoice voice, AgentRuns runs, ReplyLimits limits, OfficeAlerts alerts) {
         this.props = props;
         this.turns = turns;
@@ -55,6 +56,7 @@ public class AgentService {
         this.history = history;
         this.before = before;
         this.voiceNotes = voiceNotes;
+        this.sharedAds = sharedAds;
         this.briefing = briefing;
         this.brain = brain;
         this.toolbox = toolbox;
@@ -94,7 +96,7 @@ public class AgentService {
         for (BeforeTheAgent b : before) if (b.settles(in)) return;
         Llm.Usage heard = voiceNotes.writeOut(in);
         if (in.message().unheard()) askToRepeat(in, heard);
-        else reply(in, heard);
+        else reply(in, heard.plus(sharedAds.writeOut(in)));
     }
 
     /** Trial over, subscription lapsed or office suspended: the customer's message stays in the inbox. */

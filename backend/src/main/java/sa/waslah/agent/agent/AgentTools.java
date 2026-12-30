@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
+import java.util.Set;
 import sa.waslah.agent.llm.Llm;
 
 /**
@@ -21,6 +22,7 @@ public interface AgentTools {
     String SEND_CARD = "send_listing_card";
     String OFFER = "save_property_offer";
     String BID = "place_bid";
+    String INSTALLMENT = "estimate_installment";
 
     /** Executes one tool call and returns a JSON object for the model. Never throws for bad input. */
     JsonNode call(String name, JsonNode args);
@@ -30,6 +32,11 @@ public interface AgentTools {
 
     /** True once this run handed the conversation to a human. */
     boolean handedOff();
+
+    /** Tools this office does not use: the model is not told of them. */
+    default Set<String> off() {
+        return Set.of();
+    }
 
     static List<Llm.Tool> specs(ObjectMapper json) {
         return List.of(
@@ -49,7 +56,7 @@ public interface AgentTools {
                           "min_price":{"type":"number","description":"Minimum price in SAR, only when the customer gave a range (بين 40 و 60 ألف)."},
                           "min_rooms":{"type":"integer","description":"Minimum bedrooms"},
                           "min_area_sqm":{"type":"number","description":"Minimum area in square metres"},
-                          "ad_license":{"type":"string","description":"The ad license number (10 digits starting with 7) when the customer wrote one. Finds that exact listing; send nothing else with it."}}}"""),
+                          "ad_license":{"type":"string","description":"The ad license number (10 digits starting with 7) when the customer wrote one. Finds that exact listing. license_found says whether it is one of the office's; if not, the results are what matches the rest of the search."}}}"""),
                 tool(json, SAVE_LEAD,
                         "Save what you learned about the customer's need. Call it whenever you learn something new; send only known fields.",
                         """
@@ -119,6 +126,15 @@ public interface AgentTools {
                           "listing_id":{"type":"string","description":"An id returned by search_listings"},
                           "amount":{"type":"number","description":"The bid in SAR as a full number: مليون وتسعمية = 1900000"}},
                          "required":["listing_id","amount"]}"""),
+                tool(json, INSTALLMENT,
+                        "About how much a month a listing for SALE would cost with bank financing, on the office's own assumptions. Call it when the customer asks "
+                                + "about the monthly instalment (كم القسط؟). It is an estimate, not an offer.",
+                        """
+                        {"type":"object","properties":{
+                          "listing_id":{"type":"string","description":"An id returned by search_listings"},
+                          "down_payment":{"type":"number","description":"What they said they can pay first, in SAR. Omit when they did not say."},
+                          "years":{"type":"integer","description":"The years they asked for. Omit when they did not say."}},
+                         "required":["listing_id"]}"""),
                 tool(json, HANDOFF,
                         "Hand the conversation to a human marketer. Use for price negotiation (a bid on a BID listing is not one: use place_bid), discounts, payment plans, contracts, "
                                 + "legal or financing questions, complaints, anything you cannot answer from the tools, "

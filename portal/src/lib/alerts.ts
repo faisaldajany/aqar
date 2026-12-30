@@ -16,6 +16,7 @@ const PLACES: Record<string, { label: string; href: (subject: string) => string;
   OWNER_BID: { label: "السومات", href: () => "/listings" },
   BID_NOT_TOLD: { label: "المحادثة", href: (id) => `/inbox?c=${id}`, needsSubject: true },
   PRICE_HIGH: { label: "العقارات", href: () => "/listings" },
+  DEPOSIT_LATE: { label: "العربون", href: () => "/commissions" },
   TENANT_LEAVING: { label: "جهز الإعلان", href: (id) => `/listings?rental=${id}`, needsSubject: true },
   PROPERTY_OFFER: { label: "عروض الملاك", href: () => "/offers" },
   VIEWING_CANCELLED: { label: "المواعيد", href: () => "/bookings" },

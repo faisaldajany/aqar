@@ -86,7 +86,10 @@ public class PlanLimits {
         PARTNERS(Plan.GROWTH, "التعاون بين المكاتب"),
         // Suggested inside the portal, where they would help; not in the packages' lists.
         OWNER_BIDS(Plan.GROWTH, "رد المالك على السوم من واتساب"),
-        WHY_NOT(Plan.GROWTH, "أسباب العملاء بعد المعاينة");
+        WHY_NOT(Plan.GROWTH, "أسباب العملاء بعد المعاينة"),
+        MARKETER_DAY(Plan.GROWTH, "يوم المسوق على واتساب"),
+        INSTALLMENTS(Plan.GROWTH, "القسط التقريبي"),
+        DEPOSITS(Plan.GROWTH, "العربون");
 
         public final Plan from;
         public final String arabicName;

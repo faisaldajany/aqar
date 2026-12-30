@@ -3,7 +3,7 @@ import gate from "@/assets/demo-gate.jpg";
 import street from "@/assets/demo-street.jpg";
 import { PICTURES, type PropertyType } from "@/lib/property-pictures";
 import {
-  ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
+  ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Deposit, type InstallmentTerms, type Booking, type BookingSettings, type Conversation, type Handoff,
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
 import { growthRoutes, resetGrowth } from "./demo-growth";
@@ -239,6 +239,10 @@ function build() {
       { id: "r3", title: "مكتب في العليا", tenantName: "شركة رواد", tenantPhone: "966500000504", ownerName: "أبو ريان", ownerPhone: "966500000505", endsOn: riyadhDate(now + 214 * DAY), annualRent: 120_000, remindDays: 90,
         tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
     ] as Rental[],
+    day: true, terms: { rate: 5, years: 25, down: 10 } as InstallmentTerms["terms"],
+    deposits: [
+      { id: "d1", conversationId: buyers[0].conversationId, customer: buyers[0].name, listingId: "3", listing: "شقة بمدخل خاص في الملقا", amount: 30_000, holder: "OWNER", dueOn: riyadhDate(now + 3 * DAY), status: "ASKED", createdAt: iso(now - DAY) },
+    ] as Deposit[],
     missedCalls: true, recap: true, officePercent: 2.5, shares: { m1: 40, m2: 40, m3: 35 } as Record<string, number | null>,
     edits: new Map<string, { marketerId: string | null; commission: number | null; share: number | null; paid: boolean }>(),
     owners: new Map<string, { name: string | null; phone: string | null; weekly: boolean; bids?: boolean; reasons?: boolean; last: ListingOwner["last"] }>([
@@ -572,7 +576,7 @@ function raiseBid(id: string, amount: number): Listing {
 }
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
-const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT"];
+const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT", "MARKETER_DAY", "INSTALLMENTS", "DEPOSITS"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
@@ -690,6 +694,27 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   }))],
   ["POST", /^\/listings\/([^/]+)\/owner\/link$/, () => ({ url: `${window.location.origin}/o/demo`, lastViewedAt: iso(Date.now() - 5 * HOUR) })],
   ["GET", /^\/listings\/why-not$/, () => ({ "1": { answers: 8, price: 5, place: 2, home: 1 } })],
+  ["GET", /^\/marketers\/day$/, () => ({ on: office().day })],
+  ["PUT", /^\/marketers\/day$/, ({ b }) => ({ on: (office().day = b.on === true) })],
+  ["GET", /^\/installments$/, () => installments()],
+  ["PUT", /^\/installments$/, ({ b }) => { office().terms = b as { rate: number; years: number; down: number }; return installments(); }],
+  ["DELETE", /^\/installments$/, () => { office().terms = null; return installments(); }],
+  ["GET", /^\/deposits$/, () => office().deposits],
+  ["POST", /^\/deposits$/, ({ b }) => {
+    const d = office(), l = listing(str(b.listingId));
+    if (Number(b.amount) > l.price * 0.05) throw new ApiError(400, "over_limit", `نظام الوساطة يحدد العربون بـ5% من قيمة الصفقة، وهي هنا ${f(l.price * 0.05)} ريال`);
+    if (d.deposits.some((x) => x.listingId === l.id && (x.status === "ASKED" || x.status === "PAID"))) throw new ApiError(409, "has_deposit", "على هذا العقار عربون قائم");
+    d.deposits.unshift({ id: `d${++d.next}`, conversationId: str(b.conversationId), customer: person(str(b.conversationId)).name, listingId: l.id, listing: `${l.title} في ${l.district}`, amount: Number(b.amount),
+      holder: b.holder as Deposit["holder"], dueOn: str(b.dueOn), status: "ASKED", createdAt: iso(Date.now()) });
+    return { told: true, deposits: d.deposits };
+  }],
+  ["POST", /^\/deposits\/([^/]+)\/paid$/, ({ id }) => { const d = office(), x = found(d.deposits.find((y) => y.id === id)); x.status = "PAID"; listing(x.listingId).status = "HIDDEN"; return { told: true, deposits: d.deposits }; }],
+  ["POST", /^\/deposits\/([^/]+)\/close$/, ({ id, b }) => {
+    const d = office(), x = found(d.deposits.find((y) => y.id === id));
+    if (x.status === "PAID") listing(x.listingId).status = b.end === "DONE" ? "SOLD" : "ACTIVE";
+    x.status = b.end as Deposit["status"];
+    return { deposits: d.deposits };
+  }],
   ["GET", /^\/upgrade-signal$/, () => ({ kind: null })],
   ["GET", /^\/recap$/, () => recap()],
   ["PUT", /^\/recap$/, ({ b }) => { office().recap = b.enabled === true; return recap(); }],
@@ -859,6 +884,13 @@ function commissions(month: string | null): CommissionMonth {
   };
 }
 
+function installments(): InstallmentTerms {
+  const t = office().terms;
+  if (!t) return { terms: null, example: null };
+  const down = 10_000 * t.down, r = t.rate / 1200, monthly = Math.round(((1_000_000 - down) * r) / (1 - (1 + r) ** (-12 * t.years)) / 10) * 10;
+  return { terms: t, example: `عقار بـ1,000,000 ريال: دفعة أولى ${f(down)} ريال وقسط شهري تقريبا ${f(monthly)} ريال` };
+}
+
 function ownerOf(id: string): ListingOwner {
   const o = office().owners.get(id) ?? { name: null, phone: null, weekly: false, last: null }, l = listing(id);
   const n = office().people.filter((c) => c.propertyType === l.propertyType && c.districts === l.district && Date.now() - new Date(c.createdAt).getTime() < 7 * DAY).length;
@@ -867,7 +899,7 @@ function ownerOf(id: string): ListingOwner {
 }
 
 function templates() {
-  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
+  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT", "MARKETER_DAY"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
 }
 
 /** The visitor's chat, without the reply still being "typed". */

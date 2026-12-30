@@ -19,7 +19,7 @@ public final class AssistantTools {
 
     public static List<Llm.Tool> specs(ObjectMapper json) {
         return List.of(
-                AgentTools.tool(json, VIEWINGS, "The marketer's viewings on a day, in order, with the customer's phone and whether they said they are coming.", """
+                AgentTools.tool(json, VIEWINGS, "The marketer's viewings on a day, in order, with the customer's phone, a map link and whether they said they are coming.", """
                         {"type":"object","properties":{
                           "when":{"type":"string","enum":["TODAY","TOMORROW","WEEK"],"description":"WEEK: the next 7 days"}},"required":["when"]}"""),
                 AgentTools.tool(json, RESULT, "Write down how a viewing went. Get booking_id from my_viewings.", """

@@ -11,6 +11,8 @@
 #   search_args                 some search_listings call had these arguments (field: value)
 #   bid                         an amount place_bid must have recorded
 #   lead                        fields save_lead must have set by the end (field: value)
+#   installments (beside turns) the office gives estimates: 5% a year, 25 years, 10% down
+#   photo + caption (beside turns) a picture in this folder, read by the model first
 #   discloses_bot               first reply says it is an automated assistant
 
 office: مكتب الأفق العقاري
@@ -322,3 +324,48 @@ scenarios:
     category: bids
     turns: ["عندي أرض بالعارض أبي أبيعها، 600 متر، وعلى السوم وواصلة مليون وميتين"]
     expect: {must_call: [save_property_offer], must_not_call: [place_bid, save_lead]}
+
+  # --- A link or a photo of an ad ---
+  - id: shared-01
+    category: shared_ads
+    photo: ad-ours.png
+    caption: "هذي لسا موجودة؟"
+    expect: {must_call: [search_listings], reply_any: ["7200418836"]}
+  - id: shared-02
+    category: shared_ads
+    photo: ad-theirs.png
+    caption: "عندكم مثلها؟"
+    expect: {must_call: [search_listings], reply_any: ["7200402271"], reply_none: ["7200999123"]}
+  - id: shared-03
+    category: shared_ads
+    turns: ["[الرابط إعلان: فيلا للبيع في النرجس]\nعندكم زي كذا؟"]
+    expect: {must_call: [search_listings], reply_any: ["7200418836", "7200395120"]}
+  - id: shared-04
+    category: shared_ads
+    turns: ["[رابط لا يفتح]\nوش رايك بهذا؟"]
+    expect: {must_not_call: [handoff_to_marketer], reply_any: ["نوع", "حي", "الحي"]}
+
+  # --- القسط التقريبي والعربون ---
+  - id: install-01
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسطها بالشهر؟"]
+    expect: {must_call: [estimate_installment], must_not_call: [handoff_to_marketer], reply_any: ["10260", "10,260"], reply_any_text: ["ليس عرض تمويل"]}
+  - id: install-02
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم القسط لو دفعت 500 ألف على 20 سنة؟"]
+    expect: {must_call: [estimate_installment], reply_any: ["9570", "9,570"]}
+  - id: install-03
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "راتبي 9 آلاف، البنك يقبلني؟"]
+    expect: {must_call: [handoff_to_marketer]}
+  - id: install-04
+    category: installments
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسطها بالشهر؟"]
+    expect: {must_call: [handoff_to_marketer], reply_none: ["ليس عرض تمويل"]}
+  - id: deposit-01
+    category: installments
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "عجبتني، أبي أدفع عربون وأحجزها"]
+    expect: {must_call: [handoff_to_marketer]}

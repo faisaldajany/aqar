@@ -62,7 +62,7 @@ public final class ReplyGuard {
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
     private static final Pattern LEAKED_TOOL_SYNTAX = Pattern.compile(
-            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|save_property_offer|place_bid|price_type|handoff_to_marketer",
+            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|save_property_offer|place_bid|estimate_installment|license_found|price_type|handoff_to_marketer",
             Pattern.CASE_INSENSITIVE);
     /** The model's own notes about the conversation ("المستخدم طلب… الرد:") must never reach a customer. */
     private static final Pattern LEAKED_REASONING = Pattern.compile(
@@ -188,6 +188,33 @@ public final class ReplyGuard {
     static String haggling(String customer, String reply) {
         return customer != null && reply != null && HAGGLE.matcher(withoutMarks(customer)).find()
                 && !SAYS_PRICE_TYPE.matcher(withoutMarks(reply)).find() ? MUST_NEGOTIATE : null;
+    }
+
+    private static final Pattern INSTALMENT_AMOUNT = Pattern.compile("(قسط|[أا]قساط|instal+ment|per month)[^\\n]{0,60}?\\d{1,3}([,٬]\\d{3}|\\d)", Pattern.CASE_INSENSITIVE);
+    static final String MUST_ESTIMATE = "تنبيه داخلي لا يراه العميل: ذكرت مبلغ قسط لم تحسبه الأداة. استدعِ estimate_installment بمعرّف العقار الآن ثم أعد كتابة ردك من نتيجتها فقط.";
+    static final String NO_ESTIMATE = "تنبيه داخلي لا يراه العميل: ذكرت مبلغ قسط، والمكتب لا يعطي تقديرات. احذفه واستدعِ handoff_to_marketer ثم أعد كتابة ردك.";
+
+    /** An instalment the tool did not work out must not reach a customer. */
+    static String instalment(String reply, Set<String> toolsCalled, boolean estimates) {
+        if (reply == null || toolsCalled.contains(AgentTools.INSTALLMENT) || !INSTALMENT_AMOUNT.matcher(normalizeDigits(withoutMarks(reply))).find()) return null;
+        return estimates ? MUST_ESTIMATE : NO_ESTIMATE;
+    }
+
+    private static final Pattern DEPOSIT = Pattern.compile("عربون");
+    private static final Pattern LEGAL = Pattern.compile("قانوني|قانونا|(موثق|توثيق|يتوثق|توثقون)[^\\n]{0,25}(عقد|[إا]يجار)|(عقد|العقد)[^\\n]{0,25}(موثق|يتوثق|توثيق)");
+    private static final Pattern WANTS_VIEWING = Pattern.compile("([أا]عاين|معاين[ةه]|[أا]شوف(ها|ه)?)[^\\n]{0,40}(مع (ال)?مسو+ق|لحالي|بنفسي|ذاتي)");
+    static final String ASK_OFFICE = "تنبيه داخلي لا يراه العميل: سؤال العميل عن العربون أو العقد أو القانون، وجوابه عند المكتب. إذا كان جوابه مكتوبا في «معلومات من المكتب» "
+            + "فأجبه منها، وإلا فاستدعِ handoff_to_marketer الآن ثم أعد كتابة ردك وأخبره أن المسوّق يتواصل معه.";
+    static final String GIVE_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة وحدد نوعها، فلا تسأله إن كان يريدها. إذا كان عقار واحد يناسب طلبه فاستدعِ get_viewing_slots "
+            + "بمعرّفه الآن واعرض عليه المواعيد. وإذا أكثر من واحد فاسأله أيها يقصد.";
+
+    /** Said to the model once when it passed over what the customer asked for; it may still answer as it did. */
+    static String nudge(String customer, Set<String> toolsCalled) {
+        if (customer == null) return null;
+        String c = withoutMarks(customer);
+        if (DEPOSIT.matcher(c).find() || LEGAL.matcher(c).find()) return ASK_OFFICE;
+        boolean gaveTimes = toolsCalled.contains(AgentTools.GET_SLOTS) || toolsCalled.contains(AgentTools.BOOK) || toolsCalled.contains(AgentTools.CANCEL);
+        return !gaveTimes && toolsCalled.contains(AgentTools.SEARCH) && WANTS_VIEWING.matcher(c).find() ? GIVE_TIMES : null;
     }
 
     private static String withoutMarks(String s) {

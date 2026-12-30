@@ -71,7 +71,26 @@ public class ScriptedLlmClient implements Llm.Client {
         return new Llm.Transcript(next, Llm.Usage.NONE);
     }
 
+    private final Deque<JsonNode> sights = new ArrayDeque<>();
+
+    public synchronized ScriptedLlmClient thenSee(String json) {
+        try {
+            sights.add(new ObjectMapper().readTree(json));
+        } catch (Exception e) {
+            throw new IllegalArgumentException(e);
+        }
+        return this;
+    }
+
+    @Override
+    public synchronized Llm.Seen look(byte[] image, String mimeType, String instruction, ObjectNode schema) {
+        JsonNode next = sights.poll();
+        if (next == null) throw new Llm.LlmException("No scripted photo queued");
+        return new Llm.Seen(next, Llm.Usage.NONE);
+    }
+
     public synchronized void reset() {
+        sights.clear();
         transcripts.clear();
         meanwhile = null;
         queue.clear();

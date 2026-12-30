@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, type DailyReportRow, type OfficeSettings } from "@/lib/api";
+import { Installments } from "./Installments";
 import { Status, type Tone } from "@/components/Status";
 
 const FAL: Record<OfficeSettings["falStatus"], [string, Tone]> = {
@@ -70,6 +71,7 @@ export default function SettingsPage() {
           {error && <span className="err">{error}</span>}
         </div>
       </form>
+      <Installments />
       {recap !== null && (
         <div className="card">
           <label className="check"><input type="checkbox" checked={recap}

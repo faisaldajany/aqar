@@ -32,8 +32,10 @@ import sa.waslah.agent.agent.AgentPrompt;
 import sa.waslah.agent.agent.AgentTools;
 import sa.waslah.agent.agent.ReplyGuard;
 import sa.waslah.agent.agent.SearchPlan;
+import sa.waslah.agent.agent.SharedAds;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.Bids;
+import sa.waslah.agent.listing.Installments;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
@@ -95,16 +97,25 @@ class AgentEval {
             ran++;
             String category = (String) sc.get("category");
             Map<String, Object> expect = (Map<String, Object>) sc.getOrDefault("expect", Map.of());
-            FixtureTools tools = new FixtureTools(fixture);
+            FixtureTools tools = new FixtureTools(fixture, Boolean.TRUE.equals(sc.get("installments")));
             List<Llm.Turn> history = new ArrayList<>();
             Set<String> prior = new HashSet<>();
             List<String> replies = new ArrayList<>();
             List<String> failures = new ArrayList<>();
             ArrayNode transcript = JSON.createArrayNode();
 
-            for (String customer : (List<String>) sc.get("turns")) {
+            List<String> said = new ArrayList<>((List<String>) sc.getOrDefault("turns", List.of()));
+            if (sc.get("photo") != null) {
+                // Read by the real model, as SharedAds does it.
+                try (InputStream photo = getClass().getResourceAsStream("/evals/" + sc.get("photo"))) {
+                    Llm.Seen seen = brain.look(photo.readAllBytes(), "image/png", SharedAds.LOOK, SharedAds.schema(JSON));
+                    String ad = SharedAds.describe(seen.fields());
+                    said.add(0, "[image]" + (ad == null ? "" : " إعلان: " + ad) + "\n" + sc.get("caption"));
+                }
+            }
+            for (String customer : said) {
                 history.add(new Llm.UserText(customer));
-                AgentBrain.Outcome out = brain.respond(system, history, tools, prior);
+                AgentBrain.Outcome out = brain.respond(tools.installments ? system + AgentPrompt.INSTALLMENTS : system, history, tools, prior);
                 history.add(new Llm.ModelText(out.reply()));
                 prior.addAll(ReplyGuard.licensesIn(out.reply()));
                 replies.add(out.reply());
@@ -252,8 +263,16 @@ class AgentEval {
         final List<BigDecimal> bids = new ArrayList<>();
         boolean handedOff;
 
-        FixtureTools(List<Listing> listings) {
+        final boolean installments;
+
+        FixtureTools(List<Listing> listings, boolean installments) {
+            this.installments = installments;
             this.listings = listings;
+        }
+
+        @Override
+        public Set<String> off() {
+            return installments ? Set.of() : Set.of(INSTALLMENT);
         }
 
         /** Type, or for a multi-word type ("فيلا دوبلكس") type plus title, as in ListingStore.search. */
@@ -284,9 +303,13 @@ class AgentEval {
             switch (name) {
                 case SEARCH -> {
                     searchArgs.add(a);
-                    SearchPlan.Result<Listing> result = SearchPlan.run(SearchPlan.Request.from(a), this::search);
+                    String license = a.path("ad_license").asText("").replaceAll("\\D", "");
+                    List<Listing> exact = listings.stream().filter(l -> l.license().equals(license) && !l.expiry().isBefore(LocalDate.now())).toList();
+                    SearchPlan.Result<Listing> result = exact.isEmpty() ? SearchPlan.run(SearchPlan.Request.from(a), this::search)
+                            : new SearchPlan.Result<>(SearchPlan.Match.EXACT, exact, null, null);
                     List<Listing> hits = result.listings();
                     ObjectNode out = JSON.createObjectNode().put("count", hits.size()).put("match", result.match().name());
+                    if (!license.isEmpty()) out.put("license_found", !exact.isEmpty());
                     if (result.area() != null) out.put("area", result.area().arabicName);
                     ArrayNode arr = out.putArray("listings");
                     for (Listing l : hits) {
@@ -354,6 +377,12 @@ class AgentEval {
                             : Bids.judge(amount, l.price());
                     if (o == Bids.Outcome.PLACED) bids.add(amount);
                     return Bids.forAgent(JSON, new Bids.Placed(o, type, l.price()));
+                }
+                case INSTALLMENT -> {
+                    Listing l = listings.stream().filter(x -> x.id().equals(a.path("listing_id").asText())).findFirst().orElse(null);
+                    if (l == null || !"SALE".equals(l.purpose())) return JSON.createObjectNode().put("error", "listing not for sale");
+                    int years = a.path("years").asInt(0);
+                    return Installments.forAgent(JSON, Installments.estimate(l.price(), new Installments.Terms(new BigDecimal("5"), 25, 10), num(a, "down_payment"), years > 0 ? years : null));
                 }
                 case HANDOFF -> {
                     handedOff = true;

@@ -33,6 +33,7 @@ class SearchTool implements AgentTool {
                 ? new SearchPlan.Result<>(SearchPlan.Match.EXACT, List.of(exact.get()), null, null) : SearchPlan.run(SearchPlan.Request.from(a.json()), listings::search);
         List<ListingStore.Listing> found = result.listings();
         ObjectNode out = AgentTool.result().put("count", found.size()).put("match", result.match().name());
+        if (license != null) out.put("license_found", exact.isPresent());
         if (result.area() != null) out.put("area", result.area().arabicName);
         ArrayNode arr = out.putArray("listings");
         for (ListingStore.Listing l : found) {

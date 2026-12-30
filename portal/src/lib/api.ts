@@ -55,6 +55,9 @@ export function saudiMobile(raw: string): string | null {
   return /^9665\d{8}$/.test(d) ? d : null;
 }
 
+/** A stored Saudi mobile the way people write it: 0551234567. Any other number with its +. */
+export const phoneAr = (waId: string) => (/^9665\d{8}$/.test(waId) ? `0${waId.slice(3)}` : `+${waId}`);
+
 /** Calls the Spring API through the same-origin /api proxy; the session cookie rides along. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};

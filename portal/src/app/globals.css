@@ -477,10 +477,15 @@ details > summary + div { margin-top: 12px; }
 .bid { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pricedrop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .offer { display: flex; flex-direction: column; gap: 10px; }
-.loginform { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
-.loginform > bdi { align-self: flex-start; }
-.fit tr:has(.loginform, .assistant) td { vertical-align: middle; }
-@container (min-width: 841px) { .fit tr:has(.loginform, .assistant) td > .rowbtns { grid-auto-columns: 128px; } }
+/* Marketers: a line each, one button of one size. What can be done with one opens under the table, a line for each thing. */
+.fit .person td { vertical-align: middle; } .fit .person[aria-current] { background: var(--accent-soft); }
+.fit .person td > .btn { width: 104px; }
+@container (min-width: 841px) { .fit .person td:has(> .btn) { width: 1%; } }
+.manage { display: flex; flex-direction: column; }
+.manage > :is(div, form) { display: grid; grid-template-columns: 130px minmax(0, 340px) 150px 150px; gap: 8px 12px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
+.manage > :is(div, form) > :is(span, label:first-child) { color: var(--muted); font-size: .92rem; }
+.manage > div > .btn { justify-self: start; min-width: 150px; } .manage .err { grid-column: 2 / -1; margin: 0; }
+@media (max-width: 860px) { .manage > :is(div, form) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .manage > form > :is(label, input, .err) { grid-column: 1 / -1; } .manage > form > .btn:last-of-type:nth-of-type(1) { grid-column: 1 / -1; } .manage > div > .btn { justify-self: stretch; min-width: 0; } }
 .addrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
 @media (max-width: 760px) { .addrow { grid-template-columns: minmax(0, 1fr); } }
 .ownerreport { margin: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -587,7 +592,7 @@ html:has(#home) { scroll-behavior: smooth; }
   .wide td { position: relative; min-height: 1.7em; padding: 4px 0; padding-inline-start: 7.6rem; border: 0; text-align: start; }
   .wide td::before { content: var(--label, ""); position: absolute; inset-inline-start: 0; width: 7rem; color: var(--muted); font: 400 .82rem/1.8 var(--f-body); }
   .wide td:is(:first-child, [colspan], :has(> :is(.rowbtns, .btn))) { padding-inline-start: 0; } .wide td:is(:first-child, [colspan], :has(> :is(.rowbtns, .btn)))::before { content: none; }
-  .wide td:first-child { font-weight: 700; } .wide td.mono { direction: rtl; } .wide .loginform { min-width: 0; }
+  .wide td:first-child { font-weight: 700; } .wide td.mono { direction: rtl; } 
   .wide td:empty { display: none; } .wide :is(.rowbtns, td > select, td > .btn) { display: grid; width: 100% !important; } .wide :is(.bids, .bid) { align-items: stretch; }
 }
 @container (max-width: 480px) {
@@ -596,7 +601,7 @@ html:has(#home) { scroll-behavior: smooth; }
   .slim td { position: relative; min-height: 1.7em; padding: 4px 0; padding-inline-start: 7.6rem; border: 0; text-align: start; }
   .slim td::before { content: var(--label, ""); position: absolute; inset-inline-start: 0; width: 7rem; color: var(--muted); font: 400 .82rem/1.8 var(--f-body); }
   .slim td:is(:first-child, [colspan], :has(> :is(.rowbtns, .btn))) { padding-inline-start: 0; } .slim td:is(:first-child, [colspan], :has(> :is(.rowbtns, .btn)))::before { content: none; }
-  .slim td:first-child { font-weight: 700; } .slim td.mono { direction: rtl; } .slim .loginform { min-width: 0; }
+  .slim td:first-child { font-weight: 700; } .slim td.mono { direction: rtl; } 
   .slim td:empty { display: none; } .slim :is(.rowbtns, td > select, td > .btn) { display: grid; width: 100% !important; } .slim :is(.bids, .bid) { align-items: stretch; }
 }
 
@@ -605,7 +610,6 @@ html:has(#home) { scroll-behavior: smooth; }
 @container (max-width: 840px) { .wide tr[data-open="false"] > td:nth-child(n+5):not(.morecell, :has(> :is(.rowbtns, .btn))) { display: none; } .wide .morecell { display: block; } }
 @container (max-width: 480px) { .slim tr[data-open="false"] > td:nth-child(n+5):not(.morecell, :has(> :is(.rowbtns, .btn))) { display: none; } .slim .morecell { display: block; } }
 :is(.wide, .slim) .morecell { padding-inline-start: 0 !important; } :is(.wide, .slim) .morecell::before { content: none !important; }
-@container (max-width: 480px) { .loginform .rowbtns { grid-auto-flow: row; } }
 .btn.more { align-self: center; margin: 10px auto 0; display: flex; }
 /* Fields and their button on one line, the button level with the fields. */
 .adform { display: grid; grid-template-columns: 2fr 1.4fr 1fr auto; gap: 12px; align-items: end; }

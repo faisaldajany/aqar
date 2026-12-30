@@ -3,9 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
-import { api, ApiError, saudiMobile, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
+import { api, ApiError, phoneAr, saudiMobile, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
 import { Sure } from "@/components/Sure";
 import { Table } from "@/components/Table";
+
+/** On a phone the panel opens below the screen. */
+const intoView = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
@@ -13,7 +16,7 @@ export default function MarketersPage() {
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [logins, setLogins] = useState<MarketerLogin[]>([]);
-  const [open, setOpen] = useState<string | null>(null); // whose invitation is being written
+  const [open, setOpen] = useState<string | null>(null); // the marketer being managed
   const [error, setError] = useState("");
 
   const load = () => {
@@ -60,31 +63,40 @@ export default function MarketersPage() {
     }
   }
 
+  const chosen = list.find((m) => m.id === open);
   return (
     <>
       <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
-      <Table head={["الاسم", "واتساب", assistant && "مساعد واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
-        {list.map((m) => {
-          const login = logins.find((l) => l.marketerId === m.id), inviting = open === m.id;
-          return (
-            <tr key={m.id}>
-              <td><b>{m.name}</b></td>
-              <td className="mono">{m.waPhone}</td>
-              {assistant && <td><label className="check assistant"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
-              <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
-              {canLogin && <td>{inviting ? <Invite marketer={m} login={login} onDone={(l) => { setOpen(null); if (l) setLogins(l); }} /> : <LoginState login={login} />}</td>}
-              <td><div className="rowbtns">
-                {canLogin && (login?.active
-                  ? <Sure ask="تأكيد" onSure={() => act(async () => setLogins(await api<MarketerLogin[]>(`/marketers/${m.id}/login`, { method: "DELETE" })))}>أوقف دخوله</Sure>
-                  : <button type="button" className="btn" aria-expanded={inviting} onClick={() => setOpen(inviting ? null : m.id)}>{login ? "الدعوة" : "أعطه دخول"}</button>)}
-                <Sure ask="تأكيد" onSure={() => act(async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); })}>أوقف المسوق</Sure>
-              </div></td>
-            </tr>
-          );
-        })}
+      <Table head={["الاسم", "واتساب", "الأحياء", assistant && "مساعد واتساب", canLogin && "دخول المسوق", ""]}>
+        {list.map((m) => (
+          <tr key={m.id} className="person" aria-current={m.id === open || undefined}>
+            <td><b>{m.name}</b></td>
+            <td className="num"><bdi>{phoneAr(m.waPhone)}</bdi></td>
+            <td>{m.districts.join("، ") || "كل الأحياء"}</td>
+            {assistant && <td>{m.assistant ? "يشتغل" : <span className="muted">متوقف</span>}</td>}
+            {canLogin && <td><LoginState login={logins.find((l) => l.marketerId === m.id)} /></td>}
+            <td><button type="button" className="btn" aria-expanded={m.id === open} onClick={() => { setError(""); setOpen(m.id === open ? null : m.id); }}>{m.id === open ? "إغلاق" : "إدارة"}</button></td>
+          </tr>
+        ))}
         {list.length === 0 && <tr><td colSpan={6} className="muted">ما أضفت مسوقين بعد</td></tr>}
       </Table>
+      {chosen && (
+        <section key={chosen.id} ref={intoView} className="card manage" aria-labelledby="manage-h">
+          <h2 id="manage-h">{chosen.name}</h2>
+          {assistant && (
+            <div>
+              <span>مساعد واتساب</span>
+              <label className="check"><input type="checkbox" checked={chosen.assistant === true} onChange={(e) => void turn(chosen, e.target.checked)} />{chosen.assistant ? "يشتغل" : "متوقف"}</label>
+            </div>
+          )}
+          {canLogin && <Login marketer={chosen} login={logins.find((l) => l.marketerId === chosen.id)} onChange={setLogins} />}
+          <div>
+            <span>شغله معك</span>
+            <Sure ask="تأكيد الإيقاف" onSure={() => act(async () => { await api(`/marketers/${chosen.id}/deactivate`, { method: "POST" }); setOpen(null); load(); })}>أوقف المسوق</Sure>
+          </div>
+        </section>
+      )}
       <form className="card addrow" onSubmit={add}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
         <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required /></label>
@@ -101,16 +113,11 @@ export default function MarketersPage() {
 
 function LoginState({ login }: { login?: MarketerLogin }) {
   if (!login) return <span className="muted">بدون دخول</span>;
-  return (
-    <div className="loginform">
-      <bdi>{login.email}</bdi>
-      <span className="small muted">{!login.active ? "بانتظار اختيار كلمة المرور" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</span>
-    </div>
-  );
+  return <>{!login.active ? "بانتظار قبول الدعوة" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</>;
 }
 
-/** A marketer's own login: invite by email, send again, or take the invitation back. {@code onDone} gets the new list, or nothing. */
-function Invite({ marketer, login, onDone }: { marketer: Marketer; login?: MarketerLogin; onDone: (l?: MarketerLogin[]) => void }) {
+/** A marketer's own login: invite by email, send again, take the invitation back, or end it. */
+function Login({ marketer, login, onChange }: { marketer: Marketer; login?: MarketerLogin; onChange: (l: MarketerLogin[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -118,21 +125,21 @@ function Invite({ marketer, login, onDone }: { marketer: Marketer; login?: Marke
     setBusy(true);
     setError("");
     try {
-      onDone(await api<MarketerLogin[]>(`/marketers/${marketer.id}/login`, init));
+      onChange(await api<MarketerLogin[]>(`/marketers/${marketer.id}/login`, init));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    } finally {
       setBusy(false);
     }
   }
 
+  const end = (words: string) => <Sure ask="تأكيد" onSure={() => run({ method: "DELETE" })}>{words}</Sure>;
   return (
-    <form className="loginform" onSubmit={(e) => { e.preventDefault(); void run({ method: "POST", json: { email: String(new FormData(e.currentTarget).get("email") ?? "").trim() } }); }}>
-      <input name="email" type="email" dir="ltr" required autoFocus defaultValue={login?.email} placeholder="name@example.com" aria-label={`بريد ${marketer.name}`} />
-      <div className="rowbtns">
-        <button className="btn primary" disabled={busy}>أرسل الدعوة</button>
-        {login ? <button type="button" className="btn" disabled={busy} onClick={() => void run({ method: "DELETE" })}>ألغ الدعوة</button>
-          : <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>إلغاء</button>}
-      </div>
+    <form onSubmit={(e) => { e.preventDefault(); void run({ method: "POST", json: { email: String(new FormData(e.currentTarget).get("email") ?? "").trim() } }); }}>
+      <label htmlFor="login-email">دخول المسوق</label>
+      <input id="login-email" name="email" type="email" dir="ltr" required readOnly={login?.active} defaultValue={login?.email} placeholder="name@example.com" />
+      {!login?.active && <button className="btn primary" disabled={busy}>{login ? "أعد الدعوة" : "أرسل الدعوة"}</button>}
+      {login && end(login.active ? "أوقف دخوله" : "ألغ الدعوة")}
       {error && <p className="err" role="alert">{error}</p>}
     </form>
   );

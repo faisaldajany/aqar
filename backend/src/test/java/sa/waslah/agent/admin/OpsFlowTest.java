@@ -39,7 +39,7 @@ class OpsFlowTest extends IntegrationTest {
     @Autowired JwtDecoder jwtDecoder;
     @Autowired WaslahProperties props;
     @Autowired RateLimiter limits;
-    @Autowired UsageReport usage;
+    @Autowired UsageReport usageReport;
 
     String email;
     String officeCookie;
@@ -149,7 +149,7 @@ class OpsFlowTest extends IntegrationTest {
 
         assertThat(call(HttpMethod.GET, "/api/ops/revenue", null, officeCookie).getStatusCode().value())
                 .as("not for offices").isEqualTo(404);
-        assertThat(usage.aiCost(1_000_000, 1_000_000)).isEqualByComparingTo("1.88");
+        assertThat(usageReport.aiCost(1_000_000, 1_000_000)).isEqualByComparingTo("1.88");
     }
 
     static HttpHeaders headers(String cookie) {

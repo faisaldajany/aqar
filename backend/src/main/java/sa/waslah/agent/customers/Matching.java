@@ -27,7 +27,7 @@ final class Matching {
 
     record Candidate(UUID conversationId, String name, String waId, Purpose purpose, String type, String districts,
                      BigDecimal budgetMin, BigDecimal budgetMax, Payment payment, String timeline, Instant lastInboundAt,
-                     UUID waAccountId, Instant lastAlertAt) {
+                     UUID waAccountId, Instant lastAlertAt, boolean mayWrite) {
     }
 
     /**

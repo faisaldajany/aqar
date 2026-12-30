@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MarketerStore {
 
-    public record Marketer(UUID id, String name, String waPhone, List<String> districts, boolean active) {
+    public record Marketer(UUID id, String name, String waPhone, List<String> districts, boolean active, boolean assistant) {
     }
 
     private final JdbcClient jdbc;
@@ -24,12 +24,12 @@ public class MarketerStore {
     }
 
     public List<Marketer> active() {
-        return jdbc.sql("select id, name, wa_phone, districts, active from marketers where active order by created_at")
+        return jdbc.sql("select id, name, wa_phone, districts, active, assistant from marketers where active order by created_at")
                 .query(MarketerStore::map).list();
     }
 
     public Optional<Marketer> find(UUID id) {
-        return jdbc.sql("select id, name, wa_phone, districts, active from marketers where id = ?")
+        return jdbc.sql("select id, name, wa_phone, districts, active, assistant from marketers where id = ?")
                 .param(id).query(MarketerStore::map).optional();
     }
 
@@ -37,7 +37,7 @@ public class MarketerStore {
     public Optional<Marketer> ofNumber(UUID conversationId) {
         if (conversationId == null) return Optional.empty();
         return jdbc.sql("""
-                        select m.id, m.name, m.wa_phone, m.districts, m.active from conversations c
+                        select m.id, m.name, m.wa_phone, m.districts, m.active, m.assistant from conversations c
                         join wa_accounts a on a.id = c.wa_account_id and a.disconnected_at is null
                         join marketers m on m.id = a.marketer_id and m.active
                         where c.id = ?""")
@@ -65,7 +65,7 @@ public class MarketerStore {
 
     private Optional<Marketer> pick(String where, String district, String skip) {
         return jdbc.sql("""
-                        select m.id, m.name, m.wa_phone, m.districts, m.active from marketers m
+                        select m.id, m.name, m.wa_phone, m.districts, m.active, m.assistant from marketers m
                         where m.active and not (m.id = any(cast(:skip as uuid[])))""" + " " + where + """
                         order by (select count(*) from handoffs h where h.marketer_id = m.id and h.status = 'OPEN'),
                                  (select max(coalesce(h.assigned_at, h.created_at)) from handoffs h where h.marketer_id = m.id) nulls first,
@@ -100,6 +100,6 @@ public class MarketerStore {
         Array arr = rs.getArray("districts");
         List<String> districts = arr == null ? List.of() : Arrays.asList((String[]) arr.getArray());
         return new Marketer(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("wa_phone"),
-                districts, rs.getBoolean("active"));
+                districts, rs.getBoolean("active"), rs.getBoolean("assistant"));
     }
 }

@@ -212,11 +212,16 @@ public class ListingStore {
     }
 
     public UUID addPhoto(UUID officeId, UUID listingId, String contentType, byte[] bytes) {
+        return addPhoto(officeId, listingId, contentType, bytes, null);
+    }
+
+    /** @param message the chat message it was sent in, or null */
+    UUID addPhoto(UUID officeId, UUID listingId, String contentType, byte[] bytes, UUID message) {
         return jdbc.sql("""
-                insert into listing_photos (office_id, listing_id, content_type, bytes, position)
-                values (?, ?, ?, ?, (select coalesce(max(position) + 1, 0) from listing_photos where listing_id = ?))
+                insert into listing_photos (office_id, listing_id, content_type, bytes, message_id, position)
+                values (?, ?, ?, ?, ?::uuid, (select coalesce(max(position) + 1, 0) from listing_photos where listing_id = ?))
                 returning id""")
-                .params(officeId, listingId, contentType, bytes, listingId)
+                .params(officeId, listingId, contentType, bytes, message, listingId)
                 .query(UUID.class).single();
     }
 

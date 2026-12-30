@@ -29,6 +29,9 @@ public class ConversationStore {
         }
     }
 
+    /** Where a chat began: a customer who wrote, one from the office's old list who has not yet, or one of its marketers. */
+    public enum Origin { CHAT, IMPORT, STAFF }
+
     public record Inbound(String waId, String profileName, String waMessageId, String type, String body,
                           String mediaId, Instant sentAt) {
     }
@@ -91,6 +94,16 @@ public class ConversationStore {
                 .single();
     }
 
+    /** Who is writing in this chat now. Someone from the old list becomes a customer, new today, the first time they write.
+     *  A marketer who gets the assistant finds it answering, whatever the chat was before. @return whether this changed */
+    public boolean writtenBy(UUID conversationId, boolean staff) {
+        Origin origin = staff ? Origin.STAFF : Origin.CHAT;
+        return jdbc.sql("""
+                        update conversations set origin = ?, created_at = case when origin = 'IMPORT' then now() else created_at end,
+                               agent_paused_until = case when ? then null else agent_paused_until end
+                        where id = ? and origin <> ?""").params(origin.name(), staff, conversationId, origin.name()).update() > 0;
+    }
+
     /** Inserts a message; returns empty when this wa_message_id was already stored (webhook retry). */
     public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId,
                                         Sender sender, String type, String body, String mediaId, String status, Instant at) {
@@ -150,6 +163,7 @@ public class ConversationStore {
                        a.id as number_id, coalesce(a.label, a.display_phone) as number_label
                 from conversations c join contacts k on k.id = c.contact_id
                 left join wa_accounts a on a.id = c.wa_account_id
+                where c.origin = 'CHAT' or (c.origin = 'IMPORT' and c.last_message_at is not null)
                 order by c.last_message_at desc nulls last
                 limit ?""")
                 .param(limit)

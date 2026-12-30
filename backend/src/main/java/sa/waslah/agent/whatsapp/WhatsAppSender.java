@@ -84,7 +84,7 @@ public class WhatsAppSender {
     /** The approved template, whatever the hour of their last message, kept in the chat so the office and the agent see it. */
     public Sent template(UUID conversation, Message m) {
         ConversationStore.ConversationRef c = conversations.find(conversation).orElse(null);
-        WaAccounts.Account a = c == null || c.waAccountId() == null ? null : accounts.forTemplates(c.waAccountId()).orElse(null);
+        WaAccounts.Account a = c == null ? null : (c.waAccountId() == null ? accounts.main() : accounts.forTemplates(c.waAccountId())).orElse(null);
         if (a == null) return new Sent("TEMPLATE", Problem.NO_NUMBER, "لا يوجد رقم واتساب مربوط بهذه المحادثة.");
         Optional<WaTemplates.Resolved> t = m.kind() == null ? Optional.empty() : templates.resolve(a.id(), m.kind());
         if (t.isEmpty()) {

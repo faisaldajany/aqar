@@ -29,7 +29,7 @@ class MatchingTest {
     }
 
     static Candidate customer(String purpose, String type, String districts, BigDecimal min, BigDecimal max) {
-        return new Candidate(UUID.randomUUID(), null, "966500000000", Purpose.valueOf(purpose), type, districts, min, max, null, null, null, null, null);
+        return new Candidate(UUID.randomUUID(), null, "966500000000", Purpose.valueOf(purpose), type, districts, min, max, null, null, null, null, null, true);
     }
 
     /** The plain way: one customer against one listing. */

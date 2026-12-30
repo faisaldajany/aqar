@@ -2,9 +2,12 @@ package sa.waslah.agent.agent;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import java.sql.Timestamp;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.InboundMessageEvent;
 import sa.waslah.agent.llm.Llm;
 
@@ -34,6 +37,12 @@ class AgentRuns {
                         (int) latencyMs, calls.toString(), outcome.stored(), error)
                 .update();
         if (outcome.counts()) plans.countConversation(e.officeId(), e.conversationId());
+    }
+
+    /** Turns that ended this way in a chat since midnight. */
+    int today(UUID conversation, Outcome outcome) {
+        return jdbc.sql("select count(*) from agent_runs where conversation_id = ? and outcome = ? and created_at >= ?")
+                .params(conversation, outcome.stored(), Timestamp.from(Riyadh.today().atStartOfDay(Riyadh.ZONE).toInstant())).query(Integer.class).single();
     }
 
     void failed(InboundMessageEvent e, Throwable ex) {

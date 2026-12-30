@@ -41,6 +41,7 @@ class ViewingAnswersTest extends IntegrationTest {
         pn = "PN-C-" + tag;
         TenantContext.run(office, () -> signup.complete(new EmbeddedSignupService.Request(null, null, pn, true)));
         send("text", "\"text\":{\"body\":\"أبي أعاين\"}");
+        TenantContext.run(office, () -> jdbc.sql("insert into booking_settings (office_id) values (?)").param(office).update());
         booking = TenantContext.call(office, () -> jdbc.sql("""
                 with l as (insert into listings (office_id, title, district, property_type, purpose, price, ad_license, license_expiry)
                            values (?, 'فيلا', 'الملقا', 'فيلا', 'SALE', 1900000, '7100000001', current_date + 90) returning id)

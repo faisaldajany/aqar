@@ -37,13 +37,13 @@ import sa.waslah.agent.tenant.TenantContext;
 @Service
 public class Customers {
 
-    static final int MAX = 3000;
+    static final int MAX = 6000;
 
     public record Customer(UUID conversationId, String name, String phone, Purpose purpose, String propertyType,
                            String districts, BigDecimal budgetMin, BigDecimal budgetMax, Payment payment, String timeline,
                            String notes, Temperature temperature, Stage stage, boolean stageAuto, Instant stageAt,
                            BigDecimal dealValue, String lostReason, UUID marketerId, String marketer, Instant createdAt,
-                           Instant lastMessageAt, int bookings) {
+                           Instant lastMessageAt, int bookings, boolean imported, boolean mayWrite) {
     }
 
     public record StageChange(String stage, BigDecimal dealValue, String lostReason) {
@@ -126,7 +126,8 @@ public class Customers {
 
     /** Deals for the dashboard: this month and last (Riyadh), with their value, and the count at each stage. */
     Map<String, Object> summary() {
-        List<Customer> all = all();
+        // The old list is not this month's work until one of them writes.
+        List<Customer> all = all().stream().filter(c -> !c.imported() || c.stage() != Stage.NEW).toList();
         YearMonth now = YearMonth.now(Riyadh.ZONE);
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Integer> stages = new LinkedHashMap<>();
@@ -159,12 +160,13 @@ public class Customers {
                                exists(select 1 from messages x where x.conversation_id = c.id and x.sender = 'HUMAN')
                                  or exists(select 1 from handoffs h where h.conversation_id = c.id and h.status in ('CLAIMED', 'CLOSED'))
                                  or exists(select 1 from bookings b where b.conversation_id = c.id
-                                           and b.status in ('PENDING_APPROVAL', 'CONFIRMED', 'DONE', 'NO_SHOW'))
+                                           and b.status in ('PENDING_APPROVAL', 'CONFIRMED', 'DONE', 'NO_SHOW')),
+                               c.origin = 'IMPORT', k.may_write or c.last_inbound_at is not null
                         from conversations c
                         join contacts k on k.id = c.contact_id
                         left join leads l on l.conversation_id = c.id
                         left join marketers m on m.id = c.assigned_marketer_id
-                        where k.wa_id <> :sandbox and k.erased_at is null and (cast(:only as uuid) is null or c.id = :only)
+                        where k.wa_id <> :sandbox and k.erased_at is null and c.origin <> 'STAFF' and (cast(:only as uuid) is null or c.id = :only)
                         order by coalesce(c.last_message_at, c.created_at) desc
                         limit :max""")
                 .param("sandbox", ConversationStore.SANDBOX).param("only", only).param("max", MAX)
@@ -178,7 +180,7 @@ public class Customers {
                             Temperature.of(purpose, rs.getBigDecimal(8), payment, rs.getString(10)),
                             stage, stage != manual, ts(rs.getTimestamp(13)), rs.getBigDecimal(14), rs.getString(15),
                             rs.getObject(16, UUID.class), rs.getString(17), ts(rs.getTimestamp(18)), ts(rs.getTimestamp(19)),
-                            rs.getInt(20));
+                            rs.getInt(20), rs.getBoolean(23), rs.getBoolean(24));
                 }).list();
     }
 

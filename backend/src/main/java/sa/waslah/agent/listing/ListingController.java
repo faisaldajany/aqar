@@ -70,6 +70,9 @@ public class ListingController {
                               List<String> districts) {
     }
 
+    public record Switch(boolean on) {
+    }
+
     static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
     static final int MAX_PHOTOS = ListingInput.MAX_PHOTOS;
     static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -78,8 +81,11 @@ public class ListingController {
     private final MarketerStore marketers;
     private final PlanLimits plans;
     private final MarketerLogins logins;
+    private final MarketerAssistants assistants;
 
-    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLogins logins) {
+    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLogins logins,
+                             MarketerAssistants assistants) {
+        this.assistants = assistants;
         this.logins = logins;
         this.listings = listings;
         this.marketers = marketers;
@@ -173,6 +179,11 @@ public class ListingController {
         }
         return Map.of("id", marketers.insert(TenantContext.require(), m.name().trim(), m.waPhone(),
                 m.districts() == null ? List.of() : m.districts()));
+    }
+
+    @PutMapping("/api/marketers/{id}/assistant")
+    List<MarketerStore.Marketer> assistant(@PathVariable UUID id, @RequestBody Switch s) {
+        return assistants.turn(id, s.on());
     }
 
     @PostMapping("/api/marketers/{id}/deactivate")

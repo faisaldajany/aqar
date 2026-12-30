@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.listing.MarketerStore;
@@ -111,8 +112,8 @@ public class Workspace {
         Instant today = Riyadh.today().atStartOfDay(Riyadh.ZONE).toInstant();
         Instant week = today.minusSeconds(6 * 86400L);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("inquiriesToday", count("select count(*) from conversations where created_at >= ?", today));
-        out.put("inquiriesWeek", count("select count(*) from conversations where created_at >= ?", week));
+        out.put("inquiriesToday", count("select count(*) from conversations where origin = 'CHAT' and created_at >= ?", today));
+        out.put("inquiriesWeek", count("select count(*) from conversations where origin = 'CHAT' and created_at >= ?", week));
         out.put("qualifiedWeek", count("""
                 select count(*) from leads l join conversations c on c.id = l.conversation_id
                 where c.created_at >= ? and l.budget_max is not null and l.payment is not null""", week));
@@ -137,6 +138,11 @@ public class Workspace {
         return jdbc.sql(sql).params(p).query(Integer.class).single();
     }
 
+    /** Handed over and not dealt with yet. For a marketer, only theirs. */
+    public List<Map<String, Object>> waiting() {
+        return handoffs("where h.status = ?", HandoffStatus.OPEN.name());
+    }
+
     private List<Map<String, Object>> handoffs(String where, Object param) {
         return jdbc.sql("""
                         select h.id, h.conversation_id, h.reason, h.summary, h.status, h.created_at, m.name, k.profile_name, k.wa_id
@@ -155,6 +161,7 @@ public class Workspace {
                     m.put("status", rs.getString(5));
                     m.put("createdAt", rs.getTimestamp(6).toInstant().toString());
                     m.put("marketer", rs.getString(7));
+                    m.put("phone", SaudiNumbers.forReading(rs.getString(9)));
                     m.put("customer", rs.getString(8) == null || rs.getString(8).isBlank() ? rs.getString(9) : rs.getString(8));
                     return m;
                 }).list();

@@ -34,6 +34,10 @@ record ToolArgs(JsonNode json) {
         return v == null || v.signum() <= 0 || v.compareTo(BigDecimal.TEN.pow(digits)) >= 0 ? null : v;
     }
 
+    boolean yes(String field) {
+        return json.path(field).asBoolean(false);
+    }
+
     /** Null when it is not an id. */
     UUID id(String field) {
         try {

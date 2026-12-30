@@ -21,6 +21,7 @@ import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.conversation.InboundMessageEvent;
 import sa.waslah.agent.conversation.IncomingText;
+import sa.waslah.agent.conversation.Staff;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -47,10 +48,12 @@ public class WebhookProcessor {
     private final JdbcClient jdbc;
     private final WaslahProperties props;
     private final List<IncomingText> listeners;
+    private final Staff staff;
 
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
                             ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
-                            List<IncomingText> listeners) {
+                            List<IncomingText> listeners, Staff staff) {
+        this.staff = staff;
         this.listeners = listeners;
         this.json = json;
         this.accounts = accounts;
@@ -116,12 +119,13 @@ public class WebhookProcessor {
         Content c = content(m);
         UUID contactId = store.upsertContact(officeId, waId, name);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, true);
+        boolean ours = staff.writesFrom(waId), changed = store.writtenBy(conv.id(), ours);
         Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
         if (messageId.isPresent() && c.written()) {
             IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body());
             listeners.forEach(l -> l.received(text));
         }
-        if (messageId.isEmpty() || !conv.agentActive(Instant.now())) {
+        if (messageId.isEmpty() || !(conv.agentActive(Instant.now()) || (ours && changed))) {
             return Optional.empty();
         }
         return Optional.of(new InboundMessageEvent(officeId, conv.id(), messageId.get()));

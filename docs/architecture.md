@@ -10,7 +10,7 @@ A package uses only the ones below it.
 |---|---|
 | 9 | `affiliate` marketers who bring offices |
 | 8 | `admin` the Hidaa team's console |
-| 7 | `agent` the AI agent, `insights` numbers, `settings` the office's own, `ops` scheduled jobs |
+| 7 | `agent` the AI agent, `insights` numbers, `settings` the office's own, `ops, partners` scheduled jobs |
 | 6 | `customers` who they are and writing to them, `booking`, `report` |
 | 5 | `listing`, `rental`, `calls`, `support`, `dev` |
 | 4 | `whatsapp`, `auth` |

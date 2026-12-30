@@ -56,14 +56,14 @@ export function Deposits() {
       {error && <p className="err" role="alert">{error}</p>}
       {note && <p className="small" role="status">{note}</p>}
       {list.length > 0 && (
-        <Table head={["العميل", "العقار", "العربون", "يستلمه", "الحالة", ""]}>
+        <Table head={["العميل", "العقار", "العربون", "الحالة", "يستلمه", ""]}>
           {list.map((d) => (
             <tr key={d.id}>
               <td><Link href={`/inbox?c=${d.conversationId}`}>{d.customer || "عميل بلا اسم"}</Link></td>
               <td>{d.listing}</td>
               <td className="num">{fmt(d.amount)} ريال</td>
-              <td>{d.holder === "OWNER" ? "المالك" : "المكتب"}</td>
               <td><Status tone={STATUS[d.status][1]}>{STATUS[d.status][0]}</Status>{d.status === "ASKED" && <div className="small muted">{`آخر موعد ${dateAr(d.dueOn)}`}</div>}</td>
+              <td>{d.holder === "OWNER" ? "المالك" : "المكتب"}</td>
               <td>{d.status === "ASKED" ? <div className="rowbtns">
                 <button type="button" className="btn primary" disabled={busy} onClick={() => void run(`/deposits/${d.id}/paid`, {}, "سجلناه، ووصل العميل تأكيده")}>وصل</button>
                 <button type="button" className="btn" disabled={busy} onClick={() => void run(`/deposits/${d.id}/close`, { end: "CANCELLED" }, "")}>إلغاء</button>

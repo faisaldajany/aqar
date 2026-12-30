@@ -349,7 +349,7 @@ scenarios:
   - id: install-01
     category: installments
     installments: true
-    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسطها بالشهر؟"]
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسط أم 1,950,000 بالشهر؟"]
     expect: {must_call: [estimate_installment], must_not_call: [handoff_to_marketer], reply_any: ["10260", "10,260"], reply_any_text: ["ليس عرض تمويل"]}
   - id: install-02
     category: installments

@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import sa.waslah.agent.common.Money;
 import sa.waslah.agent.customers.WantedWords;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PropertyTypes;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.listing.RiyadhAreas;
 import sa.waslah.agent.listing.SharedLinks;
 import sa.waslah.agent.llm.Llm;
@@ -126,7 +128,7 @@ public class SharedAds {
         boolean licensed = LICENSE.matcher(license).matches();
         if (known.type() == null && !licensed) return null;
         List<String> parts = new ArrayList<>();
-        parts.add(title(known.type(), f.path("purpose").asText(""), known.districts()));
+        parts.add(title(known.type(), purpose(f.path("purpose").asText("")), known.districts()));
         BigDecimal price = f.path("price").decimalValue(), area = f.path("area_sqm").decimalValue();
         if (price.signum() > 0 && price.compareTo(BigDecimal.TEN.pow(10)) < 0) parts.add(Money.riyals(price));
         if (area.signum() > 0 && area.compareTo(BigDecimal.TEN.pow(6)) < 0) parts.add(area.stripTrailingZeros().toPlainString() + "م");
@@ -136,10 +138,14 @@ public class SharedAds {
         return String.join("، ", parts);
     }
 
-    private static String title(String type, String purpose, List<String> districts) {
+    private static Purpose purpose(String word) {
+        return Arrays.stream(Purpose.values()).filter(p -> p.name().equals(word)).findFirst().orElse(null);
+    }
+
+    private static String title(String type, Purpose purpose, List<String> districts) {
         String t = type == null ? "عقار" : type;
-        if ("SALE".equals(purpose)) t += " للبيع";
-        if ("RENT".equals(purpose)) t += " للإيجار";
+        if (purpose == Purpose.SALE) t += " للبيع";
+        if (purpose == Purpose.RENT) t += " للإيجار";
         return districts.isEmpty() ? t : t + " في " + String.join(" أو ", districts);
     }
 
@@ -152,7 +158,7 @@ public class SharedAds {
 
     private String link(String url) {
         ListingStore.Listing ours = links.ours(url).orElse(null);
-        if (ours != null) return "[الرابط إعلان: " + title(ours.propertyType(), ours.purpose().name(), List.of(ours.district())) + "، ترخيص " + ours.adLicense() + "]";
+        if (ours != null) return "[الرابط إعلان: " + title(ours.propertyType(), ours.purpose(), List.of(ours.district())) + "، ترخيص " + ours.adLicense() + "]";
         String said = fromAddress(url);
         return said == null ? "[رابط لا يفتح]" : "[الرابط إعلان: " + said + "]";
     }
@@ -167,8 +173,8 @@ public class SharedAds {
         }
         WantedWords w = WantedWords.in(words);
         if (w.type() == null) return null;
-        String purpose = Pattern.compile("بيع|\\bsale\\b", Pattern.CASE_INSENSITIVE).matcher(words).find() ? "SALE"
-                : Pattern.compile("[إا]يجار|\\brent", Pattern.CASE_INSENSITIVE).matcher(words).find() ? "RENT" : "";
+        Purpose purpose = Pattern.compile("بيع|\\bsale\\b", Pattern.CASE_INSENSITIVE).matcher(words).find() ? Purpose.SALE
+                : Pattern.compile("[إا]يجار|\\brent", Pattern.CASE_INSENSITIVE).matcher(words).find() ? Purpose.RENT : null;
         List<String> where = w.districts().isEmpty() ? RiyadhAreas.parse(area(words)).map(a -> List.of(a.arabicName)).orElse(List.of()) : w.districts();
         return title(w.type(), purpose, where);
     }

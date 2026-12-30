@@ -32,13 +32,19 @@ import sa.waslah.agent.whatsapp.WhatsAppSender;
 @Service
 public class Deposits {
 
-    public record Ask(UUID conversationId, UUID listingId, BigDecimal amount, String holder, LocalDate dueOn) {
+    /** Who takes the money. */
+    enum Holder { OWNER, OFFICE }
+
+    record Ask(UUID conversationId, UUID listingId, BigDecimal amount, Holder holder, LocalDate dueOn) {
     }
+
+    /** Where one is; the last three are ends. */
+    enum Status { ASKED, PAID, DONE, RETURNED, CANCELLED }
 
     /** How one ends. */
     enum End { DONE, RETURNED, CANCELLED }
 
-    private record Row(UUID conversation, UUID listing, String title, BigDecimal amount, LocalDate due, boolean hid, String was) {
+    private record Row(UUID conversation, UUID listing, String title, BigDecimal amount, LocalDate due, boolean hid, Status was) {
     }
 
     static final BigDecimal MOST = new BigDecimal("0.05");
@@ -92,7 +98,7 @@ public class Deposits {
         if (a.conversationId() == null || a.listingId() == null) throw ApiException.badRequest("missing", "اختر العميل والعقار");
         ListingStore.Listing l = listings.find(a.listingId()).filter(ListingStore.Listing::available)
                 .orElseThrow(() -> ApiException.conflict("not_active", "العربون لعقار معروض وترخيصه ساري"));
-        if (!"OWNER".equals(a.holder()) && !"OFFICE".equals(a.holder())) throw ApiException.badRequest("bad_holder", "حدد من يستلم العربون");
+        if (a.holder() == null) throw ApiException.badRequest("bad_holder", "حدد من يستلم العربون");
         BigDecimal most = l.price().multiply(MOST);
         if (a.amount() == null || a.amount().signum() <= 0) throw ApiException.badRequest("bad_amount", "اكتب مبلغ العربون بالريال");
         if (a.amount().compareTo(most) > 0) throw ApiException.badRequest("over_limit", "نظام الوساطة يحدد العربون بـ5% من قيمة الصفقة، وهي هنا " + Money.riyals(most.setScale(0, RoundingMode.DOWN)));
@@ -104,11 +110,11 @@ public class Deposits {
         }
         try {
             jdbc.sql("insert into deposits (office_id, listing_id, conversation_id, amount, price, holder, due_on) values (?, ?, ?, ?, ?, ?, ?)")
-                    .params(TenantContext.require(), l.id(), a.conversationId(), a.amount(), l.price(), a.holder(), Date.valueOf(a.dueOn())).update();
+                    .params(TenantContext.require(), l.id(), a.conversationId(), a.amount(), l.price(), a.holder().name(), Date.valueOf(a.dueOn())).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("has_deposit", "على هذا العقار عربون قائم");
         }
-        return tell(a.conversationId(), "العربون المتفق عليه لـ" + l.title() + " في " + l.district() + ": " + Money.riyals(a.amount()) + "، ويستلمه " + ("OWNER".equals(a.holder()) ? "المالك" : "المكتب")
+        return tell(a.conversationId(), "العربون المتفق عليه لـ" + l.title() + " في " + l.district() + ": " + Money.riyals(a.amount()) + "، ويستلمه " + (a.holder() == Holder.OWNER ? "المالك" : "المكتب")
                 + ". آخر موعد " + a.dueOn() + ". يرسل لك المكتب طريقة الدفع، واسأله متى يرجع لك العربون قبل ما تدفع");
     }
 
@@ -116,7 +122,7 @@ public class Deposits {
     boolean paid(UUID id) {
         Row r = tx.execute(s -> {
             Row was = live(id);
-            if (!"ASKED".equals(was.was())) throw ApiException.conflict("already", "العربون مسجل من قبل");
+            if (was.was() != Status.ASKED) throw ApiException.conflict("already", "العربون مسجل من قبل");
             boolean hide = listings.find(was.listing()).filter(ListingStore.Listing::active).isPresent();
             if (hide) listings.setStatus(was.listing(), ListingStatus.HIDDEN);
             jdbc.sql("update deposits set status = 'PAID', paid_at = now(), hid_listing = ? where id = ?").params(hide, id).update();
@@ -129,7 +135,7 @@ public class Deposits {
     void close(UUID id, End end) {
         tx.executeWithoutResult(s -> {
             Row r = live(id);
-            boolean paid = "PAID".equals(r.was());
+            boolean paid = r.was() == Status.PAID;
             if (end == End.CANCELLED ? paid : !paid) throw ApiException.conflict("wrong_step", paid ? "العربون مدفوع. سجل رجوعه للعميل أو تمام الصفقة" : "العربون ما وصل بعد");
             jdbc.sql("update deposits set status = ?, closed_at = now() where id = ?").params(end.name(), id).update();
             boolean stillHidden = r.hid() && listings.find(r.listing()).filter(l -> l.status() == ListingStatus.HIDDEN).isPresent();
@@ -142,7 +148,7 @@ public class Deposits {
         return jdbc.sql("""
                         select d.conversation_id, d.listing_id, p.title || ' في ' || p.district, d.amount, d.due_on, d.hid_listing, d.status
                         from deposits d join listings p on p.id = d.listing_id where d.id = ? and d.status in ('ASKED', 'PAID') for update of d""").param(id)
-                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getBigDecimal(4), rs.getDate(5).toLocalDate(), rs.getBoolean(6), rs.getString(7)))
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getBigDecimal(4), rs.getDate(5).toLocalDate(), rs.getBoolean(6), Status.valueOf(rs.getString(7))))
                 .optional().orElseThrow(() -> ApiException.notFound("no_deposit", "العربون غير موجود أو انتهى"));
     }
 

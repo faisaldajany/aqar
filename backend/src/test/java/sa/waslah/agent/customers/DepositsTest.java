@@ -44,7 +44,7 @@ class DepositsTest extends IntegrationTest {
     }
 
     boolean ask(long amount, LocalDate due) {
-        return as(() -> deposits.ask(new Deposits.Ask(customer, villa, BigDecimal.valueOf(amount), "OWNER", due)));
+        return as(() -> deposits.ask(new Deposits.Ask(customer, villa, BigDecimal.valueOf(amount), Deposits.Holder.OWNER, due)));
     }
 
     UUID live() {

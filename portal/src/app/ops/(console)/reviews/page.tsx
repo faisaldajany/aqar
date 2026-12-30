@@ -35,7 +35,7 @@ export default function OpsReviewsPage() {
     try {
       setData(await api<OpsReviews>(`/ops/reviews?${query}`));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر تحميل المحادثات.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحميل المحادثات");
     } finally {
       setLoading(false);
     }
@@ -61,9 +61,9 @@ export default function OpsReviewsPage() {
         if (r.remaining === 0) break;
       }
       if (done > 0) setRunMsg(`راجع الذكاء الاصطناعي ${done} محادثة${failed ? `، وتعذرت ${failed}` : ""}.`);
-      else if (!failed) setRunMsg("لا محادثات جديدة للمراجعة في هذه الفترة.");
+      else if (!failed) setRunMsg("لا محادثات جديدة للمراجعة في هذه الفترة");
     } catch (e) {
-      setRunMsg(e instanceof ApiError ? e.message : "تعذرت المراجعة.");
+      setRunMsg(e instanceof ApiError ? e.message : "تعذرت المراجعة");
     } finally {
       setProgress(null);
       await load();
@@ -120,7 +120,7 @@ export default function OpsReviewsPage() {
               {progress ? `جار المراجعة… ${progress.done} من ${progress.target}` : "ابدأ المراجعة"}
             </button>
             <span className="small muted">
-              {data.toReview === 0 ? "كل المحادثات في هذه الفترة مراجعة." : `${fmt(data.toReview)} محادثة لم تراجع بعد؛ المحادثات التي عليها ملاحظات أولا.`}
+              {data.toReview === 0 ? "كل المحادثات في هذه الفترة مراجعة" : `${fmt(data.toReview)} محادثة لم تراجع بعد؛ المحادثات التي عليها ملاحظات أولا`}
             </span>
             {runMsg && <span className="small" role="status">{runMsg}</span>}
           </section>
@@ -129,14 +129,14 @@ export default function OpsReviewsPage() {
             <div className="grid2" style={{ alignItems: "stretch" }}>
               <section className="card" style={{ alignSelf: "stretch" }}>
                 <h2>ملاحظات القواعد</h2>
-                {Object.keys(data.byFlag).length === 0 ? <p className="small muted">لا ملاحظات.</p> : (
+                {Object.keys(data.byFlag).length === 0 ? <p className="small muted">لا ملاحظات</p> : (
                   <BarList label="ملاحظات القواعد" color="var(--viz-2)" rows={Object.entries(data.byFlag).sort((a, b) => b[1] - a[1])
                     .map(([k, v]) => ({ name: FLAG_LABELS[k] ?? k, value: v }))} />
                 )}
               </section>
               <section className="card" style={{ alignSelf: "stretch" }}>
                 <h2>ما وجده الذكاء الاصطناعي</h2>
-                {Object.keys(data.byIssue).length === 0 ? <p className="small muted">{data.reviewed === 0 ? "لم تراجع محادثات بعد." : "لا مشكلات."}</p> : (
+                {Object.keys(data.byIssue).length === 0 ? <p className="small muted">{data.reviewed === 0 ? "لم تراجع محادثات بعد" : "لا مشكلات"}</p> : (
                   <BarList label="مشكلات الردود" rows={Object.entries(data.byIssue).sort((a, b) => b[1] - a[1])
                     .map(([k, v]) => ({ name: ISSUE_LABELS[k] ?? k, value: v }))} />
                 )}
@@ -153,7 +153,7 @@ export default function OpsReviewsPage() {
           <div className="tbl"><table>
             <thead><tr><th>العميل</th><th>آخر رسالة</th><th>الرسائل</th><th>ملاحظات القواعد</th><th>تقييم الذكاء الاصطناعي</th><th /></tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="muted">لا محادثات مطابقة.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={6} className="muted">لا محادثات مطابقة</td></tr>}
               {rows.map((r) => (
                 <tr key={r.conversationId}>
                   <td><b><bdi dir="rtl">{r.customer}</bdi></b><br /><span className="small muted">{r.office}</span></td>
@@ -175,7 +175,7 @@ export default function OpsReviewsPage() {
               ))}
             </tbody>
           </table></div>
-          {data.rows.length >= 500 && <p className="small muted">تظهر أول 500 محادثة. ضيق الفترة أو اختر مكتبا.</p>}
+          {data.rows.length >= 500 && <p className="small muted">تظهر أول 500 محادثة. ضيق الفترة أو اختر مكتبا</p>}
         </div>
       )}
     </>

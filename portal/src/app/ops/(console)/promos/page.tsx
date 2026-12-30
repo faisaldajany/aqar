@@ -53,9 +53,9 @@ export default function OpsPromos() {
       const own = fromLink.current && list.find((p) => p.affiliateId === fromLink.current && p.active);
       if (own) {
         startEdit(own);
-        setNotice({ ok: true, text: `لهذا المسوق كود فعال (${own.code})، فهو مفتوح للتعديل.` });
+        setNotice({ ok: true, text: `لهذا المسوق كود فعال (${own.code})، فهو مفتوح للتعديل` });
       }
-    }).catch(() => setNotice({ ok: false, text: "تعذر التحميل." }));
+    }).catch(() => setNotice({ ok: false, text: "تعذر التحميل" }));
   }, [load, startEdit]);
 
   const marketerName = (id: string | null) => marketers.find((m) => m.id === id)?.fullName;
@@ -103,7 +103,7 @@ export default function OpsPromos() {
       setNotice({ ok: true, text: `${editing ? "حفظ" : "أنشئ"} ${p.code}: ${p.summary}` });
       await load();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر الحفظ." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر الحفظ" });
     } finally {
       setBusy("");
     }
@@ -116,7 +116,7 @@ export default function OpsPromos() {
       await api(`/ops/promos/${p.id}/active`, { method: "POST", json: { active: !p.active } });
       await load();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر التنفيذ." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر التنفيذ" });
     } finally {
       setBusy("");
     }
@@ -133,13 +133,13 @@ export default function OpsPromos() {
       <details className="card">
         <summary><b>كيف تعمل الأكواد</b></summary>
         <ul className="small" style={{ marginBottom: 0 }}>
-          <li><b>نسبة أو مبلغ:</b> خصم على فواتير الاشتراك فقط (لا المحادثات الإضافية)، لعدد الدفعات الذي تحدده. الدفعة شهر في الشهري وسنة في السنوي. فارغ = كل التجديدات.</li>
-          <li>الضريبة تحسب على المبلغ بعد الخصم. خصم 100٪ يفعل الفترة دون صفحة دفع ويتجدد تلقائيا حتى تنتهي دفعاته.</li>
-          <li><b>أيام تجربة:</b> تضاف للتجربة المجانية فورا، للحسابات التي لم تشترك بعد.</li>
-          <li>كل مكتب يستخدم الكود مرة واحدة، وخصما واحدا في الوقت نفسه. يحسب الاستخدام عند تطبيق الكود، فلا يتجاوز الحد الأقصى أبدا، ويعود إذا أزال المكتب الكود قبل أي دفعة.</li>
-          <li>الخصم الذي بدأ يستمر لمدته حتى لو انتهى الكود أو أوقفته. الإيقاف يمنع الاستخدام الجديد فقط.</li>
-          <li><b>التعديل:</b> قبل أن يستخدمه أي مكتب يتغير كل شيء. بعد الاستخدام يبقى الكود والخصم وعدد دفعاته كما هي حتى لا يتغير السعر على من يستخدمه، ويتغير الباقي (التواريخ، الحد، الباقات، الملاحظة، المسوق).</li>
-          <li><b>المسوق:</b> له كود فعال واحد. لعرض جديد عدل كوده، أو أوقفه ثم أنشئ غيره.</li>
+          <li><b>نسبة أو مبلغ:</b> خصم على فواتير الاشتراك فقط (لا المحادثات الإضافية)، لعدد الدفعات الذي تحدده. الدفعة شهر في الشهري وسنة في السنوي. فارغ = كل التجديدات</li>
+          <li>الضريبة تحسب على المبلغ بعد الخصم. خصم 100٪ يفعل الفترة دون صفحة دفع ويتجدد تلقائيا حتى تنتهي دفعاته</li>
+          <li><b>أيام تجربة:</b> تضاف للتجربة المجانية فورا، للحسابات التي لم تشترك بعد</li>
+          <li>كل مكتب يستخدم الكود مرة واحدة، وخصما واحدا في الوقت نفسه. يحسب الاستخدام عند تطبيق الكود، فلا يتجاوز الحد الأقصى أبدا، ويعود إذا أزال المكتب الكود قبل أي دفعة</li>
+          <li>الخصم الذي بدأ يستمر لمدته حتى لو انتهى الكود أو أوقفته. الإيقاف يمنع الاستخدام الجديد فقط</li>
+          <li><b>التعديل:</b> قبل أن يستخدمه أي مكتب يتغير كل شيء. بعد الاستخدام يبقى الكود والخصم وعدد دفعاته كما هي حتى لا يتغير السعر على من يستخدمه، ويتغير الباقي (التواريخ، الحد، الباقات، الملاحظة، المسوق)</li>
+          <li><b>المسوق:</b> له كود فعال واحد. لعرض جديد عدل كوده، أو أوقفه ثم أنشئ غيره</li>
           <li>رابط التسجيل بالكود: <span dir="ltr">{origin}/signup?promo=CODE</span></li>
         </ul>
       </details>
@@ -210,7 +210,7 @@ export default function OpsPromos() {
           ) : marketer ? (
             <span className="small muted">
               المكتب الذي يطبق الكود يصبح عميلا لهذا المسوق، ويكسب عمولته من كل دفعة ما دام الكود فعالا. يفضل ترك «عدد الدفعات المخصومة» فارغا.
-              {editing && editing.affiliateId !== (marketer || null) && " عملاء الكود الحاليون ينتقلون للمسوق الجديد من الآن، وعمولاتهم السابقة تبقى للسابق."}
+              {editing && editing.affiliateId !== (marketer || null) && " عملاء الكود الحاليون ينتقلون للمسوق الجديد من الآن، وعمولاتهم السابقة تبقى للسابق"}
             </span>
           ) : null}
         </label>
@@ -225,7 +225,7 @@ export default function OpsPromos() {
         <thead><tr><th>الكود</th><th>الخصم</th><th>الاستخدام</th><th>الصلاحية</th><th>الحالة</th><th /></tr></thead>
         <tbody>
           {promos == null && <tr><td colSpan={6} className="muted">جار التحميل…</td></tr>}
-          {promos?.length === 0 && <tr><td colSpan={6} className="muted">لا أكواد بعد.</td></tr>}
+          {promos?.length === 0 && <tr><td colSpan={6} className="muted">لا أكواد بعد</td></tr>}
           {promos?.map((p) => (
             <tr key={p.id} aria-current={editing?.id === p.id ? "true" : undefined}>
               <td><b dir="ltr">{p.code}</b>{p.note && <><br /><span className="small muted">{p.note}</span></>}

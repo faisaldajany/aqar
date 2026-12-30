@@ -38,7 +38,7 @@ function Inbox() {
   }, []);
 
   useEffect(() => {
-    void loadList().catch(() => setError("تعذر تحميل المحادثات."));
+    void loadList().catch(() => setError("تعذر تحميل المحادثات"));
     const t = setInterval(() => void loadList().catch(() => undefined), 5000);
     return () => clearInterval(t);
   }, [loadList]);
@@ -73,7 +73,7 @@ function Inbox() {
       setText("");
       await Promise.all([loadThread(conv.id), loadList()]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الإرسال.");
+      setError(err instanceof ApiError ? err.message : "تعذر الإرسال");
     }
   }
 
@@ -128,7 +128,7 @@ function Inbox() {
               </form>
             </>
           ) : (
-            <p className="muted" style={{ padding: 16 }}>اختر محادثة.</p>
+            <p className="muted" style={{ padding: 16 }}>اختر محادثة</p>
           )}
         </div>
         {conv && <LeadPanel id={conv.id} onChanged={loadList} />}

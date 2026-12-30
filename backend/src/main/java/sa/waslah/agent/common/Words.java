@@ -11,6 +11,11 @@ public final class Words {
         return s == null ? "" : s.replaceAll("\\s+", " ").trim();
     }
 
+    /** The way Hidaa writes on its pages: no vowel marks, and nothing after the last word. */
+    public static String plain(String s) {
+        return s == null ? null : s.replaceAll("[\\u064b-\\u0652]", "").replaceAll("\\.\\s*$", "");
+    }
+
     /** Trimmed, or null when nothing was written. */
     public static String orNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();

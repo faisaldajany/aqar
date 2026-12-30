@@ -8,8 +8,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -132,6 +138,84 @@ class BookingFlowTest extends IntegrationTest {
         TenantContext.run(office, () -> jobs.runFor(office, slot.plusSeconds(45 * 60 + 61 * 60)));
         assertThat(lastText()).contains("كيف كانت زيارتك");
         assertThat(TenantContext.call(office, () -> bookings.find(b.id()).orElseThrow().status())).isEqualTo(BookingStatus.DONE);
+    }
+
+    @Test
+    void aCancelledViewingReachesTheOtherSide() {
+        List<SlotEngine.Slot> slots = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now));
+        UUID first = book(slots.get(0).start()), byOffice;
+        ((MockWhatsAppClient) whatsapp).reset();
+        TenantContext.run(office, () -> service.cancelByCustomer(conversation, first));
+        assertThat(alert("VIEWING_CANCELLED")).contains("أبو فهد ألغى معاينة").contains("مع خالد العتيبي").doesNotEndWith(".");
+        assertThatThrownBy(() -> TenantContext.run(office, () -> service.cancelByCustomer(conversation, first))).isInstanceOf(BookingService.BookingRefused.class);
+        assertThat(lastText()).as("the agent answers them itself").isNull();
+
+        byOffice = book(slots.get(0).start());
+        ((MockWhatsAppClient) whatsapp).reset();
+        TenantContext.run(office, () -> service.setStatus(byOffice, BookingStatus.CANCELLED));
+        assertThat(lastText()).contains("انلغت معاينة فيلا درج داخلي");
+
+        UUID late = book(slots.get(0).start());
+        ((MockWhatsAppClient) whatsapp).reset();
+        TenantContext.run(office, () -> {
+            jdbc.sql("update conversations set last_inbound_at = now() - interval '2 days'").update();
+            service.setStatus(late, BookingStatus.CANCELLED);
+        });
+        assertThat(lastText()).isNull();
+        assertThat(alert("CANCEL_NOT_SENT")).contains("كلمه بنفسك");
+    }
+
+    @Test
+    void twoChatsNeverGetTheSameHour() throws Exception {
+        Instant slot = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now)).get(0).start();
+        List<UUID> chats = TenantContext.call(office, () -> {
+            List<UUID> made = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                UUID contact = jdbc.sql("insert into contacts (office_id, wa_id) values (?, ?) returning id").params(office, "96650777000" + i).query(UUID.class).single();
+                made.add(jdbc.sql("insert into conversations (id, office_id, contact_id, last_message_at) values (gen_random_uuid(), ?, ?, now()) returning id")
+                        .params(office, contact).query(UUID.class).single());
+            }
+            return made;
+        });
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(6)) {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (UUID c : chats) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    try {
+                        TenantContext.run(office, () -> service.book(office, c, villa, slot, VisitMode.WITH_MARKETER, "x", now));
+                        return true;
+                    } catch (BookingService.BookingRefused e) {
+                        return false;
+                    }
+                }));
+            }
+            go.countDown();
+            int booked = 0;
+            for (Future<Boolean> r : results) if (r.get(30, TimeUnit.SECONDS)) booked++;
+            assertThat(booked).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aViewingTheMarketerMarkedDoneIsStillRated() {
+        Instant slot = TenantContext.call(office, () -> service.slots(office, villa, VisitMode.WITH_MARKETER, null, now)).get(0).start();
+        UUID id = book(slot);
+        TenantContext.run(office, () -> service.setStatus(id, BookingStatus.DONE));
+        ((MockWhatsAppClient) whatsapp).reset();
+        TenantContext.run(office, () -> jobs.runFor(office, slot.plusSeconds(45 * 60 + 61 * 60)));
+        TenantContext.run(office, () -> jobs.runFor(office, slot.plusSeconds(45 * 60 + 70 * 60)));
+        assertThat(((MockWhatsAppClient) whatsapp).sent()).as("asked once").hasSize(1);
+        assertThat(lastText()).contains("كيف كانت زيارتك");
+    }
+
+    private UUID book(Instant start) {
+        return TenantContext.call(office, () -> service.book(office, conversation, villa, start, VisitMode.WITH_MARKETER, "أبو فهد", now)).id();
+    }
+
+    private String alert(String kind) {
+        return TenantContext.call(office, () -> jdbc.sql("select message from office_alerts where kind = ?").param(kind).query(String.class).single());
     }
 
     private String lastText() {

@@ -20,13 +20,13 @@ export class ApiError extends Error {
 function fallbackMessage(status: number): string {
   const en = browserLang() === "en";
   if (status === 0) {
-    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة.";
+    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة";
   }
   if (status >= 500) {
     return en ? "Something went wrong on our side and your request didn't complete. Try again; if it happens again, report it."
-      : "حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا.";
+      : "حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا";
   }
-  return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى.`;
+  return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى`;
 }
 
 /** "عميل واحد", "عميلان", "5 عملاء", "12 عميلا". */

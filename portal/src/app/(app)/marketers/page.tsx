@@ -3,7 +3,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
-import { api, ApiError, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
+import { api, ApiError, saudiMobile, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
+import { Sure } from "@/components/Sure";
 import { Table } from "@/components/Table";
 
 /** Marketers receive handoffs for the districts they cover. */
@@ -12,10 +13,11 @@ export default function MarketersPage() {
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [logins, setLogins] = useState<MarketerLogin[]>([]);
+  const [open, setOpen] = useState<string | null>(null); // whose invitation is being written
   const [error, setError] = useState("");
 
   const load = () => {
-    api<Marketer[]>("/marketers").then(setList).catch(() => setError("تعذر التحميل."));
+    api<Marketer[]>("/marketers").then(setList).catch(() => setError("تعذر التحميل"));
     api<MarketerLogin[]>("/marketers/logins").then(setLogins).catch(() => undefined);
     api<Usage>("/usage").then(setUsage).catch(() => undefined);
   };
@@ -25,9 +27,9 @@ export default function MarketersPage() {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const raw = String(f.get("phone") ?? "").replace(/\D/g, "");
-    const waPhone = raw.startsWith("05") ? "966" + raw.slice(1) : raw.startsWith("5") ? "966" + raw : raw;
+    const waPhone = saudiMobile(String(f.get("phone") ?? ""));
     setError("");
+    if (!waPhone) return setError("الجوال يبدأ بـ05 ويتكون من 10 أرقام");
     try {
       await api("/marketers", {
         method: "POST",
@@ -36,7 +38,16 @@ export default function MarketersPage() {
       form.reset();
       load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذرت الإضافة.");
+      setError(err instanceof ApiError ? err.message : "تعذرت الإضافة");
+    }
+  }
+
+  async function act(what: () => Promise<unknown>) {
+    setError("");
+    try {
+      await what();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
     }
   }
 
@@ -54,23 +65,31 @@ export default function MarketersPage() {
       <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
       <Table head={["الاسم", "واتساب", assistant && "مساعد واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
-            {list.map((m) => (
-              <tr key={m.id}>
-                <td>{m.name}</td>
-                <td className="mono">{m.waPhone}</td>
-                {assistant && <td><label className="check"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
-                <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
-                {canLogin && <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>}
-                <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
-              </tr>
-            ))}
-            {list.length === 0 && <tr><td colSpan={6} className="muted">لم يضف مسوقون بعد.</td></tr>}
-          </Table>
-      <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
+        {list.map((m) => {
+          const login = logins.find((l) => l.marketerId === m.id), inviting = open === m.id;
+          return (
+            <tr key={m.id}>
+              <td><b>{m.name}</b></td>
+              <td className="mono">{m.waPhone}</td>
+              {assistant && <td><label className="check assistant"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
+              <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
+              {canLogin && <td>{inviting ? <Invite marketer={m} login={login} onDone={(l) => { setOpen(null); if (l) setLogins(l); }} /> : <LoginState login={login} />}</td>}
+              <td><div className="rowbtns">
+                {canLogin && (login?.active
+                  ? <Sure ask="تأكيد" onSure={() => act(async () => setLogins(await api<MarketerLogin[]>(`/marketers/${m.id}/login`, { method: "DELETE" })))}>أوقف دخوله</Sure>
+                  : <button type="button" className="btn" aria-expanded={inviting} onClick={() => setOpen(inviting ? null : m.id)}>{login ? "الدعوة" : "أعطه دخول"}</button>)}
+                <Sure ask="تأكيد" onSure={() => act(async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); })}>أوقف المسوق</Sure>
+              </div></td>
+            </tr>
+          );
+        })}
+        {list.length === 0 && <tr><td colSpan={6} className="muted">ما أضفت مسوقين بعد</td></tr>}
+      </Table>
+      <form className="card addrow" onSubmit={add}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
         <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required /></label>
         <label className="f" htmlFor="districts">الأحياء<input id="districts" name="districts" type="text" placeholder="النرجس، الياسمين" /></label>
-        <div><button className="btn primary">إضافة مسوق</button></div>
+        <button className="btn primary">أضف مسوق</button>
       </form>
       {error && <p className="err" role="alert">{error}</p>}
       {!assistant && <Upgrade feature="ASSISTANT" />}
@@ -80,9 +99,18 @@ export default function MarketersPage() {
   );
 }
 
-/** A marketer's own login: invite by email, send again, or end it. */
-function Login({ marketer, login, onChange }: { marketer: Marketer; login?: MarketerLogin; onChange: (l: MarketerLogin[]) => void }) {
-  const [open, setOpen] = useState(false);
+function LoginState({ login }: { login?: MarketerLogin }) {
+  if (!login) return <span className="muted">بدون دخول</span>;
+  return (
+    <div className="loginform">
+      <bdi>{login.email}</bdi>
+      <span className="small muted">{!login.active ? "بانتظار اختيار كلمة المرور" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</span>
+    </div>
+  );
+}
+
+/** A marketer's own login: invite by email, send again, or take the invitation back. {@code onDone} gets the new list, or nothing. */
+function Invite({ marketer, login, onDone }: { marketer: Marketer; login?: MarketerLogin; onDone: (l?: MarketerLogin[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -90,38 +118,23 @@ function Login({ marketer, login, onChange }: { marketer: Marketer; login?: Mark
     setBusy(true);
     setError("");
     try {
-      onChange(await api<MarketerLogin[]>(`/marketers/${marketer.id}/login`, init));
-      setOpen(false);
+      onDone(await api<MarketerLogin[]>(`/marketers/${marketer.id}/login`, init));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
-    } finally {
       setBusy(false);
     }
   }
 
-  if (open) {
-    return (
-      <form className="loginform" onSubmit={(e) => { e.preventDefault(); void run({ method: "POST", json: { email: String(new FormData(e.currentTarget).get("email") ?? "").trim() } }); }}>
-        <input name="email" type="email" dir="ltr" required autoFocus defaultValue={login?.email} placeholder="name@example.com" aria-label={`بريد ${marketer.name}`} />
-        <div className="row">
-          <button className="btn primary" disabled={busy}>أرسل الدعوة</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>إلغاء</button>
-        </div>
-        {error && <p className="err" role="alert">{error}</p>}
-      </form>
-    );
-  }
-  if (!login) return <button className="btn" onClick={() => setOpen(true)}>أعطه دخول</button>;
   return (
-    <div className="loginform">
-      <bdi className="small">{login.email}</bdi>
-      <span className="small muted">{!login.active ? "بانتظار اختيار كلمة المرور" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</span>
+    <form className="loginform" onSubmit={(e) => { e.preventDefault(); void run({ method: "POST", json: { email: String(new FormData(e.currentTarget).get("email") ?? "").trim() } }); }}>
+      <input name="email" type="email" dir="ltr" required autoFocus defaultValue={login?.email} placeholder="name@example.com" aria-label={`بريد ${marketer.name}`} />
       <div className="rowbtns">
-        {!login.active && <button className="btn" disabled={busy} onClick={() => setOpen(true)}>أعد الدعوة</button>}
-        <button className="btn" disabled={busy} onClick={() => void run({ method: "DELETE" })}>أوقف دخوله</button>
+        <button className="btn primary" disabled={busy}>أرسل الدعوة</button>
+        {login ? <button type="button" className="btn" disabled={busy} onClick={() => void run({ method: "DELETE" })}>ألغ الدعوة</button>
+          : <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>إلغاء</button>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-    </div>
+    </form>
   );
 }
 
@@ -140,7 +153,7 @@ function Routing() {
       const r = await api<{ timeoutMinutes: number | null }>("/marketers/routing", { method: "PUT", json: { timeoutMinutes: v ? Number(v) : null } });
       setMinutes(r.timeoutMinutes);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }
@@ -189,7 +202,7 @@ function Performance() {
           ))}
         </div>
       </div>
-      {rows.length === 0 ? <p className="small muted">لا مسوقين بعد.</p> : (
+      {rows.length === 0 ? <p className="small muted">لا مسوقين بعد</p> : (
         <Table head={["المسوق", "عملاء استلمهم", "رد عليهم", "متوسط زمن الرد", "حولوا لغيره", "معاينات تمت", "لم يحضر العميل", "تقييم العملاء", "صفقات"]}>
             {rows.map((r) => (
               <tr key={r.marketerId} style={{ opacity: r.active ? 1 : 0.6 }}>

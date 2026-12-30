@@ -80,13 +80,13 @@ public class ListingController {
     private final ListingStore listings;
     private final MarketerStore marketers;
     private final PlanLimits plans;
-    private final MarketerLogins logins;
+    private final MarketerLeaving leaving;
     private final MarketerAssistants assistants;
 
-    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLogins logins,
+    public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLeaving leaving,
                              MarketerAssistants assistants) {
         this.assistants = assistants;
-        this.logins = logins;
+        this.leaving = leaving;
         this.listings = listings;
         this.marketers = marketers;
         this.plans = plans;
@@ -177,6 +177,9 @@ public class ListingController {
             throw ApiException.conflict("marketer_limit",
                     "باقتك تسمح بـ" + limit + " مسوّقين. رقِّ الباقة أو أضف مسوّقاً إضافياً.");
         }
+        if (marketers.active().stream().anyMatch(x -> x.waPhone().equals(m.waPhone()))) {
+            throw ApiException.conflict("marketer_exists", "هذا الجوال مسجل لمسوق عندك");
+        }
         return Map.of("id", marketers.insert(TenantContext.require(), m.name().trim(), m.waPhone(),
                 m.districts() == null ? List.of() : m.districts()));
     }
@@ -188,8 +191,7 @@ public class ListingController {
 
     @PostMapping("/api/marketers/{id}/deactivate")
     Map<String, Object> deactivate(@PathVariable UUID id) {
-        marketers.deactivate(id);
-        logins.revoke(id);
+        leaving.stop(id);
         return Map.of("active", false);
     }
 

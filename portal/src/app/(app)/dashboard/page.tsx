@@ -14,13 +14,13 @@ import { Few } from "@/components/Few";
 import { alertPlace } from "@/lib/alerts";
 
 const STEP_HINT: Record<string, string> = {
-  whatsapp: "الرقم نفسه والتطبيق نفسه، من نافذة Meta الرسمية.",
-  listings: "ملف Excel أو رابط إعلان من عقار. الوكيل لا يعرض إلا ما هنا.",
-  marketers: "لكل مسوق أحياؤه، ليصل كل عميل جاد للشخص الصحيح.",
-  booking: "أيام وساعات المعاينة، وصيغة رسالة التأكيد للعميل.",
-  report: "ملخص يومك يصل جوالك كل مساء.",
-  test: "حادث وكيلك كأنك عميل، قبل أن يرد على عملائك.",
-  subscribe: "اختر باقتك قبل نهاية التجربة ليستمر الوكيل دون توقف.",
+  whatsapp: "الرقم نفسه والتطبيق نفسه، من نافذة Meta الرسمية",
+  listings: "ملف Excel أو رابط إعلان من عقار. الوكيل لا يعرض إلا ما هنا",
+  marketers: "لكل مسوق أحياؤه، ليصل كل عميل جاد للشخص الصحيح",
+  booking: "أيام وساعات المعاينة، وصيغة رسالة التأكيد للعميل",
+  report: "ملخص يومك يصل جوالك كل مساء",
+  test: "حادث وكيلك كأنك عميل، قبل أن يرد على عملائك",
+  subscribe: "اختر باقتك قبل نهاية التجربة ليستمر الوكيل دون توقف",
 };
 
 const PERIODS: [7 | 30 | 90, string][] = [[7, "7 أيام"], [30, "30 يوما"], [90, "90 يوما"]];
@@ -121,7 +121,7 @@ export default function Dashboard() {
       )}
       {mockWa && (
         <div className="banner">
-          <span>الرقم المربوط تجريبي، فلن تصل رسائل عملاء حقيقيين. جرب الوكيل من البوابة الآن، واربط رقم المكتب الحقيقي حين يتاح.</span>
+          <span>الرقم المربوط تجريبي، فلن تصل رسائل عملاء حقيقيين. جرب الوكيل من البوابة الآن، واربط رقم المكتب الحقيقي حين يتاح</span>
           <Link href="/try" className="btn">جرب الوكيل</Link>
         </div>
       )}
@@ -154,7 +154,7 @@ export default function Dashboard() {
             </button>
           )}
           {showDone && <ul className="steplist done">{done.map((s) => <li key={s.key}><Icon name="check" size={16} />{s.label}</li>)}</ul>}
-          {onb.falStatus === "PENDING_REVIEW" && <p className="small muted">نتحقق من رخصة فال خلال يوم عمل، والوكيل يعمل خلال ذلك.</p>}
+          {onb.falStatus === "PENDING_REVIEW" && <p className="small muted">نتحقق من رخصة فال خلال يوم عمل، والوكيل يعمل خلال ذلك</p>}
         </section>
       )}
 
@@ -169,7 +169,7 @@ export default function Dashboard() {
               const place = alertPlace(a);
               return <li key={a.id}>
                 <span>{a.message}</span>
-                <span className="row">
+                <span className="alertacts">
                   {place && <Link className="btn" href={place.href}>{place.label}</Link>}
                   <button className="btn" onClick={() => dismiss(a.id)}>تم</button>
                 </span>
@@ -185,10 +185,9 @@ export default function Dashboard() {
         <section className="card" aria-labelledby="attn-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h2 id="attn-h">يستحق نظرة</h2>
           <div className="attn">
-            {gaps > 0 && <Link className="btn" href="/knowledge">{gaps === 1 ? "سؤال" : gaps === 2 ? "سؤالان" : `${gaps} أسئلة`} لم يعرف الوكيل جوابها هذا الأسبوع ← علمه</Link>}
-            {attention && attention.licenceEnding > 0 && <Link className="btn" href="/listings?tab=issues">{attention.licenceEnding} ترخيص إعلان ينتهي خلال 14 يوما</Link>}
-            {attention && attention.noInterest > 0 && <Link className="btn" href="/listings?tab=quiet">{attention.noInterest} عقار لم يعرضه الوكيل على أحد منذ أسبوعين</Link>}
-            {attention && attention.noCard > 0 && <Link className="btn" href="/listings?tab=nocard">{attention.noCard} عقار بلا صور أو موقع</Link>}
+            {([["/knowledge", "أسئلة بلا جواب", gaps], ["/listings?tab=issues", "تراخيص تنتهي خلال 14 يوم", attention?.licenceEnding],
+              ["/listings?tab=quiet", "عقارات ما طلبها أحد", attention?.noInterest], ["/listings?tab=nocard", "عقارات بدون صور أو موقع", attention?.noCard]] as const)
+              .map(([href, what, n]) => (n ? <Link key={href} className="btn" href={href}><span>{what}</span><b>{n}</b></Link> : null))}
           </div>
         </section>
       )}
@@ -258,7 +257,7 @@ export default function Dashboard() {
           <div className="grid2" style={{ alignItems: "stretch" }}>
             <section className="card" style={{ alignSelf: "stretch" }} aria-labelledby="districts-h">
               <h2 id="districts-h">الأحياء التي يطلبها عملاؤك</h2>
-              {ins.topDistricts.length === 0 ? <p className="small muted">لم يذكر العملاء أحياء بعد.</p> : (
+              {ins.topDistricts.length === 0 ? <p className="small muted">لم يذكر العملاء أحياء بعد</p> : (
                 <>
                   <BarList label="طلبات العملاء حسب الحي" rows={ins.topDistricts.map((d) => ({ name: d.name, value: d.requests, note: supply(d) }))} />
                   {ins.topDistricts.some((d) => d.listings === 0) && (

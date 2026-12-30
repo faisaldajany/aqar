@@ -36,7 +36,7 @@ export default function ListingMatches() {
     api<Data>(`/listings/${id}/matches`).then((d) => {
       setData(d);
       setPicked(new Set(d.matches.filter((m) => m.suggested).map((m) => m.conversationId)));
-    }).catch((e) => setError(e instanceof ApiError ? e.message : "تعذر التحميل."));
+    }).catch((e) => setError(e instanceof ApiError ? e.message : "تعذر التحميل"));
   }, [id]);
 
   function toggle(cid: string) {
@@ -70,9 +70,9 @@ export default function ListingMatches() {
       setData((d) => d && { ...d, matches: r.matches });
       setPicked(new Set(r.results.filter((x) => !x.sent && !x.error?.includes("من قبل")).map((x) => x.conversationId)));
       const failed = r.results.length - r.sent;
-      setSummary(`أرسل إلى ${customersAr(r.sent)}${failed ? `، وتعذر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم.`);
+      setSummary(`أرسل إلى ${customersAr(r.sent)}${failed ? `، وتعذر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الإرسال.");
+      setError(e instanceof ApiError ? e.message : "تعذر الإرسال");
     } finally {
       setBusy(false);
     }

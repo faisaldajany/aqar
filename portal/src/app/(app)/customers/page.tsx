@@ -97,7 +97,7 @@ function Customers() {
       setData(await api<Page>(`/customers${query ? `?${query}` : ""}`));
       setError("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر تحميل العملاء.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحميل العملاء");
     } finally {
       setLoading(false);
     }
@@ -210,7 +210,7 @@ function FollowUps() {
     try {
       setS(await api<FollowUpState>("/customers/followups", { method: "PUT", json: { days: v ? Number(v) : null } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }
@@ -230,7 +230,7 @@ function FollowUps() {
       {s.days != null && s.templateStatus !== "APPROVED" && (
         <p className="small" role="status">تبدأ الرسائل بعد أن تعتمد Meta قالب «المتابعة» على رقمكم{s.templateStatus === "REJECTED" ? " (رفض: راجع صفحة ربط واتساب)" : " (عادة خلال دقائق إلى ساعات)"}.</p>
       )}
-      {s.sentLast30Days > 0 && <p className="small muted">أرسلت {s.sentLast30Days} متابعة في آخر 30 يوما.</p>}
+      {s.sentLast30Days > 0 && <p className="small muted">أرسلت {s.sentLast30Days} متابعة في آخر 30 يوما</p>}
       {error && <p className="err" role="alert">{error}</p>}
     </section>
   );
@@ -249,7 +249,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
       onSaved(await api<Customer>(`/customers/${c.conversationId}/stage`, { method: "POST", json: { stage, ...extra } }));
       setEditing(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }

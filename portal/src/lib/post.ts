@@ -1,5 +1,6 @@
 import type { Listing, WantedItem } from "@/lib/api";
 import { priceText } from "@/lib/price";
+import { qrImage } from "@/lib/qr";
 import { COLOURS } from "@/theme";
 
 export type PostFormat = { id: string; name: string; w: number; h: number };
@@ -8,11 +9,6 @@ export const FORMATS: PostFormat[] = [
   { id: "square", name: "انستقرام", w: 1080, h: 1080 },
   { id: "x", name: "إكس", w: 1600, h: 900 },
 ];
-
-export async function qrImage(text: string): Promise<string> {
-  const { toDataURL } = await import("qrcode");
-  return toDataURL(text, { margin: 2, width: 900, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
-}
 
 function load(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, no) => {
@@ -103,7 +99,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
 
   const right = band.x + band.w - pad, max = band.w - pad * 2, u = Math.min(f.w, f.h) / 1080;
   const text = writer(c, right, max, u);
-  const { l } = d, q = (wide ? 230 : 210) * u;
+  const { l } = d, q = (wide ? 280 : 250) * u;
   let y = band.y + (wide ? f.h * 0.17 : pad + 34 * u);
   text(`${l.purpose === "SALE" ? "للبيع" : "للإيجار"} في ${l.district}`, y, 38, bright);
   y += 82 * u;

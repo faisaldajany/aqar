@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "../session";
-import { ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
+import { latinDigits, ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 import { ViewingAnswer } from "@/components/ViewingAnswer";
 import { Status, type Tone } from "@/components/Status";
 import { Few } from "@/components/Few";
@@ -27,7 +27,7 @@ export default function BookingsPage() {
     try {
       setList(await api<Booking[]>("/bookings"));
     } catch {
-      setError("تعذر تحميل المواعيد.");
+      setError("تعذر تحميل المواعيد");
     }
   }, []);
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function BookingsPage() {
 
       {review && <Review booking={review} onClose={() => { setReview(null); void load(); }} />}
 
-      {byDay.size === 0 && pending.length === 0 && <div className="card"><p className="muted">لا مواعيد في الأسبوعين القادمين.</p></div>}
+      {byDay.size === 0 && pending.length === 0 && <div className="card"><p className="muted">لا مواعيد في الأسبوعين القادمين</p></div>}
       {[...byDay.entries()].map(([day, items]) => (
         <div key={day} className="card">
           <h2>{day}</h2>
@@ -122,7 +122,7 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
       await api(`/bookings/${booking.id}/approve`, { method: "POST", json: { accessMethod: method, accessCode: code || null } });
       onClose();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذرت الموافقة.");
+      setError(e instanceof ApiError ? e.message : "تعذرت الموافقة");
     } finally {
       setBusy(false);
     }
@@ -145,7 +145,7 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
           </select></label>
         {method === "LOCK" && (
           <label className="f" htmlFor="code">رمز القفل
-            <input id="code" type="text" className="mono" placeholder="نولده إذا تركته فارغ" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /></label>
+            <input id="code" type="text" className="mono" placeholder="نولده إذا تركته فارغ" value={code} onChange={(e) => setCode(latinDigits(e.target.value).replace(/\D/g, ""))} /></label>
         )}
       </div>
       <div className="row">

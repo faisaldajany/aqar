@@ -9,7 +9,7 @@ public class ApiException extends RuntimeException {
     private final String code;
 
     public ApiException(HttpStatus status, String code, String message) {
-        super(message);
+        super(Words.plain(message));
         this.status = status;
         this.code = code;
     }

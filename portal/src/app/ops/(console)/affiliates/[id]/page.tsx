@@ -18,7 +18,7 @@ export default function OpsAffiliate() {
 
   const load = useCallback(async () => setPage(await api<PartnerPage>(`/ops/affiliates/${id}`)), [id]);
   useEffect(() => {
-    load().catch(() => setNotice({ ok: false, text: "تعذر التحميل." }));
+    load().catch(() => setNotice({ ok: false, text: "تعذر التحميل" }));
   }, [load]);
 
   async function run(key: string, fn: () => Promise<void>) {
@@ -27,7 +27,7 @@ export default function OpsAffiliate() {
     try {
       await fn();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر التنفيذ." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر التنفيذ" });
     } finally {
       setBusy("");
     }
@@ -42,7 +42,7 @@ export default function OpsAffiliate() {
         json: { fullName: String(f.get("fullName") ?? ""), phone: String(f.get("phone") ?? ""), commissionPercent: Number(f.get("rate")),
           iban: String(f.get("iban") ?? ""), note: String(f.get("note") ?? "") },
       }));
-      setNotice({ ok: true, text: "حفظ. النسبة الجديدة تسري على الدفعات القادمة فقط." });
+      setNotice({ ok: true, text: "حفظ. النسبة الجديدة تسري على الدفعات القادمة فقط" });
     });
   }
 

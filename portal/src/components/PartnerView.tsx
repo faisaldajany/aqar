@@ -35,12 +35,12 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
       <p className="small muted">
         العمولة {rate(page.affiliate.commissionPercent)} مما يدفعه المكتب قبل الضريبة، على كل دفعة اشتراك أو محادثات إضافية
         تتم {team ? "بكود المسوق" : "بكودك"} ما دام الكود فعالا. الاسترداد يخصم نصيبه من العمولة.
-        {!team && " ترى المكتب هنا ما دام كودك فعالا ومستخدما في اشتراكه."}
+        {!team && " ترى المكتب هنا ما دام كودك فعالا ومستخدما في اشتراكه"}
       </p>
 
       <section aria-labelledby="codes-h">
         <h2 id="codes-h">{team ? "الأكواد" : "أكوادك"}</h2>
-        {codes.length === 0 ? <p className="muted small">{team ? "لا أكواد بعد." : "لا أكواد بعد"}</p> : (
+        {codes.length === 0 ? <p className="muted small">{team ? "لا أكواد بعد" : "لا أكواد بعد"}</p> : (
           <div className="tbl pv"><table>
             <thead><tr><th>الكود</th><th>ما يحصل عليه المكتب</th><th>الاستخدام</th><th>الحالة</th><th /></tr></thead>
             <tbody>{codes.map((c) => (
@@ -59,7 +59,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
       <section aria-labelledby="clients-h">
         <h2 id="clients-h">{team ? "العملاء" : "عملاؤك"}</h2>
         {clients.length === 0 ? (
-          <p className="muted small">{team ? "لا عملاء بعد." : "لا عملاء بعد"}</p>
+          <p className="muted small">{team ? "لا عملاء بعد" : "لا عملاء بعد"}</p>
         ) : (
           <div className="tbl pv"><table>
             <thead><tr><th>المكتب</th><th>الحالة</th><th>الباقة</th><th>التجديد</th><th>دفع بالكود</th><th>العمولة</th></tr></thead>
@@ -105,7 +105,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
 
       <section aria-labelledby="payouts-h">
         <h2 id="payouts-h">التحويلات</h2>
-        {payouts.length === 0 ? <p className="muted small">لا تحويلات بعد.</p> : (
+        {payouts.length === 0 ? <p className="muted small">لا تحويلات بعد</p> : (
           <div className="tbl pv"><table>
             <thead><tr><th>التاريخ</th><th>المبلغ</th><th>المرجع</th>{team && <th>ملاحظة</th>}</tr></thead>
             <tbody>{payouts.map((p, i) => (

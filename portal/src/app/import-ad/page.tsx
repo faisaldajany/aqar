@@ -13,7 +13,7 @@ import { decodeAdPayload, PENDING_AD_KEY, receivePhotos, setPendingPhotos } from
 export default function ImportAdPage() {
   const router = useRouter();
   const [failed, setFailed] = useState(false);
-  const [step, setStep] = useState("نقرأ بيانات الإعلان ثم تراجعها قبل الحفظ.");
+  const [step, setStep] = useState("نقرأ بيانات الإعلان ثم تراجعها قبل الحفظ");
 
   useEffect(() => {
     const fragment = window.location.hash.slice(1);
@@ -43,7 +43,7 @@ export default function ImportAdPage() {
         {failed ? (
           <>
             <h1>تعذر قراءة الإعلان</h1>
-            <p>لم يصل الإعلان كاملا من صفحة عقار. افتح صفحة الإعلان نفسها واضغط «أرسل إلى حداء» مرة أخرى، أو الصق نص الإعلان في صفحة العقارات.</p>
+            <p>لم يصل الإعلان كاملا من صفحة عقار. افتح صفحة الإعلان نفسها واضغط «أرسل إلى حداء» مرة أخرى، أو الصق نص الإعلان في صفحة العقارات</p>
             <Link className="btn primary" href="/listings">صفحة العقارات</Link>
           </>
         ) : (

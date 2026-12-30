@@ -15,7 +15,7 @@ export default function BookingSettingsPage() {
 
   useEffect(() => {
     api<BookingSettings>("/booking-settings").then((x) => setS({ ...x, startTime: hhmm(x.startTime), endTime: hhmm(x.endTime), selfStartTime: hhmm(x.selfStartTime), selfEndTime: hhmm(x.selfEndTime) }))
-      .catch(() => setError("تعذر التحميل."));
+      .catch(() => setError("تعذر التحميل"));
   }, []);
 
   useEffect(() => {
@@ -42,9 +42,9 @@ export default function BookingSettingsPage() {
     setError("");
     try {
       await api("/booking-settings", { method: "PUT", json: s });
-      setMsg("حفظت الإعدادات.");
+      setMsg("حفظت الإعدادات");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
     }
   }
 

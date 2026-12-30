@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
-import { api, ApiError, fmt, type Listing, type ListingLink } from "@/lib/api";
+import { api, ApiError, type Listing, type ListingLink } from "@/lib/api";
 import { priceText } from "@/lib/price";
 import { useHas, useOwner, useSession } from "../../../session";
 import { Shot } from "@/components/Shot";
-import { drawPost, FORMATS, qrImage, type PostFormat } from "@/lib/post";
+import { SignPaper } from "@/components/SignPaper";
+import { qrImage } from "@/lib/qr";
+import { drawPost, FORMATS, type PostFormat } from "@/lib/post";
 
 /** Everything to put a listing in front of people: its page, the code for the sign, and pictures ready to post. */
 export default function SharePage() {
@@ -74,13 +76,13 @@ export default function SharePage() {
         </section>
         <section className="card" aria-labelledby="qr-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 id="qr-h">رمز لوحة العقار</h2>
-          <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+          <div className="signcode">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {qr && <img src={qr} alt="رمز QR لصفحة العقار" width={116} height={116} style={{ borderRadius: 8, flex: "none" }} />}
-          </div>
-          <div className="row">
-            <button type="button" className="btn primary" onClick={() => window.print()}>اطبع اللوحة</button>
-            <a className="btn" href={qr} download={`hidaa-qr-${l.adLicense}.png`}>نزل الرمز</a>
+            {qr && <img src={qr} alt="رمز QR لصفحة العقار" />}
+            <div>
+              <button type="button" className="btn primary" onClick={() => window.print()}>اطبع اللوحة</button>
+              <a className="btn" href={qr} download={`hidaa-qr-${l.adLicense}.png`}>نزل الرمز</a>
+            </div>
           </div>
         </section>
         <section className="card wide" aria-labelledby="ps-h" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -106,16 +108,7 @@ export default function SharePage() {
           )}
         </section>
       </div>
-      <div className="signpaper" aria-hidden="true">
-        <b>{l.purpose === "SALE" ? "للبيع" : "للإيجار"}</b>
-        <p>{l.propertyType}{l.areaSqm ? `، ${fmt(l.areaSqm)} م²` : ""}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {qr && <img src={qr} alt="" />}
-        <p>صور الرمز، وشوف الصور والسعر</p>
-        <p>{me.office.name}{me.whatsapp.displayPhone && <> <bdi>{me.whatsapp.displayPhone}</bdi></>}</p>
-        <small>{`رخصة فال ${me.office.falLicense}، ترخيص الإعلان ${l.adLicense}`}</small>
-        <small>التصميم من <strong>حداء</strong>، <bdi>hidaaco.com</bdi></small>
-      </div>
+      <SignPaper l={l} qr={qr} office={office} fal={fal} phone={me.whatsapp.displayPhone} />
     </>
   );
 }

@@ -15,7 +15,7 @@ export default function OpsAffiliates() {
 
   const load = useCallback(async () => setRows(await api<OpsAffiliate[]>("/ops/affiliates")), []);
   useEffect(() => {
-    load().catch(() => setNotice({ ok: false, text: "تعذر التحميل." }));
+    load().catch(() => setNotice({ ok: false, text: "تعذر التحميل" }));
   }, [load]);
 
   async function create(e: FormEvent<HTMLFormElement>) {
@@ -35,7 +35,7 @@ export default function OpsAffiliates() {
       form.reset();
       await load();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر إضافة المسوق." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر إضافة المسوق" });
     } finally {
       setBusy(false);
     }
@@ -49,12 +49,12 @@ export default function OpsAffiliates() {
       <details className="card">
         <summary><b>كيف يعمل</b></summary>
         <ul className="small" style={{ marginBottom: 0 }}>
-          <li>أضف المسوق ونسبة عمولته، فتصله دعوة لإنشاء كلمة مرور لبوابة المسوقين (<span dir="ltr">/partner</span>).</li>
-          <li>أنشئ له كودا من صفحته (أو من أكواد الخصم باختيار المسوق). المكتب الذي يطبق الكود يصبح عميلا له.</li>
-          <li>كل دفعة اشتراك أو محادثات إضافية من عميله تعطيه نسبته مما دفعه المكتب قبل الضريبة، ما دام الكود فعالا. الدفع التجريبي والأشهر المجانية بلا عمولة.</li>
-          <li>الاسترداد يخصم نصيب العمولة نفسه، حتى بعد التحويل (يخصم من التحويل القادم).</li>
-          <li>يرى المسوق اسم المكتب وباقته وحالته وتاريخ التجديد والمبالغ، ما دام الكود فعالا ومستخدما. إيقاف الكود أو انتقال المكتب لكود آخر يخفي المكتب عنه ويوقف العمولة.</li>
-          <li>سجل التحويل البنكي من صفحة المسوق، فتسوى كل عمولاته المستحقة.</li>
+          <li>أضف المسوق ونسبة عمولته، فتصله دعوة لإنشاء كلمة مرور لبوابة المسوقين (<span dir="ltr">/partner</span>)</li>
+          <li>أنشئ له كودا من صفحته (أو من أكواد الخصم باختيار المسوق). المكتب الذي يطبق الكود يصبح عميلا له</li>
+          <li>كل دفعة اشتراك أو محادثات إضافية من عميله تعطيه نسبته مما دفعه المكتب قبل الضريبة، ما دام الكود فعالا. الدفع التجريبي والأشهر المجانية بلا عمولة</li>
+          <li>الاسترداد يخصم نصيب العمولة نفسه، حتى بعد التحويل (يخصم من التحويل القادم)</li>
+          <li>يرى المسوق اسم المكتب وباقته وحالته وتاريخ التجديد والمبالغ، ما دام الكود فعالا ومستخدما. إيقاف الكود أو انتقال المكتب لكود آخر يخفي المكتب عنه ويوقف العمولة</li>
+          <li>سجل التحويل البنكي من صفحة المسوق، فتسوى كل عمولاته المستحقة</li>
         </ul>
       </details>
 
@@ -85,7 +85,7 @@ export default function OpsAffiliates() {
         <thead><tr><th>المسوق</th><th>العمولة</th><th>الأكواد</th><th>العملاء الحاليون</th><th>مستحق</th><th>حول</th><th>الدخول</th><th>الحالة</th></tr></thead>
         <tbody>
           {rows == null && <tr><td colSpan={8} className="muted">جار التحميل…</td></tr>}
-          {rows?.length === 0 && <tr><td colSpan={8} className="muted">لا مسوقين بعد.</td></tr>}
+          {rows?.length === 0 && <tr><td colSpan={8} className="muted">لا مسوقين بعد</td></tr>}
           {rows?.map((a) => (
             <tr key={a.id}>
               <td><Link href={`/ops/affiliates/${a.id}`}><b>{a.fullName}</b></Link><br /><span className="small muted" dir="ltr">{a.email}</span></td>

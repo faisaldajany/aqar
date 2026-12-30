@@ -87,19 +87,19 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
             await api(`/listings/${created.id}/photos`, { method: "POST", body: form });
           } catch (err) {
             failed++;
-            if (!reason) reason = err instanceof ApiError ? err.message : "انقطع الاتصال أثناء الرفع.";
+            if (!reason) reason = err instanceof ApiError ? err.message : "انقطع الاتصال أثناء الرفع";
           }
         }
         setProgress("");
         if (failed > 0) {
-          setError(`حفظ العقار، وتعذر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل.`);
+          setError(`حفظ العقار، وتعذر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل`);
           setBusy(false);
           return;
         }
       }
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }
@@ -113,7 +113,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       await api(`/listings/${id}/photos`, { method: "POST", body: form });
       setPhotos(await api(`/listings/${id}/photos`));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر رفع الصورة.");
+      setError(err instanceof ApiError ? err.message : "تعذر رفع الصورة");
     }
   }
 

@@ -85,7 +85,7 @@ class MarketerAssistant implements BeforeTheAgent {
         AssistantTool tool = tools.get(name);
         if (tool == null) return AgentTool.error("unknown tool " + name);
         // From here the database shows this marketer's viewings and customers only.
-        TenantContext.limitTo(staff.marketer().id());
+        if (!tool.readsThisChat()) TenantContext.limitTo(staff.marketer().id());
         try {
             return tool.run(new ToolArgs(args), staff);
         } catch (ApiException e) {

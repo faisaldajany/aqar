@@ -48,6 +48,7 @@ class ViewingAnswersTest extends IntegrationTest {
                 insert into bookings (office_id, conversation_id, listing_id, mode, starts_at, ends_at, status, customer_name)
                 select ?, c.id, l.id, 'WITH_MARKETER', now() + interval '30 minutes', now() + interval '1 hour', 'CONFIRMED', 'سعد'
                 from l, conversations c returning id""").params(office, office).query(UUID.class).single());
+        for (int i = 0; i < 50 && sent().isEmpty(); i++) Thread.sleep(100); // the answer to that first message
         ((MockWhatsAppClient) whatsapp).reset();
     }
 

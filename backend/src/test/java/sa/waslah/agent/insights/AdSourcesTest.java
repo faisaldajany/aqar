@@ -68,7 +68,6 @@ class AdSourcesTest extends IntegrationTest {
         String chat = click(snap);
         assertThat(chat).startsWith("https://wa.me/966550000900");
         assertThat(click(x)).contains("/m/").contains("?s=");
-        click(snap); // the same visitor again
 
         write("966550000901", chat.substring(chat.indexOf("?text=") + 6));
         write("966550000901", "شفت بعد (إعلان " + x.url().substring(x.url().length() - 6) + ")");

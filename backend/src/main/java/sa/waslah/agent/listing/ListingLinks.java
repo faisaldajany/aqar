@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,11 @@ public class ListingLinks {
                 .params(id, TenantContext.require())
                 .query((rs, n) -> Map.<String, Object>of("url", pages.address("/p/" + rs.getString(1)), "views", rs.getInt(2), "clicks", rs.getInt(3), "scans", rs.getInt(4)))
                 .single();
+    }
+
+    /** Where its page is; empty when it is off the market. Runs as the office. */
+    public Optional<String> address(UUID id) {
+        return listings.find(id).filter(ListingStore.Listing::available).map(l -> (String) link(id).get("url"));
     }
 
     Map<String, Object> page(String code) {

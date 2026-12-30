@@ -26,6 +26,11 @@ class AddListingTool implements AssistantTool {
     }
 
     @Override
+    public boolean readsThisChat() {
+        return true;
+    }
+
+    @Override
     public JsonNode run(ToolArgs a, Staff staff) {
         String license = a.text("ad_license"), expiry = a.text("license_expiry"), pricing = a.text("price_type");
         BigDecimal rooms = a.positive("rooms", 3);

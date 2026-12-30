@@ -21,6 +21,11 @@ class AddPhotosTool implements AssistantTool {
     }
 
     @Override
+    public boolean readsThisChat() {
+        return true;
+    }
+
+    @Override
     public JsonNode run(ToolArgs a, Staff staff) {
         UUID id = a.id("listing_id");
         if (id == null) return AgentTool.error("listing_id must be an id returned by find_listings");

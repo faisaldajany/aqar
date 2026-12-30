@@ -82,7 +82,8 @@ public class PlanLimits {
         RENTALS(Plan.GROWTH, "تذكيرات عقود الإيجار"),
         ANALYTICS(Plan.GROWTH, "التحليلات الكاملة"),
         PRICE_ADVICE(Plan.GROWTH, "مقارنة سعرك بميزانيات العملاء"),
-        COMMISSIONS(Plan.GROWTH, "العمولات");
+        COMMISSIONS(Plan.GROWTH, "العمولات"),
+        PARTNERS(Plan.GROWTH, "التعاون بين المكاتب");
 
         public final Plan from;
         public final String arabicName;

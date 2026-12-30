@@ -65,8 +65,8 @@ export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange:
           <span className="rowbtns">
             <button type="button" className="btn primary" disabled={busy} onClick={() => void accept(b)}>اعتمد</button>
             <button type="button" className="btn" disabled={busy} onClick={() => void reject(b)}>ارفض</button>
-            {asks && b.hasOwner && !waiting(b) && <button type="button" className="btn" disabled={busy} onClick={() => void ask(b)}>اسأل المالك</button>}
           </span>
+          {asks && b.hasOwner && !waiting(b) && <button type="button" className="btn" disabled={busy} onClick={() => void ask(b)}>اسأل المالك</button>}
           {b.ownerAskedAt && <Status tone={b.ownerAnswer === "PRICE" ? "ok" : "warn"}>{ownerSaid(b)}</Status>}
         </div>
       ))}</Few>

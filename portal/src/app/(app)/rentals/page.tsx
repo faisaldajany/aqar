@@ -62,10 +62,11 @@ export default function RentalsPage() {
                   <td><b>{r.title}</b>{r.annualRent != null && <div className="small muted">{fmt(r.annualRent)} ريال بالسنة</div>}</td>
                   <td>{r.tenantName}<div className="small muted"><bdi className="mono">{localPhone(r.tenantPhone)}</bdi></div></td>
                   <td>{r.ownerPhone ? <>{r.ownerName ?? "المالك"}<div className="small muted"><bdi className="mono">{localPhone(r.ownerPhone)}</bdi></div></> : <span className="muted">{r.ownerName ?? "بدون"}</span>}</td>
-                  <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status></td>
-                  <td className="small">
+                  <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status>
                     {r.tenantAnswer && <div><Status tone={r.tenantAnswer === "LEAVE" ? "warn" : "ok"}>{r.tenantAnswer === "RENEW" ? "المستأجر يبي يجدد" : r.advertised ? "المستأجر طالع، ونزل الإعلان" : "المستأجر طالع"}</Status></div>}
                     {!!next[r.id]?.waiting && <div>{`${customersAr(next[r.id].waiting!)} يدورون مثله`}</div>}
+                  </td>
+                  <td className="small">
                     {r.lastError ? <span style={{ color: "var(--bad)" }}>{r.lastError}</span>
                       : r.tenantRemindedAt ? `وصل المستأجر ${timeAgoAr(r.tenantRemindedAt)}${r.ownerRemindedAt ? " والمالك معه" : ""}` : <span className="muted">{daysUntil(r.endsOn) < 0 ? "انتهى قبل التذكير" : daysUntil(r.endsOn) <= r.remindDays ? "يوصلهم خلال ساعات، بين 10 الصباح و8 المساء" : `قبل النهاية بـ ${r.remindDays} يوم`}</span>}
                   </td>

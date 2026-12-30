@@ -5,8 +5,10 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas, useOwner } from "../session";
-import { api, ApiError, latinDigits, type FollowUpState } from "@/lib/api";
+import { api, ApiError, latinDigits, type FollowUpState, TEMP_LABELS } from "@/lib/api";
 import { demoOn } from "@/lib/demo";
+import { Status } from "@/components/Status";
+import { Few } from "@/components/Few";
 
 type Stage = "NEW" | "CONTACTED" | "VIEWING" | "WON" | "LOST";
 type Temperature = "HOT" | "WARM" | "COLD";
@@ -27,7 +29,6 @@ const STAGES: [Stage | "ALL", string][] = [
   ["ALL", "الكل"], ["NEW", "جديد"], ["CONTACTED", "تواصلنا"], ["VIEWING", "عاين"], ["WON", "تمت الصفقة"], ["LOST", "لم تتم"],
 ];
 const STAGE_LABEL: Record<Stage, string> = { NEW: "جديد", CONTACTED: "تواصلنا", VIEWING: "عاين", WON: "تمت الصفقة", LOST: "لم تتم" };
-const TEMP: Record<Temperature, [string, string]> = { HOT: ["جاد", "p-ok"], WARM: ["مهتم", "p-warn"], COLD: ["يستكشف", "p-idle"] };
 const PAYMENT: Record<string, string> = { CASH: "كاش", FINANCE: "تمويل", INSTALLMENTS: "أقساط" };
 
 const sarFmt = (n: number) => `${Math.round(n).toLocaleString("en-US")} ريال`;
@@ -96,7 +97,7 @@ function Customers() {
       setData(await api<Page>(`/customers${query ? `?${query}` : ""}`));
       setError("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر تحميل العملاء.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحميل العملاء.");
     } finally {
       setLoading(false);
     }
@@ -153,9 +154,9 @@ function Customers() {
             <label className="f">الحي
               <input value={f.district} onChange={(e) => set("district")(e.target.value)} />
             </label>
-            {owner && <label className="f">المسوّق
+            {owner && <label className="f">المسوق
               <select value={f.marketer} onChange={(e) => set("marketer")(e.target.value)}>
-                <option value="">الكل</option><option value="none">بلا مسوّق</option>
+                <option value="">الكل</option><option value="none">بلا مسوق</option>
                 {data?.marketers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>}
@@ -175,14 +176,14 @@ function Customers() {
       </div>
 
       {error && <p className="err" role="alert">{error}</p>}
-      {!data ? <p className="muted">جارٍ التحميل…</p> : data.customers.length === 0 ? (
+      {!data ? <p className="muted">جار التحميل…</p> : data.customers.length === 0 ? (
         <section className="card emptystate">
           <h2>{data.stages.ALL === 0 && !query ? "لا عملاء بعد" : "لا عملاء مطابقون"}</h2>
         </section>
       ) : (
-        <ul className="custlist" style={{ opacity: loading ? 0.6 : 1 }} aria-busy={loading}>
+        <Few key={query} kind="list" as="ul" className={loading ? "custlist loading" : "custlist"} aria-busy={loading}>
           {data.customers.map((c) => <Row key={c.conversationId} c={c} onSaved={replace} />)}
-        </ul>
+        </Few>
       )}
       {data && data.total > data.customers.length && (
         <p className="small muted">يظهر أول {data.customers.length} من {data.total}.</p>
@@ -206,7 +207,7 @@ function FollowUps() {
     try {
       setS(await api<FollowUpState>("/customers/followups", { method: "PUT", json: { days: v ? Number(v) : null } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
     }
@@ -220,13 +221,13 @@ function FollowUps() {
         </div>
         <select aria-label="المتابعة التلقائية" value={s.days ?? ""} disabled={busy} onChange={(e) => void change(e.target.value)}>
           <option value="">متوقفة</option>
-          {[2, 3, 5, 7, 14].map((d) => <option key={d} value={d}>بعد {d === 2 ? "يومين" : d <= 10 ? `${d} أيام` : `${d} يوماً`} من التوقف</option>)}
+          {[2, 3, 5, 7, 14].map((d) => <option key={d} value={d}>بعد {d === 2 ? "يومين" : d <= 10 ? `${d} أيام` : `${d} يوما`} من التوقف</option>)}
         </select>
       </div>
       {s.days != null && s.templateStatus !== "APPROVED" && (
-        <p className="small" role="status">تبدأ الرسائل بعد أن تعتمد Meta قالب «المتابعة» على رقمكم{s.templateStatus === "REJECTED" ? " (رُفض: راجع صفحة ربط واتساب)" : " (عادة خلال دقائق إلى ساعات)"}.</p>
+        <p className="small" role="status">تبدأ الرسائل بعد أن تعتمد Meta قالب «المتابعة» على رقمكم{s.templateStatus === "REJECTED" ? " (رفض: راجع صفحة ربط واتساب)" : " (عادة خلال دقائق إلى ساعات)"}.</p>
       )}
-      {s.sentLast30Days > 0 && <p className="small muted">أُرسلت {s.sentLast30Days} متابعة في آخر 30 يوماً.</p>}
+      {s.sentLast30Days > 0 && <p className="small muted">أرسلت {s.sentLast30Days} متابعة في آخر 30 يوما.</p>}
       {error && <p className="err" role="alert">{error}</p>}
     </section>
   );
@@ -245,7 +246,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
       onSaved(await api<Customer>(`/customers/${c.conversationId}/stage`, { method: "POST", json: { stage, ...extra } }));
       setEditing(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
     }
@@ -268,7 +269,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
   }
 
   const need = [c.propertyType, c.purpose === "SALE" ? "للشراء" : c.purpose === "RENT" ? "للإيجار" : null].filter(Boolean).join(" ");
-  const [tLabel, tCls] = TEMP[c.temperature];
+  const [tLabel, tCls] = TEMP_LABELS[c.temperature];
   return (
     <li className="custrow">
       <div className="who">
@@ -280,8 +281,8 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
         {(budget(c) || c.payment) && <span className="muted">{[budget(c), c.payment ? PAYMENT[c.payment] : null].filter(Boolean).join(" · ")}</span>}
       </div>
       <div className="meta small">
-        <span className={`pill ${tCls}`}>{tLabel}</span>
-        <span className="muted">{c.marketer ?? "بلا مسوّق"}</span>
+        <Status tone={tCls}>{tLabel}</Status>
+        <span className="muted">{c.marketer ?? "بلا مسوق"}</span>
         <span className="muted">{ago(c.lastMessageAt ?? c.createdAt)}</span>
       </div>
       <div className="stagecell">
@@ -291,7 +292,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
         </select>
         {!editing && c.stage === "WON" && c.dealValue != null && <span className="small">{sarFmt(c.dealValue)}</span>}
         {!editing && c.stage === "LOST" && c.lostReason && <span className="small muted">{c.lostReason}</span>}
-        {!editing && c.stageAuto && <span className="small muted" title="من المحادثة: ردّ أحد من المكتب، أو حُجز موعد أو تمت معاينة">حدّدها حداء</span>}
+        {!editing && c.stageAuto && <span className="small muted" title="من المحادثة: رد أحد من المكتب، أو حجز موعد أو تمت معاينة">حددها حداء</span>}
         {editing && (
           <form className="stagedetail" onSubmit={submitDetail}>
             <input ref={value} name="detail" autoFocus inputMode={editing === "WON" ? "numeric" : "text"}

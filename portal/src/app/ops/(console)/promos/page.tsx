@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { day, PLAN_NAMES, type OpsOffice, type OpsPromo } from "@/lib/ops";
+import { Status } from "@/components/Status";
 
 type Kind = OpsPromo["kind"];
 type Marketer = { id: string; fullName: string; commissionPercent: number };
@@ -52,9 +53,9 @@ export default function OpsPromos() {
       const own = fromLink.current && list.find((p) => p.affiliateId === fromLink.current && p.active);
       if (own) {
         startEdit(own);
-        setNotice({ ok: true, text: `لهذا المسوّق كود فعّال (${own.code})، فهو مفتوح للتعديل.` });
+        setNotice({ ok: true, text: `لهذا المسوق كود فعال (${own.code})، فهو مفتوح للتعديل.` });
       }
-    }).catch(() => setNotice({ ok: false, text: "تعذّر التحميل." }));
+    }).catch(() => setNotice({ ok: false, text: "تعذر التحميل." }));
   }, [load, startEdit]);
 
   const marketerName = (id: string | null) => marketers.find((m) => m.id === id)?.fullName;
@@ -99,10 +100,10 @@ export default function OpsPromos() {
       });
       if (editing) stopEdit();
       else formEl.reset();
-      setNotice({ ok: true, text: `${editing ? "حُفظ" : "أُنشئ"} ${p.code}: ${p.summary}` });
+      setNotice({ ok: true, text: `${editing ? "حفظ" : "أنشئ"} ${p.code}: ${p.summary}` });
       await load();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذّر الحفظ." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر الحفظ." });
     } finally {
       setBusy("");
     }
@@ -115,7 +116,7 @@ export default function OpsPromos() {
       await api(`/ops/promos/${p.id}/active`, { method: "POST", json: { active: !p.active } });
       await load();
     } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذّر التنفيذ." });
+      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "تعذر التنفيذ." });
     } finally {
       setBusy("");
     }
@@ -133,12 +134,12 @@ export default function OpsPromos() {
         <summary><b>كيف تعمل الأكواد</b></summary>
         <ul className="small" style={{ marginBottom: 0 }}>
           <li><b>نسبة أو مبلغ:</b> خصم على فواتير الاشتراك فقط (لا المحادثات الإضافية)، لعدد الدفعات الذي تحدده. الدفعة شهر في الشهري وسنة في السنوي. فارغ = كل التجديدات.</li>
-          <li>الضريبة تُحسب على المبلغ بعد الخصم. خصم 100٪ يفعّل الفترة دون صفحة دفع ويتجدد تلقائياً حتى تنتهي دفعاته.</li>
-          <li><b>أيام تجربة:</b> تُضاف للتجربة المجانية فوراً، للحسابات التي لم تشترك بعد.</li>
-          <li>كل مكتب يستخدم الكود مرة واحدة، وخصماً واحداً في الوقت نفسه. يُحسب الاستخدام عند تطبيق الكود، فلا يتجاوز الحد الأقصى أبداً، ويعود إذا أزال المكتب الكود قبل أي دفعة.</li>
+          <li>الضريبة تحسب على المبلغ بعد الخصم. خصم 100٪ يفعل الفترة دون صفحة دفع ويتجدد تلقائيا حتى تنتهي دفعاته.</li>
+          <li><b>أيام تجربة:</b> تضاف للتجربة المجانية فورا، للحسابات التي لم تشترك بعد.</li>
+          <li>كل مكتب يستخدم الكود مرة واحدة، وخصما واحدا في الوقت نفسه. يحسب الاستخدام عند تطبيق الكود، فلا يتجاوز الحد الأقصى أبدا، ويعود إذا أزال المكتب الكود قبل أي دفعة.</li>
           <li>الخصم الذي بدأ يستمر لمدته حتى لو انتهى الكود أو أوقفته. الإيقاف يمنع الاستخدام الجديد فقط.</li>
-          <li><b>التعديل:</b> قبل أن يستخدمه أي مكتب يتغير كل شيء. بعد الاستخدام يبقى الكود والخصم وعدد دفعاته كما هي حتى لا يتغير السعر على من يستخدمه، ويتغير الباقي (التواريخ، الحد، الباقات، الملاحظة، المسوّق).</li>
-          <li><b>المسوّق:</b> له كود فعّال واحد. لعرض جديد عدّل كوده، أو أوقفه ثم أنشئ غيره.</li>
+          <li><b>التعديل:</b> قبل أن يستخدمه أي مكتب يتغير كل شيء. بعد الاستخدام يبقى الكود والخصم وعدد دفعاته كما هي حتى لا يتغير السعر على من يستخدمه، ويتغير الباقي (التواريخ، الحد، الباقات، الملاحظة، المسوق).</li>
+          <li><b>المسوق:</b> له كود فعال واحد. لعرض جديد عدل كوده، أو أوقفه ثم أنشئ غيره.</li>
           <li>رابط التسجيل بالكود: <span dir="ltr">{origin}/signup?promo=CODE</span></li>
         </ul>
       </details>
@@ -151,7 +152,7 @@ export default function OpsPromos() {
         {locked && (
           <p className="small muted" style={{ margin: 0 }}>
             استخدمه {editing!.redemptions === 1 ? "مكتب واحد" : `${editing!.redemptions} مكاتب`}، فالكود والخصم وعدد دفعاته ثابتة حتى لا يتغير السعر عليهم.
-            لعرض جديد أنشئ كوداً آخر وأوقف هذا.
+            لعرض جديد أنشئ كودا آخر وأوقف هذا.
           </p>
         )}
         <div className="grid3">
@@ -192,47 +193,47 @@ export default function OpsPromos() {
           <label className="f" htmlFor="max">أقصى عدد مكاتب<input id="max" name="max" type="number" min={Math.max(1, editing?.redemptions ?? 1)}
             placeholder="فارغ = بلا حد" defaultValue={editing?.maxRedemptions ?? undefined} /></label>
           <label className="f" htmlFor="startsOn">يبدأ في<input id="startsOn" name="startsOn" type="date" defaultValue={editing?.startsOn ?? undefined} /></label>
-          <label className="f" htmlFor="expiresOn">ينتهي في (شاملاً)<input id="expiresOn" name="expiresOn" type="date" defaultValue={editing?.expiresOn ?? undefined} /></label>
+          <label className="f" htmlFor="expiresOn">ينتهي في (شاملا)<input id="expiresOn" name="expiresOn" type="date" defaultValue={editing?.expiresOn ?? undefined} /></label>
         </div>
-        <label className="check"><input type="checkbox" name="newOnly" defaultChecked={editing ? editing.newCustomersOnly : true} />للمشتركين الجدد فقط (لم يدفعوا اشتراكاً من قبل)</label>
-        <label className="f" htmlFor="marketer">المسوّق صاحب الكود
+        <label className="check"><input type="checkbox" name="newOnly" defaultChecked={editing ? editing.newCustomersOnly : true} />للمشتركين الجدد فقط (لم يدفعوا اشتراكا من قبل)</label>
+        <label className="f" htmlFor="marketer">المسوق صاحب الكود
           <select id="marketer" value={marketer} onChange={(e) => setMarketer(e.target.value)}>
-            <option value="">بلا مسوّق</option>
-            {marketerMissing && <option value={editing!.affiliateId!}>المسوّق الحالي (موقوف)</option>}
+            <option value="">بلا مسوق</option>
+            {marketerMissing && <option value={editing!.affiliateId!}>المسوق الحالي (موقوف)</option>}
             {marketers.map((m) => <option key={m.id} value={m.id}>{m.fullName} (عمولة {m.commissionPercent}٪)</option>)}
           </select>
           {taken ? (
             <span className="err" role="alert" style={{ margin: 0 }}>
-              لهذا المسوّق كود فعّال: <bdi dir="ltr">{taken.code}</bdi>. له كود واحد في الوقت نفسه.{" "}
-              <button type="button" className="btn" onClick={() => startEdit(taken)}>عدّل كوده</button>
+              لهذا المسوق كود فعال: <bdi dir="ltr">{taken.code}</bdi>. له كود واحد في الوقت نفسه.{" "}
+              <button type="button" className="btn" onClick={() => startEdit(taken)}>عدل كوده</button>
             </span>
           ) : marketer ? (
             <span className="small muted">
-              المكتب الذي يطبّق الكود يصبح عميلاً لهذا المسوّق، ويكسب عمولته من كل دفعة ما دام الكود فعّالاً. يُفضّل ترك «عدد الدفعات المخصومة» فارغاً.
-              {editing && editing.affiliateId !== (marketer || null) && " عملاء الكود الحاليون ينتقلون للمسوّق الجديد من الآن، وعمولاتهم السابقة تبقى للسابق."}
+              المكتب الذي يطبق الكود يصبح عميلا لهذا المسوق، ويكسب عمولته من كل دفعة ما دام الكود فعالا. يفضل ترك «عدد الدفعات المخصومة» فارغا.
+              {editing && editing.affiliateId !== (marketer || null) && " عملاء الكود الحاليون ينتقلون للمسوق الجديد من الآن، وعمولاتهم السابقة تبقى للسابق."}
             </span>
           ) : null}
         </label>
         <label className="f" htmlFor="note">ملاحظة داخلية<input id="note" name="note" maxLength={200} placeholder="مثل: معرض سيتي سكيب" defaultValue={editing?.note ?? undefined} /></label>
         {notice && <p className={notice.ok ? "small" : "err"} role={notice.ok ? "status" : "alert"}>{notice.text}</p>}
         <div><button className="btn primary" disabled={busy === "save" || blocked}>
-          {busy === "save" ? "جارٍ الحفظ…" : editing ? "احفظ التعديل" : "أنشئ الكود"}
+          {busy === "save" ? "جار الحفظ…" : editing ? "احفظ التعديل" : "أنشئ الكود"}
         </button></div>
       </form>
 
       <div className="tbl"><table>
         <thead><tr><th>الكود</th><th>الخصم</th><th>الاستخدام</th><th>الصلاحية</th><th>الحالة</th><th /></tr></thead>
         <tbody>
-          {promos == null && <tr><td colSpan={6} className="muted">جارٍ التحميل…</td></tr>}
+          {promos == null && <tr><td colSpan={6} className="muted">جار التحميل…</td></tr>}
           {promos?.length === 0 && <tr><td colSpan={6} className="muted">لا أكواد بعد.</td></tr>}
           {promos?.map((p) => (
             <tr key={p.id} aria-current={editing?.id === p.id ? "true" : undefined}>
               <td><b dir="ltr">{p.code}</b>{p.note && <><br /><span className="small muted">{p.note}</span></>}
-                {p.affiliateId && <><br /><Link className="small" href={`/ops/affiliates/${p.affiliateId}`}>المسوّق: {marketerName(p.affiliateId) ?? "—"}</Link></>}</td>
+                {p.affiliateId && <><br /><Link className="small" href={`/ops/affiliates/${p.affiliateId}`}>المسوق: {marketerName(p.affiliateId) ?? "—"}</Link></>}</td>
               <td className="small">{p.summary}{p.newCustomersOnly ? " · للجدد" : ""}</td>
               <td>{p.redemptions}{p.maxRedemptions ? ` / ${p.maxRedemptions}` : ""}</td>
               <td className="small">{p.startsOn ? `من ${day(p.startsOn)} ` : ""}{p.expiresOn ? `حتى ${day(p.expiresOn)}` : "بلا انتهاء"}</td>
-              <td>{p.active ? <span className="pill p-ok">فعّال</span> : <span className="pill p-idle">موقوف</span>}</td>
+              <td>{p.active ? <Status tone="ok">فعال</Status> : <Status tone="idle">موقوف</Status>}</td>
               <td>
                 <div className="row">
                   <button type="button" className="btn" onClick={() => startEdit(p)}>تعديل</button>

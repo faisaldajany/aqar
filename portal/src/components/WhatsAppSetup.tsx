@@ -5,6 +5,7 @@ import { ReactNode, useState } from "react";
 import { api, saudiMobile } from "@/lib/api";
 import { ErrorNote, Field, Form, Submit } from "./Form";
 import { Icon } from "./Icon";
+import { Status } from "@/components/Status";
 
 export type SetupStepKey = "number" | "app" | "registered" | "profile" | "facebook" | "active" | "connect" | "test";
 
@@ -25,7 +26,7 @@ export type WaSetup = {
 const LOCALE = "ar-SA-u-ca-gregory-nu-latn";
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
-const days = (n: number) => (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
+const days = (n: number) => (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوما`);
 
 const APP_STORE = "https://apps.apple.com/app/whatsapp-business/id1386412706";
 const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.whatsapp.w4b";
@@ -67,11 +68,11 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
     return (
       <section className="card wasetup" aria-labelledby="wa-h">
         <h1 id="wa-h">اربط رقم واتساب المكتب</h1>
-        <p>يرد وكيل حداء على عملائك من رقم المكتب نفسه، وتبقى أنت ومسوّقوك تردّون من تطبيق واتساب للأعمال. نمشي معك خطوة بخطوة، وتؤكّد كل خطوة هنا.</p>
-        <h2 className="q">هل رقم المكتب مسجّل الآن في تطبيق <b>واتساب للأعمال</b>؟</h2>
+        <p>يرد وكيل حداء على عملائك من رقم المكتب نفسه، وتبقى أنت ومسوقوك تردون من تطبيق واتساب للأعمال. نمشي معك خطوة بخطوة، وتؤكد كل خطوة هنا.</p>
+        <h2 className="q">هل رقم المكتب مسجل الآن في تطبيق <b>واتساب للأعمال</b>؟</h2>
         <div className="row">
           <button className="btn primary" disabled={busy} onClick={() => choose(false)}>لا، ليس بعد</button>
-          <button className="btn" disabled={busy} onClick={() => choose(true)}>نعم، مسجّل</button>
+          <button className="btn" disabled={busy} onClick={() => choose(true)}>نعم، مسجل</button>
         </div>
         {error?.key === "path" && <ErrorNote error={error.error} />}
       </section>
@@ -88,13 +89,13 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
       case "app":
         return (
           <>
-            <p>{has ? "حدّث تطبيق واتساب للأعمال إلى آخر إصدار على الجوال الذي فيه رقم المكتب." : "ثبّت تطبيق واتساب للأعمال على الجوال الذي فيه شريحة رقم المكتب. هو تطبيق مستقل عن واتساب العادي ومجاني."}</p>
+            <p>{has ? "حدث تطبيق واتساب للأعمال إلى آخر إصدار على الجوال الذي فيه رقم المكتب." : "ثبت تطبيق واتساب للأعمال على الجوال الذي فيه شريحة رقم المكتب. هو تطبيق مستقل عن واتساب العادي ومجاني."}</p>
             <div className="row">
               <a className="btn" href={APP_STORE} target="_blank" rel="noopener noreferrer">App Store · آيفون</a>
               <a className="btn" href={PLAY_STORE} target="_blank" rel="noopener noreferrer">Google Play · أندرويد</a>
             </div>
             <p className="small muted">يلزم الإصدار 2.24.17 أو أحدث. تعرف إصدارك من التطبيق: الإعدادات ← المساعدة ← معلومات التطبيق.</p>
-            <Done busy={busy} label={has ? "حدّثته" : "ثبّتّه وهو آخر إصدار"} onClick={() => confirm("app")} />
+            <Done busy={busy} label={has ? "حدثته" : "ثبته وهو آخر إصدار"} onClick={() => confirm("app")} />
           </>
         );
       case "registered":
@@ -104,7 +105,7 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
           <>
             <p>من التطبيق: <b>الإعدادات ← أدوات الأعمال ← الملف التجاري</b>، ثم أكمل:</p>
             <ul className="small">
-              <li><b>اسم النشاط</b>: الاسم الذي يراه العملاء، مثل «{state.officeName}». يثبّت Meta هذا الاسم عند الربط، فراجعه الآن.</li>
+              <li><b>اسم النشاط</b>: الاسم الذي يراه العملاء، مثل «{state.officeName}». يثبت Meta هذا الاسم عند الربط، فراجعه الآن.</li>
               <li><b>الفئة</b>: عقارات.</li>
               <li><b>العنوان وساعات العمل والبريد الإلكتروني</b> للمكتب.</li>
             </ul>
@@ -114,25 +115,25 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
       case "facebook":
         return (
           <>
-            <p>عند الربط تسجّل الدخول في نافذة Meta بحساب فيسبوك. يكفي حسابك الشخصي، ولا يُنشر عليه شيء.</p>
-            <p className="small muted">ليس لديك حساب؟ أنشئه من <a href="https://www.facebook.com/r.php" target="_blank" rel="noopener noreferrer">facebook.com</a>. في نافذة الربط تختار حساب أعمال Meta للمكتب أو تنشئ واحداً: اسم المكتب الرسمي، والدولة، وموقعه الإلكتروني إن وُجد.</p>
+            <p>عند الربط تسجل الدخول في نافذة Meta بحساب فيسبوك. يكفي حسابك الشخصي، ولا ينشر عليه شيء.</p>
+            <p className="small muted">ليس لديك حساب؟ أنشئه من <a href="https://www.facebook.com/r.php" target="_blank" rel="noopener noreferrer">facebook.com</a>. في نافذة الربط تختار حساب أعمال Meta للمكتب أو تنشئ واحدا: اسم المكتب الرسمي، والدولة، وموقعه الإلكتروني إن وجد.</p>
             <Done busy={busy} label="عندي حساب فيسبوك" onClick={() => confirm("facebook")} />
           </>
         );
       case "active":
         return (
           <>
-            <p>يشترط Meta أن يُستخدم الرقم في التطبيق <b>7 أيام على الأقل</b> قبل ربطه. ردّ على عملائك منه كالمعتاد؛ المحادثات الحقيقية تساعد.</p>
+            <p>يشترط Meta أن يستخدم الرقم في التطبيق <b>7 أيام على الأقل</b> قبل ربطه. رد على عملائك منه كالمعتاد؛ المحادثات الحقيقية تساعد.</p>
             {state.readyOn && (
               <div className="nextstep">
                 <div>
                   <span className="small muted">يجهز الربط</span>
                   <h3>{day(state.readyOn)}</h3>
                 </div>
-                <span className="pill p-warn">بقي {days(state.daysLeft)}</span>
+                <Status tone="warn">بقي {days(state.daysLeft)}</Status>
               </div>
             )}
-            <p className="small">في الأثناء جهّز حداء: <Link href="/listings">أضف عقاراتك</Link> · <Link href="/marketers">أضف المسوّقين</Link> · <Link href="/try">جرّب الوكيل</Link></p>
+            <p className="small">في الأثناء جهز حداء: <Link href="/listings">أضف عقاراتك</Link> · <Link href="/marketers">أضف المسوقين</Link> · <Link href="/try">جرب الوكيل</Link></p>
           </>
         );
       case "connect":
@@ -140,20 +141,20 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
           <>
             <p className="small muted">افتحها على الكمبيوتر، لأنك بتمسح الرمز بالجوال</p>
             <ol className="small howto">
-              <li>اضغط «اربط عبر Meta» وسجّل الدخول بفيسبوك.</li>
-              <li>اختر حساب أعمال المكتب أو أنشئ واحداً.</li>
+              <li>اضغط «اربط عبر Meta» وسجل الدخول بفيسبوك.</li>
+              <li>اختر حساب أعمال المكتب أو أنشئ واحدا.</li>
               <li>اختر ربط تطبيق واتساب للأعمال، واكتب رقم المكتب{state.phone ? <> <bdi className="mono">{state.phone}</bdi></> : null}.</li>
               <li>تصلك في التطبيق رسالة من واتساب: افتحها، وامسح رمز QR الظاهر على الشاشة، ووافق على مشاركة المحادثات.</li>
-              <li>ارجع إلى نافذة Meta وأكملها. يتأكد حداء من الربط فوراً.</li>
+              <li>ارجع إلى نافذة Meta وأكملها. يتأكد حداء من الربط فورا.</li>
             </ol>
-            {readyToConnect ? connect : <p className="small muted">أكمل الخطوات السابقة أولاً.</p>}
+            {readyToConnect ? connect : <p className="small muted">أكمل الخطوات السابقة أولا.</p>}
             <details className="small">
               <summary>مشاكل شائعة</summary>
               <ul>
-                <li><b>«الرقم غير مؤهل»</b>: استمر في استخدام الرقم في التطبيق أياماً أخرى، ثم أعد المحاولة.</li>
-                <li><b>«حدّث التطبيق»</b>: حدّثه من المتجر ثم أعد المحاولة.</li>
-                <li><b>الرقم مربوط بمنصة أو روبوت آخر</b>: افصله منها أولاً.</li>
-                <li><b>لم تصل رسالة الربط في التطبيق</b>: تأكد أن التطبيق محدّث ومفتوح على الجوال، ثم أعد فتح نافذة Meta.</li>
+                <li><b>«الرقم غير مؤهل»</b>: استمر في استخدام الرقم في التطبيق أياما أخرى، ثم أعد المحاولة.</li>
+                <li><b>«حدث التطبيق»</b>: حدثه من المتجر ثم أعد المحاولة.</li>
+                <li><b>الرقم مربوط بمنصة أو روبوت آخر</b>: افصله منها أولا.</li>
+                <li><b>لم تصل رسالة الربط في التطبيق</b>: تأكد أن التطبيق محدث ومفتوح على الجوال، ثم أعد فتح نافذة Meta.</li>
               </ul>
             </details>
           </>
@@ -197,8 +198,8 @@ export function WhatsAppSetupGuide({ state, onChange, connect }: {
                   {s.done && !s.auto && !state.connected && (
                     <button type="button" className="linkbtn small" disabled={busy} onClick={() => undo(s.key)}>تعديل</button>
                   )}
-                  {!s.done && s.auto && <span className="pill p-acc">يتحقق حداء</span>}
-                  <span className="sr-only">{s.done ? "مكتملة" : open ? "الخطوة الحالية" : "لاحقاً"}</span>
+                  {!s.done && s.auto && <Status tone="plain">يتحقق حداء</Status>}
+                  <span className="sr-only">{s.done ? "مكتملة" : open ? "الخطوة الحالية" : "لاحقا"}</span>
                 </div>
                 {open && (
                   <div className="stepcontent">
@@ -226,12 +227,12 @@ function NumberStep({ has, onSave }: { has: boolean; onSave: (v: string) => Prom
         const v = String(d.get("phone") ?? "").trim();
         return v && !saudiMobile(v) ? { phone: "رقم جوال سعودي من 10 أرقام يبدأ بـ 05، مثل 0512345678." } : {};
       }}>
-      <p>{has ? "رقم الجوال المسجّل في واتساب للأعمال للمكتب." : "الرقم الذي سيراسله العملاء: جوال سعودي يستقبل رسالة SMS أو اتصالاً لرمز التحقق، ويبقى معك."}</p>
+      <p>{has ? "رقم الجوال المسجل في واتساب للأعمال للمكتب." : "الرقم الذي سيراسله العملاء: جوال سعودي يستقبل رسالة SMS أو اتصالا لرمز التحقق، ويبقى معك."}</p>
       <Field name="phone" label="رقم جوال المكتب">
         <input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} required
           data-required="اكتب رقم جوال المكتب الذي سيراسله العملاء." />
       </Field>
-      <Submit busyLabel="جارٍ الحفظ…"><Icon name="check" size={16} /> تأكيد الرقم</Submit>
+      <Submit busyLabel="جار الحفظ…"><Icon name="check" size={16} /> تأكيد الرقم</Submit>
     </Form>
   );
 }
@@ -255,7 +256,7 @@ function RegisteredStep({ has, phone, onSave }: { has: boolean; phone: string | 
         <input id="wa-since" type="date" min="2018-01-01" max={max} defaultValue={has ? undefined : max} required
           data-required={has ? "اختر تاريخ بدء استخدام الرقم على واتساب للأعمال." : "اختر تاريخ تسجيل الرقم في التطبيق."} />
       </Field>
-      <Submit busyLabel="جارٍ الحفظ…"><Icon name="check" size={16} /> {has ? "تأكيد التاريخ" : "سجّلته"}</Submit>
+      <Submit busyLabel="جار الحفظ…"><Icon name="check" size={16} /> {has ? "تأكيد التاريخ" : "سجلته"}</Submit>
     </Form>
   );
 }
@@ -277,7 +278,7 @@ export function FirstMessageStep({ state }: { state: WaSetup }) {
   return (
     <section className="card wasetup" aria-labelledby="wa-test-h">
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id="wa-test-h">آخر خطوة: جرّب الوكيل</h2>
+        <h2 id="wa-test-h">آخر خطوة: جرب الوكيل</h2>
         <span className="small muted">{state.done} من {state.total} خطوات</span>
       </div>
       <p>من جوال آخر أرسل إلى رقم المكتب رسالة مثل: «السلام عليكم، أبحث عن شقة للإيجار في النرجس».</p>

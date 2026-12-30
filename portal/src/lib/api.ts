@@ -1,6 +1,7 @@
 import type { PriceType } from "./price";
 import { demoOn } from "./demo";
 import { browserLang } from "./i18n";
+import { type Tone } from "@/components/Status";
 
 /** Where a failed call went, so «أبلغ عن الخطأ» can tell the support team exactly what to look up. */
 export type CallInfo = { requestId?: string; method?: string; path?: string };
@@ -19,7 +20,7 @@ export class ApiError extends Error {
 function fallbackMessage(status: number): string {
   const en = browserLang() === "en";
   if (status === 0) {
-    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذّر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة.";
+    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة.";
   }
   if (status >= 500) {
     return en ? "Something went wrong on our side and your request didn't complete. Try again; if it happens again, report it."
@@ -28,10 +29,13 @@ function fallbackMessage(status: number): string {
   return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى.`;
 }
 
-/** "عميل واحد", "عميلان", "5 عملاء", "12 عميلاً". */
+/** "عميل واحد", "عميلان", "5 عملاء", "12 عميلا". */
 export function customersAr(n: number): string {
-  return n === 1 ? "عميل واحد" : n === 2 ? "عميلان" : n >= 3 && n <= 10 ? `${n} عملاء` : `${n} عميلاً`;
+  return n === 1 ? "عميل واحد" : n === 2 ? "عميلان" : n >= 3 && n <= 10 ? `${n} عملاء` : `${n} عميل`;
 }
+
+/** "2027-04-05" as «5 أبريل 2027». */
+export const dateAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" });
 
 /** ٠١٢٣ and ۰۱۲۳ (Arabic and Persian keyboards) as 0123. */
 export function latinDigits(s: string): string {
@@ -321,7 +325,8 @@ export type Insights = {
   leads: number; temperature: Record<"HOT" | "WARM" | "COLD", number>; purpose: Record<"SALE" | "RENT", number>;
   topDistricts: Demand[]; topTypes: Demand[];
 };
-export const TEMP_LABELS: Record<string, [string, string]> = { HOT: ["جاد", "p-bad"], WARM: ["مهتم", "p-warn"], COLD: ["استكشاف", "p-idle"] };
+/** How ready a customer is, wherever it is shown. */
+export const TEMP_LABELS: Record<string, [string, Tone]> = { HOT: ["جاد", "ok"], WARM: ["مهتم", "plain"], COLD: ["يستكشف", "idle"] };
 export const PURPOSE_LABELS: Record<string, string> = { SALE: "شراء", BUY: "شراء", RENT: "إيجار" };
 
 export type Plan = {
@@ -361,7 +366,7 @@ export type Onboarding = {
 };
 export type DailyReportRow = { date: string; body: string; sentTo: string | null; sentAt: string | null; error: string | null };
 export const sar = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: halalas % 100 ? 2 : 0, maximumFractionDigits: 2 });
-export const SUB_LABELS: Record<Billing["status"], [string, string]> = {
-  TRIAL: ["تجربة مجانية", "p-acc"], ACTIVE: ["فعّال", "p-ok"], PAST_DUE: ["بانتظار التجديد", "p-warn"],
-  EXPIRED: ["متوقف", "p-bad"], CANCELLED: ["ملغى", "p-idle"],
+export const SUB_LABELS: Record<Billing["status"], [string, Tone]> = {
+  TRIAL: ["تجربة مجانية", "plain"], ACTIVE: ["فعال", "ok"], PAST_DUE: ["بانتظار التجديد", "warn"],
+  EXPIRED: ["متوقف", "bad"], CANCELLED: ["ملغى", "idle"],
 };

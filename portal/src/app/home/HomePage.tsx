@@ -10,7 +10,7 @@ const them = s.i, us = s.o;
 /** How wide each set-up bar is on a phone, and when it is drawn. */
 const BARS = [["22px", ".18s", "0s"], ["44px", ".4s", ".18s"], ["110px", "1.1s", ".58s"], ["44px", ".4s", "1.68s"]];
 
-/** The home page, in Arabic at / and in English at /en. Its words are in copy.ts and its colours in app/theme.css. */
+/** The home page, in Arabic at / and in English at /en. Its words are in copy.ts and its colours in src/theme.ts. */
 export function HomePage({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const say = lang === "ar" ? heroMessage() : [c.hero.say];
@@ -25,7 +25,7 @@ export function HomePage({ lang }: { lang: Lang }) {
             <div className={s.bar}>
               <a className={s.logo} href="#home">
                 <svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64">
-                  <circle cx="12" cy="44" r="8" fill="currentColor" /><circle cx="32" cy="44" r="8" fill="currentColor" /><circle cx="52" cy="24" r="9" fill="var(--t-bright)" />
+                  <circle cx="12" cy="44" r="8" fill="currentColor" /><circle cx="32" cy="44" r="8" fill="currentColor" /><circle cx="52" cy="24" r="9" fill="var(--t-open-dot)" />
                 </svg>{c.brand}
               </a>
               <nav aria-label={c.nav.label}>

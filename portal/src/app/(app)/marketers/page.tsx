@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, timeAgoAr, type Marketer, type MarketerLogin, type Usage } from "@/lib/api";
+import { Table } from "@/components/Table";
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
@@ -14,7 +15,7 @@ export default function MarketersPage() {
   const [error, setError] = useState("");
 
   const load = () => {
-    api<Marketer[]>("/marketers").then(setList).catch(() => setError("تعذّر التحميل."));
+    api<Marketer[]>("/marketers").then(setList).catch(() => setError("تعذر التحميل."));
     api<MarketerLogin[]>("/marketers/logins").then(setLogins).catch(() => undefined);
     api<Usage>("/usage").then(setUsage).catch(() => undefined);
   };
@@ -35,18 +36,15 @@ export default function MarketersPage() {
       form.reset();
       load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّرت الإضافة.");
+      setError(err instanceof ApiError ? err.message : "تعذرت الإضافة.");
     }
   }
 
   return (
     <>
-      <h1>المسوّقون</h1>
+      <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
-      <div className="tbl">
-        <table>
-          <thead><tr><th>الاسم</th><th>واتساب</th><th>الأحياء</th>{canLogin && <th>دخول المسوق</th>}<th></th></tr></thead>
-          <tbody>
+      <Table head={["الاسم", "واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
@@ -56,15 +54,13 @@ export default function MarketersPage() {
                 <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={5} className="muted">لم يُضف مسوّقون بعد.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+            {list.length === 0 && <tr><td colSpan={5} className="muted">لم يضف مسوقون بعد.</td></tr>}
+          </Table>
       <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
         <label className="f" htmlFor="phone">جوال واتساب<input id="phone" name="phone" type="text" dir="ltr" required /></label>
         <label className="f" htmlFor="districts">الأحياء<input id="districts" name="districts" type="text" placeholder="النرجس، الياسمين" /></label>
-        <div><button className="btn primary">إضافة مسوّق</button></div>
+        <div><button className="btn primary">إضافة مسوق</button></div>
       </form>
       {error && <p className="err" role="alert">{error}</p>}
       {routing ? <Routing /> : <Upgrade feature="ROUTING" />}
@@ -109,7 +105,7 @@ function Login({ marketer, login, onChange }: { marketer: Marketer; login?: Mark
     <div className="loginform">
       <bdi className="small">{login.email}</bdi>
       <span className="small muted">{!login.active ? "بانتظار اختيار كلمة المرور" : login.lastLoginAt ? `آخر دخول ${timeAgoAr(login.lastLoginAt)}` : "فعال"}</span>
-      <div className="row">
+      <div className="rowbtns">
         {!login.active && <button className="btn" disabled={busy} onClick={() => setOpen(true)}>أعد الدعوة</button>}
         <button className="btn" disabled={busy} onClick={() => void run({ method: "DELETE" })}>أوقف دخوله</button>
       </div>
@@ -133,7 +129,7 @@ function Routing() {
       const r = await api<{ timeoutMinutes: number | null }>("/marketers/routing", { method: "PUT", json: { timeoutMinutes: v ? Number(v) : null } });
       setMinutes(r.timeoutMinutes);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الحفظ.");
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
     }
@@ -142,10 +138,10 @@ function Routing() {
   return (
     <section className="card followups" aria-labelledby="routing-h">
       <div>
-        <h2 id="routing-h">إذا لم يرد المسوّق</h2>
+        <h2 id="routing-h">إذا لم يرد المسوق</h2>
       </div>
       <select aria-label="مهلة الرد" value={minutes ?? ""} disabled={busy} onChange={(e) => void change(e.target.value)}>
-        <option value="">لا تحوّله</option>
+        <option value="">لا تحوله</option>
         {[10, 15, 30, 60].map((m) => <option key={m} value={m}>بعد {m === 60 ? "ساعة" : `${m} دقيقة`} بلا رد</option>)}
       </select>
       {error && <p className="err" role="alert">{error}</p>}
@@ -175,20 +171,15 @@ function Performance() {
   return (
     <section aria-labelledby="perf-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id="perf-h">أداء المسوّقين</h2>
+        <h2 id="perf-h">أداء المسوقين</h2>
         <div className="periods" role="group" aria-label="الفترة">
-          {([[7, "7 أيام"], [30, "30 يوماً"], [90, "90 يوماً"]] as const).map(([d, l]) => (
+          {([[7, "7 أيام"], [30, "30 يوما"], [90, "90 يوما"]] as const).map(([d, l]) => (
             <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>
           ))}
         </div>
       </div>
-      {rows.length === 0 ? <p className="small muted">لا مسوّقين بعد.</p> : (
-        <div className="tbl"><table>
-          <thead><tr>
-            <th>المسوّق</th><th>عملاء استلمهم</th><th>ردّ عليهم</th><th>متوسط زمن الرد</th><th>حُوّلوا لغيره</th>
-            <th>معاينات تمت</th><th>لم يحضر العميل</th><th>تقييم العملاء</th><th>صفقات</th>
-          </tr></thead>
-          <tbody>
+      {rows.length === 0 ? <p className="small muted">لا مسوقين بعد.</p> : (
+        <Table head={["المسوق", "عملاء استلمهم", "رد عليهم", "متوسط زمن الرد", "حولوا لغيره", "معاينات تمت", "لم يحضر العميل", "تقييم العملاء", "صفقات"]}>
             {rows.map((r) => (
               <tr key={r.marketerId} style={{ opacity: r.active ? 1 : 0.6 }}>
                 <td><b>{r.name}</b>{!r.active && <span className="small muted"> (موقوف)</span>}</td>
@@ -202,8 +193,7 @@ function Performance() {
                 <td className="num">{r.deals}{r.dealValue > 0 && <span className="small muted"> · {Math.round(r.dealValue).toLocaleString("en-US")} ريال</span>}</td>
               </tr>
             ))}
-          </tbody>
-        </table></div>
+          </Table>
       )}
     </section>
   );

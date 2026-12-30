@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Recap } from "@/lib/api";
+import { Few } from "./Few";
 
 const ROWS: [keyof Recap, string][] = [
   ["answered", "عميل رد عليه"], ["afterHours", "منهم بين 10 الليل و8 الصباح"], ["viewings", "معاينة حجزها"], ["voiceNotes", "رسالة صوتية رد عليها"],
@@ -17,7 +18,7 @@ export function RecapCard({ days, title }: { days: 7 | 14; title: string }) {
   return (
     <section className="card" aria-labelledby="recap-h">
       <h2 id="recap-h">{title}</h2>
-      <dl className="recap">{rows.map(([k, label]) => <div key={k}><dt>{label}</dt><dd>{r[k].toLocaleString("en-US")}</dd></div>)}</dl>
+      <Few kind="tiles" as="dl" className="recap">{rows.map(([k, label]) => <div key={k}><dt>{label}</dt><dd>{r[k].toLocaleString("en-US")}</dd></div>)}</Few>
     </section>
   );
 }

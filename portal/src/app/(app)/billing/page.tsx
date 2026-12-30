@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { RecapCard } from "@/components/RecapCard";
 import { api, ApiError, fmt, riyadhDay, sar, SUB_LABELS, type Billing, type Invoice } from "@/lib/api";
+import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 /** What each plan is for, and what it adds to the one before it. */
 const PLAN_TEXT: Record<string, { promise: string; before?: string; adds: string[] }> = {
@@ -34,7 +36,7 @@ function BillingView() {
       const r = await api<{ sent: boolean }>("/billing/confirm-email", { method: "POST" });
       setConfirmMsg(r.sent ? "أرسلنا رابط التأكيد إلى بريدك." : "البريد مؤكد من قبل، أو ليس على نطاق حداء.");
     } catch (e) {
-      setConfirmMsg(e instanceof ApiError ? e.message : "تعذّر الإرسال. حاول لاحقاً.");
+      setConfirmMsg(e instanceof ApiError ? e.message : "تعذر الإرسال. حاول لاحقا.");
     }
   }
 
@@ -47,7 +49,7 @@ function BillingView() {
   useEffect(() => {
     const returned = params.get("invoice");
     (returned ? api(`/billing/invoices/${returned}/confirm`, { method: "POST" }).catch(() => undefined) : Promise.resolve())
-      .then(load).catch(() => setError("تعذّر التحميل."));
+      .then(load).catch(() => setError("تعذر التحميل."));
   }, [load, params]);
 
   async function choose(plan: string) {
@@ -57,7 +59,7 @@ function BillingView() {
       const inv = await api<Invoice>("/billing/checkout", { method: "POST", json: { plan, cycle } });
       if (inv.payUrl) window.location.href = inv.payUrl;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر فتح صفحة الدفع.");
+      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع.");
     } finally {
       setBusy("");
     }
@@ -72,7 +74,7 @@ function BillingView() {
       if (inv.status === "DUE" && inv.payUrl) window.location.href = inv.payUrl;
       else await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر فتح صفحة الدفع.");
+      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع.");
     } finally {
       setBusy("");
     }
@@ -89,7 +91,7 @@ function BillingView() {
       setB(x);
       setPromoMsg({ ok: true, text: `تم تطبيق الكود: ${x.applied ?? ""}` });
     } catch (err) {
-      setPromoMsg({ ok: false, text: err instanceof ApiError ? err.message : "تعذّر تطبيق الكود." });
+      setPromoMsg({ ok: false, text: err instanceof ApiError ? err.message : "تعذر تطبيق الكود." });
     } finally {
       setBusy("");
     }
@@ -101,13 +103,13 @@ function BillingView() {
     try {
       setB(await api<Billing>("/billing/promo", { method: "DELETE" }));
     } catch {
-      setPromoMsg({ ok: false, text: "تعذّر إزالة الكود." });
+      setPromoMsg({ ok: false, text: "تعذر إزالة الكود." });
     } finally {
       setBusy("");
     }
   }
 
-  if (!b) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!b) return <p className="muted">{error || "جار التحميل…"}</p>;
   const [label, cls] = SUB_LABELS[b.status];
   // A declined attempt in the last two days, still unpaid: say why, right at the top.
   const declined = invoices.find((i) => i.status === "DUE" && i.lastFailureReason && i.lastFailureAt
@@ -117,11 +119,11 @@ function BillingView() {
     <>
       <h1>الاشتراك</h1>
       <div className="card">
-        <p><span className={`pill ${cls}`}>{label}</span>{" "}
+        <p><Status tone={cls}>{label}</Status>{" "}
           {b.status === "TRIAL" && <>باقي {b.trialDaysLeft} يوم من التجربة المجانية (تنتهي {riyadhDay(b.trialEndsAt)}). وكل مزايا النمو مفتوحة لك فيها. اشترك الآن ولن تخسر الأيام المتبقية.</>}
           {b.status === "ACTIVE" && b.paidUntil && <>باقة {b.plans.find((p) => p.id === b.plan)?.name} · يتجدد في {riyadhDay(b.paidUntil)}</>}
-          {b.status === "PAST_DUE" && <>فاتورة التجديد بانتظار الدفع. يتوقف الوكيل إن لم تُدفع خلال أيام.</>}
-          {b.status === "EXPIRED" && <>الوكيل متوقف ولا يرد على العملاء. اختر باقة ليعود فوراً.</>}
+          {b.status === "PAST_DUE" && <>فاتورة التجديد بانتظار الدفع. يتوقف الوكيل إن لم تدفع خلال أيام.</>}
+          {b.status === "EXPIRED" && <>الوكيل متوقف ولا يرد على العملاء. اختر باقة ليعود فورا.</>}
         </p>
         {b.suspended && <p className="err" role="alert">حساب المكتب موقوف من فريق حداء والوكيل لا يرد. تواصل معنا على support@hidaaco.com.</p>}
       </div>
@@ -130,18 +132,18 @@ function BillingView() {
 
       {declined && (
         <div className="banner bad" role="alert">
-          <span>لم تكتمل آخر محاولة دفع للفاتورة <bdi className="mono">{declined.number}</bdi>: {failureText(declined.lastFailureReason!)}. جرّب بطاقة أخرى أو تواصل مع بنكك، ثم ادفع من جديد.</span>
+          <span>لم تكتمل آخر محاولة دفع للفاتورة <bdi className="mono">{declined.number}</bdi>: {failureText(declined.lastFailureReason!)}. جرب بطاقة أخرى أو تواصل مع بنكك، ثم ادفع من جديد.</span>
           <button type="button" className="btn" disabled={!!busy} onClick={() => void pay(declined)}>ادفع</button>
         </div>
       )}
       {b.paymentMode === "TEST" && (
         <div className="banner" role="status">
-          <span><b>حساب داخلي لفريق حداء:</b> الدفع هنا تجريبي عبر Moyasar ببطاقات الاختبار (مثل 4111 1111 1111 1111)، ولا يُخصم أي مبلغ.</span>
+          <span><b>حساب داخلي لفريق حداء:</b> الدفع هنا تجريبي عبر Moyasar ببطاقات الاختبار (مثل 4111 1111 1111 1111)، ولا يخصم أي مبلغ.</span>
         </div>
       )}
       {b.paymentMode === "INTERNAL_UNCONFIRMED" && (
         <div className="banner" role="status">
-          <span>بريدك على نطاق حداء. أكّده من الرابط الذي أرسلناه ليصبح الدفع تجريبياً؛ قبل ذلك يكون الدفع حقيقياً.{confirmMsg && ` ${confirmMsg}`}</span>
+          <span>بريدك على نطاق حداء. أكده من الرابط الذي أرسلناه ليصبح الدفع تجريبيا؛ قبل ذلك يكون الدفع حقيقيا.{confirmMsg && ` ${confirmMsg}`}</span>
           <button type="button" className="btn" onClick={() => void resendConfirmation()}>أرسل رابط التأكيد</button>
         </div>
       )}
@@ -149,7 +151,7 @@ function BillingView() {
       <div className="card">
         {b.promo ? (
           <div className="row">
-            <span className={`pill ${b.promo.usedUp ? "p-idle" : "p-ok"}`} dir="ltr">{b.promo.code}</span>
+            <Status tone={b.promo.usedUp ? "idle" : "ok"} dir="ltr">{b.promo.code}</Status>
             <span>{b.promo.summary}
               {b.promo.usedUp ? " · انتهى الخصم"
                 : b.promo.remainingPeriods != null && b.promo.periodsUsed > 0 ? ` · باقي ${b.promo.remainingPeriods} من ${b.promo.durationPeriods}` : ""}
@@ -157,7 +159,7 @@ function BillingView() {
             <button type="button" className="btn" disabled={busy === "promo"} onClick={removePromo}>إزالة الكود</button>
             {b.promo.fromMarketer && (
               <p className="small muted" style={{ flexBasis: "100%", margin: 0 }}>
-                هذا الكود من أحد مسوّقي حداء. ما دمت تستخدمه يرى المسوّق اسم مكتبك وباقتك وحالة اشتراكك وتاريخ التجديد
+                هذا الكود من أحد مسوقي حداء. ما دمت تستخدمه يرى المسوق اسم مكتبك وباقتك وحالة اشتراكك وتاريخ التجديد
                 والمبالغ المدفوعة، ولا يرى عملاءك ولا محادثاتك ولا بيانات التواصل.
               </p>
             )}
@@ -167,7 +169,7 @@ function BillingView() {
             <label className="f" htmlFor="promo" style={{ flex: "1 1 220px" }}>عندك كود خصم؟
               <input id="promo" name="promo" type="text" dir="ltr" maxLength={40} autoComplete="off" autoCapitalize="characters" />
             </label>
-            <button className="btn" disabled={busy === "promo"}>{busy === "promo" ? "جارٍ التحقق…" : "تطبيق"}</button>
+            <button className="btn" disabled={busy === "promo"}>{busy === "promo" ? "جار التحقق…" : "تطبيق"}</button>
           </form>
         )}
         {promoMsg && <p className={promoMsg.ok ? "small" : "err"} role={promoMsg.ok ? "status" : "alert"}>{promoMsg.text}</p>}
@@ -175,7 +177,7 @@ function BillingView() {
 
       <div className="row" role="radiogroup" aria-label="طريقة الدفع">
         <button className={`btn${cycle === "MONTHLY" ? " primary" : ""}`} role="radio" aria-checked={cycle === "MONTHLY"} onClick={() => setCycle("MONTHLY")}>شهري</button>
-        <button className={`btn${cycle === "ANNUAL" ? " primary" : ""}`} role="radio" aria-checked={cycle === "ANNUAL"} onClick={() => setCycle("ANNUAL")}>سنوي (شهران مجاناً)</button>
+        <button className={`btn${cycle === "ANNUAL" ? " primary" : ""}`} role="radio" aria-checked={cycle === "ANNUAL"} onClick={() => setCycle("ANNUAL")}>سنوي (شهران مجانا)</button>
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="grid3" style={{ marginTop: 12 }}>
@@ -185,11 +187,11 @@ function BillingView() {
           const current = b.plan === p.id && b.status === "ACTIVE" && b.cycle === cycle;
           return (
             <div key={p.id} className={`card plancard${b.status !== "ACTIVE" && p.id === wanted || b.status === "ACTIVE" && params.get("plan") === p.id ? " picked" : ""}`}>
-              <div className="row" style={{ justifyContent: "space-between" }}><h2>{p.name}</h2>{p.id === "BASIC" && !current && <span className="pill p-acc">نقترحها لك</span>}</div>
+              <div className="row" style={{ justifyContent: "space-between" }}><h2>{p.name}</h2>{p.id === "BASIC" && !current && <Status tone="plain">نقترحها لك</Status>}</div>
               <p style={{ margin: 0 }}>{PLAN_TEXT[p.id].promise}</p>
               <p>
                 {discounted != null && <><s className="muted">{fmt(price)}</s>{" "}</>}
-                <b style={{ fontSize: 28 }}>{fmt(discounted != null ? Number(discounted) : price)}</b> ريال {cycle === "ANNUAL" ? "سنوياً" : "شهرياً"}{" "}
+                <b style={{ fontSize: 28 }}>{fmt(discounted != null ? Number(discounted) : price)}</b> ريال {cycle === "ANNUAL" ? "سنويا" : "شهريا"}{" "}
                 {b.vatPercent > 0 && <span className="small muted">+ ضريبة {b.vatPercent}٪</span>}
               </p>
               {discounted != null && b.promo && <p className="small" style={{ margin: 0 }}>بعد خصم {b.promo.code}{b.promo.durationPeriods ? ` (لأول ${b.promo.durationPeriods === 1 ? "دفعة" : b.promo.durationPeriods + " دفعات"})` : ""}</p>}
@@ -199,7 +201,7 @@ function BillingView() {
                 {`${fmt(p.includedConversations)} محادثة بالشهر، وبعدها ${p.overageSar == null ? "يحول لك المحادثات الجديدة" : `${p.overageSar} ريال للمحادثة`}. ${p.marketers === 1 ? "مسوق واحد" : `حتى ${p.marketers} مسوقين`}، و${p.whatsappNumbers === 1 ? "رقم واتساب واحد" : `حتى ${p.whatsappNumbers} أرقام واتساب`}`}
               </p>
               <button className="btn primary" disabled={!!busy || current} onClick={() => choose(p.id)}>
-                {current ? "باقتك الحالية" : busy === p.id ? "جارٍ فتح صفحة الدفع…" : "اشترك"}
+                {current ? "باقتك الحالية" : busy === p.id ? "جار فتح صفحة الدفع…" : "اشترك"}
               </button>
             </div>
           );
@@ -218,9 +220,7 @@ function BillingView() {
       <div className="card">
         <h2>الفواتير</h2>
         {invoices.length === 0 ? <p className="small muted">لا فواتير بعد.</p> : (
-          <div className="tbl"><table>
-            <thead><tr><th>الرقم</th><th>الوصف</th><th>{b.vatPercent > 0 ? "المبلغ شامل الضريبة" : "المبلغ"}</th><th>الحالة</th><th /></tr></thead>
-            <tbody>
+          <Table head={["الرقم", "الوصف", b.vatPercent > 0 ? "المبلغ شامل الضريبة" : "المبلغ", "الحالة", ""]}>
               {invoices.map((i) => (
                 <tr key={i.id}>
                   <td className="mono small">{i.number}</td>
@@ -228,18 +228,17 @@ function BillingView() {
                   <td>{sar(i.totalHalalas)} ريال</td>
                   <td>
                     <InvoiceStatus i={i} />
-                    {i.status === "DUE" && i.lastFailureReason && <><br /><span className="small err">رُفضت آخر محاولة: {failureText(i.lastFailureReason)}</span></>}
+                    {i.status === "DUE" && i.lastFailureReason && <><br /><span className="small err">رفضت آخر محاولة: {failureText(i.lastFailureReason)}</span></>}
                   </td>
                   <td>
                     {i.status === "DUE" && i.totalHalalas > 0 && (
-                      <button className="btn" disabled={!!busy} onClick={() => pay(i)}>{busy === i.id ? "جارٍ الفتح…" : "ادفع"}</button>
+                      <button className="btn" disabled={!!busy} onClick={() => pay(i)}>{busy === i.id ? "جار الفتح…" : "ادفع"}</button>
                     )}
                     {(i.status === "PAID" || i.status === "REFUNDED") && i.totalHalalas > 0 && <Link className="btn" href={`/receipt/${i.id}`}>الإيصال</Link>}
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table></div>
+            </Table>
         )}
       </div>
     </>
@@ -247,23 +246,23 @@ function BillingView() {
 }
 
 function InvoiceStatus({ i }: { i: Invoice }) {
-  if (i.status === "REFUNDED") return <span className="pill p-idle">مستردة</span>;
+  if (i.status === "REFUNDED") return <Status tone="idle">مستردة</Status>;
   if (i.status === "PAID") {
     return (
       <>
-        <span className="pill p-ok">مدفوعة</span>
-        {i.refundedHalalas > 0 && <><br /><span className="small muted">استُرد {sar(i.refundedHalalas)} ريال</span></>}
+        <Status tone="ok">مدفوعة</Status>
+        {i.refundedHalalas > 0 && <><br /><span className="small muted">استرد {sar(i.refundedHalalas)} ريال</span></>}
       </>
     );
   }
-  if (i.status === "DUE") return <span className="pill p-warn">مستحقة</span>;
-  return <span className="pill p-idle">ملغاة</span>;
+  if (i.status === "DUE") return <Status tone="warn">مستحقة</Status>;
+  return <Status tone="idle">ملغاة</Status>;
 }
 
 /** Moyasar's reasons are short English codes or sentences; the common ones in Arabic. */
 function failureText(reason: string): string {
   const r = reason.toLowerCase();
-  if (r.includes("insufficient")) return "الرصيد غير كافٍ";
+  if (r.includes("insufficient")) return "الرصيد غير كاف";
   if (r.includes("expired")) return "البطاقة منتهية";
   if (r.includes("3d") || r.includes("authentication")) return "لم يكتمل التحقق من البنك";
   if (r.includes("declined") || r.includes("do not honor") || r.includes("rejected")) return "رفضها البنك";

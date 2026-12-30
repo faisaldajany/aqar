@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas, useOwner } from "../session";
-import { api, ApiError, customersAr, daysUntil, fmt, type AqarDraft, type Bid, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
+import { api, ApiError, customersAr, dateAr, daysUntil, fmt, type AqarDraft, type Bid, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
 import { priceText } from "@/lib/price";
 import { Bids } from "./Bids";
 import ImportWizard from "./ImportWizard";
@@ -13,15 +13,18 @@ import ListingFormView from "./ListingFormView";
 import { ErrorNote, Field, Form, Submit } from "@/components/Form";
 import { Notice } from "@/lib/errors";
 import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, readFacts, takePendingPhotos, type AdPayload } from "@/lib/adImport";
+import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
   | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string } | { kind: "edit"; listing: Listing };
 
-function licensePill(l: Listing) {
-  const d = daysUntil(l.licenseExpiry);
-  if (d < 0) return <span className="pill p-bad">منتهٍ · مخفي عن الوكيل</span>;
-  if (d <= 7) return <span className="pill p-warn">ينتهي خلال {d} يوم</span>;
-  return <span className="pill p-ok">ساري حتى {l.licenseExpiry}</span>;
+/** When the ad license ends: said in colour only when it is about to, or has. */
+function LicenseEnds({ on }: { on: string }) {
+  const d = daysUntil(on);
+  if (d < 0) return <Status tone="bad">انتهى، والوكيل ما يعرضه</Status>;
+  if (d <= 14) return <Status tone="warn">{d === 0 ? "ينتهي اليوم" : d === 1 ? "ينتهي بكرة" : `باقي ${d} يوم`}</Status>;
+  return <span className="muted">ينتهي {dateAr(on)}</span>;
 }
 
 type Interest = {
@@ -52,7 +55,7 @@ function Listings() {
     try {
       setListings(await api<Listing[]>("/listings"));
     } catch {
-      setError("تعذّر تحميل العقارات.");
+      setError("تعذر تحميل العقارات.");
     }
     if (!owner) return;
     // Customers each listing fits who have not been told about it yet.
@@ -119,10 +122,12 @@ function Listings() {
   bids.forEach((b) => { const on = bidsOf.get(b.listingId); if (on) on.push(b); else bidsOf.set(b.listingId, [b]); });
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
+  // Bids wait for an answer, so their properties come first: the list starts short.
   const shown = listings.filter((l) =>
     filter === "issues" ? daysUntil(l.licenseExpiry) <= 14
       : filter === "nocard" ? !(l.latitude != null) || l.uploadedPhotos + l.photoUrls.length === 0
-        : filter === "quiet" ? quiet.has(l.id) : true);
+        : filter === "quiet" ? quiet.has(l.id) : true)
+    .sort((a, b) => Number(bidsOf.has(b.id)) - Number(bidsOf.has(a.id)));
 
   return (
     <>
@@ -133,7 +138,7 @@ function Listings() {
         {owner && <div className="row">
           <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
           <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من إعلان على عقار</button>
-          <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدوياً</button>
+          <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدويا</button>
         </div>}
       </div>
       {error && <p className="err">{error}</p>}
@@ -146,7 +151,7 @@ function Listings() {
         </div>
       )}
       <div className="tabs" role="tablist">
-        {(owner ? [["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوماً"], ["nocard", "بلا موقع أو صور"],
+        {(owner ? [["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوما"], ["nocard", "بلا موقع أو صور"],
            ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const : [["all", `الكل (${listings.length})`]] as const).map(([k, label]) => (
           <button key={k} className="tab" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{label}</button>
         ))}
@@ -154,26 +159,23 @@ function Listings() {
       {listings.length === 0 ? (
         <div className="card"><p>لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار.</p></div>
       ) : (
-        <div className="tbl">
-          <table>
-            <thead><tr><th>العقار</th><th>الغرض</th><th>السعر (ريال)</th><th>ترخيص الإعلان</th><th>بطاقة العقار</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
+        <Table head={["العقار", "السعر (ريال)", "العملاء آخر 30 يوم", "ترخيص الإعلان", "الحالة", ""]}>
               {shown.map((l) => (
                 <tr key={l.id} style={{ opacity: l.status === "ACTIVE" ? 1 : 0.6 }}>
                   <td>
-                    <b>{l.title}</b><div className="small muted">{l.district} · {l.propertyType}{l.areaSqm ? ` · ${fmt(l.areaSqm)} م²` : ""}{l.vacant ? "" : " · مسكون"}</div>
-                    {interest && l.status === "ACTIVE" && <InterestLine i={interest.listings[l.id]} quiet={quiet.has(l.id)} />}
-                    {l.status === "ACTIVE" && waiting[l.id] > 0 && (
-                      <Link href={`/listings/${l.id}/matches`} className="pill p-acc" style={{ marginTop: 4 }}>يطابق {customersAr(waiting[l.id])}</Link>
-                    )}
+                    <b>{l.title}</b>
+                    <div className="small muted">{`${l.propertyType} ${l.purpose === "SALE" ? "للبيع" : "للإيجار"} في ${l.district}${l.areaSqm ? `، ${fmt(l.areaSqm)} م²` : ""}${l.vacant ? "" : "، مسكون"}`}</div>
+                    {l.status === "ACTIVE" && <Missing l={l} />}
                   </td>
-                  <td>{l.purpose === "SALE" ? "بيع" : "إيجار"}</td>
-                  <td>{l.priceType === "BID" ? <span className="small muted">واصل </span> : l.priceType === "FINAL" && <span className="small muted">الحد </span>}{fmt(l.price)}{l.purpose === "RENT" && <span className="small muted"> سنوياً</span>}
+                  <td>{l.priceType === "BID" ? <span className="muted">واصل </span> : l.priceType === "FINAL" && <span className="muted">الحد </span>}<b>{fmt(l.price)}</b>{l.purpose === "RENT" && <span className="muted"> بالسنة</span>}
                     {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} canSend={reach} onSent={load} />}
                     {owner && l.priceType === "BID" && l.status === "ACTIVE" && <Bids l={l} bids={bidsOf.get(l.id) ?? []} onChange={load} />}
-                    {advice[l.id]?.median != null && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
-                  <td><span className="mono">{l.adLicense}</span><br />{licensePill(l)}</td>
-                  <td className="small">{l.latitude != null ? "موقع ✓" : "بلا موقع"} · {l.uploadedPhotos + l.photoUrls.length} صور{l.videoUrl ? " · فيديو" : ""}</td>
+                    {advice[l.id]?.median != null && (advice[l.id].below ?? 0) > (advice[l.id].withBudget ?? 0) / 2 && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
+                  <td>
+                    {interest && l.status === "ACTIVE" && <InterestLine i={interest.listings[l.id]} quiet={quiet.has(l.id)} />}
+                    {l.status === "ACTIVE" && waiting[l.id] > 0 && <Link href={`/listings/${l.id}/matches`}>{waiting[l.id] === 1 ? "عميل واحد ينتظر مثله" : `${customersAr(waiting[l.id])} ينتظرون مثله`}</Link>}
+                  </td>
+                  <td><span className="mono">{l.adLicense}</span><div className="small"><LicenseEnds on={l.licenseExpiry} /></div></td>
                   <td>
                     {!owner ? { ACTIVE: "نشط", HIDDEN: "مخفي", SOLD: "مباع/مؤجر" }[l.status] : <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
                       <option value="ACTIVE">نشط</option><option value="HIDDEN">مخفي</option><option value="SOLD">مباع/مؤجر</option>
@@ -183,21 +185,19 @@ function Listings() {
                     {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <Link className="btn" href={`/listings/${l.id}/share`}>انشر</Link>}</div></td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Table>
       )}
     </>
   );
 }
 
-/** The price against the budgets of customers who asked for one like it. */
+/** Shown when the price is over what most customers who asked for one like it can pay. */
 function AdviceLine({ a, price }: { a: PriceAdvice; price: number }) {
   const below = a.below ?? 0, all = a.withBudget ?? 0;
   return (
     <div className="small muted advice">
-      {below === 0 ? `كل اللي ذكروا ميزانيتهم (${all}) يقدرون عليه` : `${below} من ${all} ميزانيتهم أقل من سعرك`}
-      {below > all / 2 && a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
+      {`${below} من ${all} ميزانيتهم أقل من سعرك`}
+      {a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
     </div>
   );
 }
@@ -266,13 +266,19 @@ function AutoListings() {
 }
 
 /** "عرضه الوكيل على 12 · صوره لـ5 · معاينتان" over the last 30 days. */
+/** What the agent needs to show it well, named only when it is not there. */
+function Missing({ l }: { l: Listing }) {
+  const missing = [l.latitude == null && "الموقع", l.uploadedPhotos + l.photoUrls.length === 0 && "الصور"].filter(Boolean);
+  return missing.length > 0 && <div className="small"><Status tone="warn">{`ينقصه ${missing.join(" و")}`}</Status></div>;
+}
+
 function InterestLine({ i, quiet }: { i?: { shown: number; cards: number; viewings: number }; quiet: boolean }) {
-  if (quiet) return <div className="small" style={{ color: "var(--warn)" }}>لم يعرضه الوكيل على أحد منذ أسبوعين: راجع السعر أو الوصف أو الصور</div>;
-  if (!i || (i.shown === 0 && i.viewings === 0)) return <div className="small muted">لم يُعرض بعد (30 يوماً)</div>;
-  const parts = [`عرضه الوكيل على ${i.shown}`];
-  if (i.cards) parts.push(`صوره لـ${i.cards}`);
-  if (i.viewings) parts.push(i.viewings === 1 ? "معاينة" : i.viewings === 2 ? "معاينتان" : `${i.viewings} معاينات`);
-  return <div className="small muted">{parts.join(" · ")} <span>(30 يوماً)</span></div>;
+  if (quiet) return <div className="small"><Status tone="warn">ما انعرض على أحد من أسبوعين</Status></div>;
+  if (!i || (i.shown === 0 && i.viewings === 0)) return <div className="small muted">ما انعرض بعد</div>;
+  const parts = [`شافه ${i.shown}`];
+  if (i.cards) parts.push(`وصلت صوره ${i.cards}`);
+  if (i.viewings) parts.push(`عاينه ${i.viewings}`);
+  return <div className="small muted">{parts.join("، ")}</div>;
 }
 
 function AqarLink({ pending, files = [], onDraft, onCancel }: {
@@ -333,14 +339,14 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
           <Field name="text" label="نص الإعلان">
             <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا." />
           </Field>
-          <Submit busyLabel="جارٍ القراءة…">استخرج بيانات العقار</Submit>
+          <Submit busyLabel="جار القراءة…">استخرج بيانات العقار</Submit>
         </Form>
       ) : (
         <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
           <Field name="url" label="رابط الإعلان">
             <input type="url" dir="ltr" required data-required="الصق رابط إعلانك على عقار." />
           </Field>
-          <Submit busyLabel="جارٍ القراءة…">اقرأ الإعلان</Submit>
+          <Submit busyLabel="جار القراءة…">اقرأ الإعلان</Submit>
         </Form>
       )}
 
@@ -359,7 +365,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
 
       <div className="card" style={{ background: "var(--bg)" }}>
         <b>مزامنة تلقائية لكل إعلاناتكم في عقار</b>
-        {feed ? <span className="pill p-ok">طلبك مسجّل</span> :
+        {feed ? <Status tone="ok">طلبك مسجل</Status> :
           <button className="btn" onClick={async () => { await api("/imports/aqar-feed", { method: "POST", json: {} }); setFeed(true); }}>اطلب الربط</button>}
       </div>
       <div><button className="btn" onClick={onCancel}>رجوع</button></div>

@@ -5,6 +5,7 @@ import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "r
 import { MessageBody } from "@/components/MessageBody";
 import { useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
+import { Status } from "@/components/Status";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: "العميل", AGENT: "الوكيل", HUMAN: "المكتب", SYSTEM: "النظام" };
 
@@ -34,7 +35,7 @@ function Inbox() {
   }, []);
 
   useEffect(() => {
-    void loadList().catch(() => setError("تعذّر تحميل المحادثات."));
+    void loadList().catch(() => setError("تعذر تحميل المحادثات."));
     const t = setInterval(() => void loadList().catch(() => undefined), 5000);
     return () => clearInterval(t);
   }, [loadList]);
@@ -69,7 +70,7 @@ function Inbox() {
       setText("");
       await Promise.all([loadThread(conv.id), loadList()]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر الإرسال.");
+      setError(err instanceof ApiError ? err.message : "تعذر الإرسال.");
     }
   }
 
@@ -91,7 +92,7 @@ function Inbox() {
             <button key={c.id} className="item" aria-current={c.id === active} onClick={() => setActive(c.id)}>
               <span className="row" style={{ justifyContent: "space-between" }}>
                 <b>{c.name || c.waId}</b>
-                <span className={`pill ${c.agentActive ? "p-acc" : "p-ok"}`}>{c.agentActive ? "يرد الوكيل" : "المكتب يرد"}</span>
+                <Status tone={c.agentActive ? "plain" : "ok"}>{c.agentActive ? "يرد الوكيل" : "المكتب يرد"}</Status>
               </span>
               <span className="last">{c.lastBody ?? ""}</span>
               {numbers.length > 1 && !number && c.numberLabel && <span className="onnumber">{c.numberLabel}</span>}
@@ -103,7 +104,7 @@ function Inbox() {
             <>
               <div className="thread-head">
                 <div><b>{conv.name || "عميل"}</b> <span className="mono small muted">{conv.waId}</span>{numbers.length > 1 && conv.numberLabel && <span className="small muted"> على {conv.numberLabel}</span>}</div>
-                <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تولَّ المحادثة" : "أعدها للوكيل"}</button>
+                <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تول المحادثة" : "أعدها للوكيل"}</button>
               </div>
               <div className="msgs">
                 {messages.map((m) => (
@@ -116,8 +117,8 @@ function Inbox() {
                 <div ref={bottom} />
               </div>
               <form className="compose" onSubmit={send}>
-                <input type="text" aria-label="اكتب رداً" value={text} onChange={(e) => setText(e.target.value)}
-                  placeholder={windowOpen(conv.lastInboundAt) ? "اكتب رداً باسم المكتب" : "انتهت نافذة 24 ساعة: لا يُسمح إلا بقالب معتمد"}
+                <input type="text" aria-label="اكتب ردا" value={text} onChange={(e) => setText(e.target.value)}
+                  placeholder={windowOpen(conv.lastInboundAt) ? "اكتب ردا باسم المكتب" : "انتهت نافذة 24 ساعة: لا يسمح إلا بقالب معتمد"}
                   disabled={!windowOpen(conv.lastInboundAt)} />
                 <button className="btn primary" disabled={!windowOpen(conv.lastInboundAt) || !text.trim()}>إرسال</button>
               </form>
@@ -160,7 +161,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
   return (
     <aside className="leadside" aria-label="بطاقة العميل">
       <div>
-        <div className="row" style={{ justifyContent: "space-between" }}><h3>بطاقة العميل</h3>{t && <span className={`pill ${t[1]}`}>{t[0]}</span>}</div>
+        <div className="row" style={{ justifyContent: "space-between" }}><h3>بطاقة العميل</h3>{t && <Status tone={t[1]}>{t[0]}</Status>}</div>
         {Object.keys(l).length === 0 ? <p className="small muted">ما ذكر طلبه حتى الآن</p> : (
           <dl>
             {l.customerName && <><dt>الاسم</dt><dd>{l.customerName}</dd></>}
@@ -187,13 +188,13 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
         </div>
       )}
       {owner && <><div>
-        <h3>حوّل لمسوّق</h3>
+        <h3>حول لمسوق</h3>
         <div className="row">
-          <select aria-label="اختر مسوّقاً" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }}>
+          <select aria-label="اختر مسوقا" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }}>
             <option value="">اختر</option>
             {marketers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
-          <button className="btn" disabled={!pick} onClick={assign}>حوّل</button>
+          <button className="btn" disabled={!pick} onClick={assign}>حول</button>
         </div>
       </div>
       <div>

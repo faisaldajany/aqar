@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { SUB_LABELS } from "@/lib/api";
 import { day, PLAN_NAMES } from "@/lib/ops";
 import { KIND_LABELS, rate, riyal, type PartnerPage } from "@/lib/partner";
+import { Status } from "@/components/Status";
 
 /**
  * A marketer's figures: earnings, codes, clients, the commission ledger and payouts. The marketer sees it on their own
@@ -25,16 +26,16 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
   return (
     <>
       <section className="kpis k4" aria-label="الأرباح">
-        <div className="kpi"><b>{riyal(totals.pendingHalalas)}</b><span>{team ? "مستحق للمسوّق، لم يُحوَّل بعد" : "مستحق لك، يُحوَّل في الدفعة القادمة"}</span></div>
-        <div className="kpi"><b>{riyal(totals.paidHalalas)}</b><span>{team ? "حُوِّل للمسوّق" : "حُوِّل لك حتى الآن"}</span></div>
+        <div className="kpi"><b>{riyal(totals.pendingHalalas)}</b><span>{team ? "مستحق للمسوق، لم يحول بعد" : "مستحق لك، يحول في الدفعة القادمة"}</span></div>
+        <div className="kpi"><b>{riyal(totals.paidHalalas)}</b><span>{team ? "حول للمسوق" : "حول لك حتى الآن"}</span></div>
         <div className="kpi"><b>{riyal(totals.thisMonthHalalas)}</b><span>عمولة هذا الشهر</span></div>
         <div className="kpi"><b>{totals.clients}</b><span>{team ? "عميل حالي" : "عميل حالي لك"}، {totals.payingClients} منهم مشترك</span></div>
       </section>
 
       <p className="small muted">
         العمولة {rate(page.affiliate.commissionPercent)} مما يدفعه المكتب قبل الضريبة، على كل دفعة اشتراك أو محادثات إضافية
-        تتم {team ? "بكود المسوّق" : "بكودك"} ما دام الكود فعّالاً. الاسترداد يخصم نصيبه من العمولة.
-        {!team && " ترى المكتب هنا ما دام كودك فعّالاً ومستخدماً في اشتراكه."}
+        تتم {team ? "بكود المسوق" : "بكودك"} ما دام الكود فعالا. الاسترداد يخصم نصيبه من العمولة.
+        {!team && " ترى المكتب هنا ما دام كودك فعالا ومستخدما في اشتراكه."}
       </p>
 
       <section aria-labelledby="codes-h">
@@ -47,8 +48,8 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
                 <td><b dir="ltr">{c.code}</b></td>
                 <td className="small">{c.summary}{c.newCustomersOnly ? " · للمكاتب الجديدة" : ""}{c.expiresOn ? ` · حتى ${day(c.expiresOn)}` : ""}</td>
                 <td>{c.redemptions}{c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}</td>
-                <td>{c.active ? <span className="pill p-ok">فعّال</span> : <span className="pill p-idle">موقوف</span>}</td>
-                <td><button type="button" className="btn" onClick={() => void copy(c.code)}>{copied === c.code ? "نُسخ" : "نسخ رابط التسجيل"}</button></td>
+                <td>{c.active ? <Status tone="ok">فعال</Status> : <Status tone="idle">موقوف</Status>}</td>
+                <td><button type="button" className="btn" onClick={() => void copy(c.code)}>{copied === c.code ? "نسخ" : "نسخ رابط التسجيل"}</button></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -63,15 +64,15 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
           <div className="tbl pv"><table>
             <thead><tr><th>المكتب</th><th>الحالة</th><th>الباقة</th><th>التجديد</th><th>دفع بالكود</th><th>العمولة</th></tr></thead>
             <tbody>{clients.map((c, i) => {
-              const [label, cls] = SUB_LABELS[c.status] ?? [c.status, "p-idle"];
+              const [label, cls] = SUB_LABELS[c.status] ?? [c.status, "idle"];
               return (
                 <tr key={c.officeId ?? i}>
                   <td>
                     {team && c.officeId ? <Link href={`/ops/offices/${c.officeId}`}><b>{c.name}</b></Link> : <b>{c.name}</b>}
-                    {team && c.visibleToMarketer === false && <> <span className="pill p-idle">الكود موقوف</span></>}
+                    {team && c.visibleToMarketer === false && <> <Status tone="idle">الكود موقوف</Status></>}
                     <br /><span className="small muted">بالكود <bdi dir="ltr">{c.code}</bdi> منذ {day(c.since)}</span>
                   </td>
-                  <td><span className={`pill ${cls}`}>{label}</span></td>
+                  <td><Status tone={cls}>{label}</Status></td>
                   <td>{PLAN_NAMES[c.plan] ?? c.plan}{c.cycle && <span className="small muted"> · {c.cycle === "ANNUAL" ? "سنوي" : "شهري"}</span>}</td>
                   <td className="small nw">{c.status === "TRIAL" ? `تنتهي التجربة ${day(c.trialEndsAt)}` : c.paidUntil ? day(c.paidUntil) : "—"}</td>
                   <td className="num">{riyal(c.paidHalalas)}</td>
@@ -95,7 +96,7 @@ export function PartnerView({ page, team = false }: { page: PartnerPage; team?: 
                 <td className="small">{e.entry === "REFUND" ? "استرداد" : KIND_LABELS[e.invoiceKind] ?? e.invoiceKind} · {rate(e.percent)}</td>
                 <td className="num">{riyal(e.baseHalalas)}</td>
                 <td className="num"><b>{riyal(e.amountHalalas)}</b></td>
-                <td>{e.paid ? <span className="pill p-ok">حُوِّل {day(e.paidAt)}</span> : <span className="pill p-warn">مستحق</span>}</td>
+                <td>{e.paid ? <Status tone="ok">حول {day(e.paidAt)}</Status> : <Status tone="warn">مستحق</Status>}</td>
               </tr>
             ))}</tbody>
           </table></div>

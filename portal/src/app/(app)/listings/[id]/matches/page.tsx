@@ -5,8 +5,9 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../../../session";
-import { api, ApiError, customersAr, fmt } from "@/lib/api";
+import { api, ApiError, customersAr, fmt, TEMP_LABELS } from "@/lib/api";
 import { priceText, type PriceType } from "@/lib/price";
+import { Status } from "@/components/Status";
 
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
@@ -19,7 +20,6 @@ type Data = {
 };
 type Result = { conversationId: string; sent: boolean; via: "TEXT" | "TEMPLATE" | null; error: string | null };
 
-const TEMP: Record<Match["temperature"], [string, string]> = { HOT: ["جاد", "p-ok"], WARM: ["مهتم", "p-warn"], COLD: ["يستكشف", "p-idle"] };
 
 /** Customers a listing fits, picked and messaged in one go. */
 export default function ListingMatches() {
@@ -36,7 +36,7 @@ export default function ListingMatches() {
     api<Data>(`/listings/${id}/matches`).then((d) => {
       setData(d);
       setPicked(new Set(d.matches.filter((m) => m.suggested).map((m) => m.conversationId)));
-    }).catch((e) => setError(e instanceof ApiError ? e.message : "تعذّر التحميل."));
+    }).catch((e) => setError(e instanceof ApiError ? e.message : "تعذر التحميل."));
   }, [id]);
 
   function toggle(cid: string) {
@@ -59,22 +59,22 @@ export default function ListingMatches() {
       setData((d) => d && { ...d, matches: r.matches });
       setPicked(new Set(r.results.filter((x) => !x.sent && !x.error?.includes("من قبل")).map((x) => x.conversationId)));
       const failed = r.results.length - r.sent;
-      setSummary(`أُرسل إلى ${customersAr(r.sent)}${failed ? `، وتعذّر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم.`);
+      setSummary(`أرسل إلى ${customersAr(r.sent)}${failed ? `، وتعذر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم.`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الإرسال.");
+      setError(e instanceof ApiError ? e.message : "تعذر الإرسال.");
     } finally {
       setBusy(false);
     }
   }
 
-  if (!data) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!data) return <p className="muted">{error || "جار التحميل…"}</p>;
   const l = data.listing;
   const outside = data.matches.filter((m) => picked.has(m.conversationId) && !m.windowOpen).length;
 
   return (
     <>
       <p className="small"><Link href="/listings">العقارات</Link> ←</p>
-      <h1>عملاء ينتظرون عقاراً مثل هذا</h1>
+      <h1>عملاء ينتظرون عقارا مثل هذا</h1>
       <div className="card">
         <b>{l.title}</b>
         <div className="small muted">{l.propertyType} {l.purpose === "SALE" ? "للبيع" : "للإيجار"} · {l.district} · {priceText(l)}</div>
@@ -89,7 +89,7 @@ export default function ListingMatches() {
           <ul className="matchlist">
             {data.matches.map((m) => {
               const r = results[m.conversationId];
-              const [t, tc] = TEMP[m.temperature];
+              const [t, tc] = TEMP_LABELS[m.temperature];
               return (
                 <li key={m.conversationId} className={m.alreadySent ? "sent" : ""}>
                   <label className="check">
@@ -101,13 +101,13 @@ export default function ListingMatches() {
                     </span>
                   </label>
                   <div className="small">
-                    <span className={`pill ${tc}`}>{t}</span> {m.why.join(" · ")}
+                    <Status tone={tc}>{t}</Status> {m.why.join(" · ")}
                   </div>
                   <div className="small muted">
-                    {m.alreadySent ? "وصله هذا العقار" : m.windowOpen ? "يُرسل كرسالة عادية (راسلنا خلال 24 ساعة)" : "يُرسل بقالب «عقار جديد»"}
+                    {m.alreadySent ? "وصله هذا العقار" : m.windowOpen ? "يرسل كرسالة عادية (راسلنا خلال 24 ساعة)" : "يرسل بقالب «عقار جديد»"}
                     {!m.alreadySent && m.lastAlertAt && " · وصله عقار آخر قبل أيام"}
                   </div>
-                  {r && <div className={r.sent ? "small ok" : "small err"} role="status">{r.sent ? "أُرسل ✓" : r.error}</div>}
+                  {r && <div className={r.sent ? "small ok" : "small err"} role="status">{r.sent ? "أرسل ✓" : r.error}</div>}
                 </li>
               );
             })}
@@ -115,7 +115,7 @@ export default function ListingMatches() {
           {!reach ? <Upgrade feature="REACH_OUT" fact={`${customersAr(data.matches.length)} طلبوا مثل هذا العقار`} /> : <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="row">
               <button className="btn primary" disabled={busy || picked.size === 0} onClick={() => void send()}>
-                {busy ? "جارٍ الإرسال…" : `أرسل إلى ${customersAr(picked.size)}`}
+                {busy ? "جار الإرسال…" : `أرسل إلى ${customersAr(picked.size)}`}
               </button>
               {summary && <span className="small" role="status">{summary}</span>}
             </div>

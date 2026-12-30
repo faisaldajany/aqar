@@ -1,0 +1,109 @@
+{
+  "model" : "gemini-3.5-flash-lite",
+  "thinking" : "low",
+  "passed" : 3,
+  "ran" : 3,
+  "stopped" : null,
+  "p50_ms" : 2812,
+  "p95_ms" : 3845,
+  "tokens_in" : 65585,
+  "tokens_out" : 1255,
+  "cost_per_turn_sar" : 0.0213871875,
+  "results" : [ {
+    "id" : "book-01",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "ابي أعاين فيلا الدوبلكس بالنرجس مع المسوق",
+      "agent" : "أبشر، هذي المواعيد المتاحة لمعاينة الفيلا مع المسوق:\n1. غداً 4:00 م\n2. غداً 5:00 م\n3. غداً 6:00 م\n\nأي موعد يناسبك؟",
+      "latency_ms" : 2812,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "فيلا",
+          "purpose" : "SALE",
+          "districts" : "النرجس"
+        }
+      }, {
+        "name" : "get_viewing_slots",
+        "args" : {
+          "listing_id" : "L2",
+          "mode" : "WITH_MARKETER"
+        }
+      } ]
+    }, {
+      "customer" : "بكرة الساعة 5 يناسبني",
+      "agent" : "أبشر، تم حجز موعد المعاينة غداً الساعة 5:00 مساءً. بالتوفيق!",
+      "latency_ms" : 3845,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "districts" : "النرجس",
+          "property_type" : "فيلا"
+        }
+      }, {
+        "name" : "get_viewing_slots",
+        "args" : {
+          "mode" : "WITH_MARKETER",
+          "date" : "2026-12-31",
+          "listing_id" : "L2"
+        }
+      }, {
+        "name" : "book_viewing",
+        "args" : {
+          "mode" : "WITH_MARKETER",
+          "listing_id" : "L2",
+          "start" : "2026-12-31T14:00:00Z"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "get_viewing_slots", "search_listings", "get_viewing_slots", "book_viewing" ]
+  }, {
+    "id" : "book-02",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "عندي موعد معاينة بكرة وأبي ألغيه",
+      "agent" : "أبشر، تم إلغاء الموعد. تبي نحجز موعد ثاني؟",
+      "latency_ms" : 2152,
+      "tools" : [ {
+        "name" : "cancel_viewing",
+        "args" : { }
+      } ]
+    } ],
+    "tools_called" : [ "cancel_viewing" ]
+  }, {
+    "id" : "book-03",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "ابي أشوف شقة حطين بنفسي بدون مسوق",
+      "agent" : "حياك الله، هذي المواعيد المتاحة لمعاينة الشقة مع المسوّق:\n1. غداً 4:00 م\n2. غداً 5:00 م\n3. غداً 6:00 م\n\nأي موعد يناسبك؟",
+      "latency_ms" : 2692,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "شقة",
+          "districts" : "حطين"
+        }
+      }, {
+        "name" : "save_lead",
+        "args" : {
+          "property_type" : "شقة",
+          "districts" : "حطين",
+          "timeline" : "بنفسي بدون مسوق"
+        }
+      }, {
+        "name" : "get_viewing_slots",
+        "args" : {
+          "mode" : "WITH_MARKETER",
+          "listing_id" : "L6"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "save_lead", "get_viewing_slots" ]
+  } ]
+}

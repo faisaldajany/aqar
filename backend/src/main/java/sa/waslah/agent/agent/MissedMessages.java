@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.InboundMessageEvent;
+import sa.waslah.agent.conversation.Unanswered;
 import sa.waslah.agent.office.Offices;
 
 /**
@@ -20,7 +21,7 @@ import sa.waslah.agent.office.Offices;
  * its line in agent_runs and is left alone.
  */
 @Component
-public class MissedMessages {
+class MissedMessages implements Unanswered {
 
     private static final Logger log = LoggerFactory.getLogger(MissedMessages.class);
 
@@ -39,6 +40,7 @@ public class MissedMessages {
     }
 
     /** Every 5 minutes (Cloud Scheduler: the bookings job). */
+    @Override
     @Scheduled(fixedDelay = 300_000, initialDelay = 30_000)
     public void tick() {
         if (props.agent().enabled()) offices.each("Missed messages", this::pickUp);

@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
-import sa.waslah.agent.agent.MissedMessages;
 import sa.waslah.agent.billing.BillingJobs;
 import sa.waslah.agent.booking.BookingJobs;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.conversation.Unanswered;
 import sa.waslah.agent.customers.CustomerOutreach;
 import sa.waslah.agent.customers.HandoffRouting;
 import sa.waslah.agent.listing.LicenseGuardJob;
@@ -51,7 +51,7 @@ public class JobsController {
     private final PropertyOffers offers;
     private final Rentals rentals;
     private final WeeklyRecap recap;
-    private final MissedMessages missed;
+    private final Unanswered missed;
     private final String token;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
@@ -61,7 +61,7 @@ public class JobsController {
                           HandoffRouting routing,
                           OwnerReports ownerReports, PropertyOffers offers,
                           Rentals rentals, WeeklyRecap recap,
-                          MissedMessages missed,
+                          Unanswered missed,
                           @Value("${waslah.jobs.token:}") String token) {
         this.missed = missed;
         this.ownerReports = ownerReports;

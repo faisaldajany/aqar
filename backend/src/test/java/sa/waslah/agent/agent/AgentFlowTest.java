@@ -150,6 +150,8 @@ class AgentFlowTest extends IntegrationTest {
         inbound("wamid.ref1", "السلام عليكم");
         assertThat(await(() -> TenantContext.call(office, () -> jdbc.sql("select message from office_alerts where kind = 'REPLY_FAILED'").query(String.class).optional().orElse(null))))
                 .contains("رد عليه");
+        assertThat(await(() -> TenantContext.call(office, () -> jdbc.sql("select outcome from agent_runs").query(String.class).optional().orElse(null)))).isEqualTo("error");
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from agent_sessions").query(Integer.class).single())).as("nothing arrived, nothing is counted").isZero();
     }
 
     @Test

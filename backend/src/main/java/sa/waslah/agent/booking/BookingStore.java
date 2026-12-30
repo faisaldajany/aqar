@@ -19,13 +19,13 @@ public class BookingStore {
                           Instant endsAt, BookingStatus status, EntryMethod accessMethod, String accessCode, String customerName,
                           String note, String confirmation, Instant reminderSentAt, Instant followUpAt, Instant createdAt,
                           String listingTitle, String listingDistrict, String customerWaId, String marketerName,
-                          Integer rating, String ratingNote) {
+                          Integer rating, String ratingNote, Instant comingAt, Instant changeAskedAt) {
     }
 
     private static final String SELECT = """
             select b.id, b.conversation_id, b.listing_id, b.marketer_id, b.mode, b.starts_at, b.ends_at, b.status,
                    b.access_method, b.access_code, b.customer_name, b.note, b.confirmation, b.reminder_sent_at,
-                   b.follow_up_at, b.created_at, b.rating, b.rating_note, l.title, l.district, k.wa_id, m.name as marketer_name
+                   b.follow_up_at, b.created_at, b.rating, b.rating_note, b.coming_at, b.change_asked_at, l.title, l.district, k.wa_id, m.name as marketer_name
             from bookings b
             join listings l on l.id = b.listing_id
             join conversations c on c.id = b.conversation_id
@@ -124,7 +124,7 @@ public class BookingStore {
                 rs.getString("access_code"), rs.getString("customer_name"), rs.getString("note"),
                 rs.getString("confirmation"), ts(rs, "reminder_sent_at"), ts(rs, "follow_up_at"), ts(rs, "created_at"),
                 rs.getString("title"), rs.getString("district"), rs.getString("wa_id"), rs.getString("marketer_name"),
-                (Integer) rs.getObject("rating", Integer.class), rs.getString("rating_note"));
+                (Integer) rs.getObject("rating", Integer.class), rs.getString("rating_note"), ts(rs, "coming_at"), ts(rs, "change_asked_at"));
     }
 
     private static Instant ts(ResultSet rs, String col) throws SQLException {

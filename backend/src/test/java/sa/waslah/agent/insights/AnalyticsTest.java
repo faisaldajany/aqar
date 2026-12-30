@@ -26,6 +26,7 @@ class AnalyticsTest extends IntegrationTest {
     @Autowired EmbeddedSignupService signup;
     @Autowired WebhookProcessor processor;
     @Autowired Analytics analytics;
+    @Autowired Wanted wanted;
     @Autowired JdbcClient jdbc;
 
     UUID office;
@@ -92,5 +93,12 @@ class AnalyticsTest extends IntegrationTest {
         assertThat(gaps.get(1)).as("the only villa there is over their budget").containsEntry("district", "الملقا").containsEntry("customers", 1);
         assertThat((BigDecimal) gaps.get(1).get("cheapest")).isEqualByComparingTo("3000000");
         assertThat(gaps).as("the flat in النرجس serves the rest").hasSize(2);
+
+        Wanted.Page post = TenantContext.call(office, () -> wanted.page());
+        assertThat(post.customers()).isEqualTo(3);
+        assertThat(post.wanted().get(0)).containsEntry("district", "العارض").containsEntry("customers", 2);
+        TenantContext.run(office, () -> jdbc.sql("update offices set plan = 'STARTER', subscription_status = 'ACTIVE'").update());
+        assertThat(TenantContext.call(office, () -> wanted.page())).as("counted for every plan, listed from الأساسي")
+                .returns(3, Wanted.Page::customers).returns(List.of(), Wanted.Page::wanted);
     }
 }

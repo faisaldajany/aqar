@@ -72,6 +72,7 @@ public class PlanLimits {
         OFFERS(Plan.BASIC, "عروض الملاك"),
         POSTS(Plan.BASIC, "صور النشر الجاهزة"),
         WAITLIST(Plan.BASIC, "زر «بلغني إذا توفر مثله»"),
+        WANTED(Plan.BASIC, "منشورات «مطلوب»"),
         MARKETER_LOGINS(Plan.GROWTH, "دخول المسوقين"),
         ROUTING(Plan.GROWTH, "تحويل العميل إذا تأخر المسوق"),
         OWNER_REPORTS(Plan.GROWTH, "تقارير الملاك وصفحاتهم"),

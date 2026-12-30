@@ -225,7 +225,11 @@ public class BookingService {
 
     /** @param template for a customer whose 24 hours are over; null when there is none for it. Whether it went out. */
     boolean sendToCustomer(UUID conversationId, String text, WaTemplates.Kind template, List<String> params) {
-        return sender.toCustomer(conversationId, new WhatsAppSender.Message(text, template, params, text)).ok();
+        return sendToCustomer(conversationId, text, template, params, List.of());
+    }
+
+    boolean sendToCustomer(UUID conversationId, String text, WaTemplates.Kind template, List<String> params, List<String> buttons) {
+        return sender.toCustomer(conversationId, new WhatsAppSender.Message(text, template, params, text, buttons)).ok();
     }
 
     private void checkSelfVisitAllowed(BookingSettings s, ListingStore.Listing l, UUID conversationId) {

@@ -117,7 +117,7 @@ public class WebhookProcessor {
         UUID contactId = store.upsertContact(officeId, waId, name);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, true);
         Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
-        if (messageId.isPresent() && "text".equals(c.type())) {
+        if (messageId.isPresent() && c.written()) {
             IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body());
             listeners.forEach(l -> l.received(text));
         }
@@ -141,6 +141,11 @@ public class WebhookProcessor {
     }
 
     record Content(String type, String body, String mediaId) {
+
+        /** The customer's own words: typed, or a button they pressed. */
+        boolean written() {
+            return body != null && ("text".equals(type) || "button".equals(type) || "interactive".equals(type));
+        }
     }
 
     static Content content(JsonNode m) {

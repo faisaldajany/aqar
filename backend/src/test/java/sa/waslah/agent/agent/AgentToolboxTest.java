@@ -25,6 +25,6 @@ class AgentToolboxTest extends IntegrationTest {
     @Test
     void limitsComeFirst() {
         assertThat(before.stream().map(b -> b.getClass().getSimpleName()).toList())
-                .containsExactly("ReplyLimits", "OwnerReplies", "RenewalReplies", "RatingReplies");
+                .containsExactly("ReplyLimits", "OwnerReplies", "RenewalReplies", "RatingReplies", "ViewingReplies");
     }
 }

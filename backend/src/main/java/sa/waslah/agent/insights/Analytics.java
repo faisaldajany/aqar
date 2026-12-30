@@ -97,6 +97,11 @@ public class Analytics {
         return out;
     }
 
+    /** What customers of these days asked for and the office has nothing for, most asked for first. */
+    List<Map<String, Object>> unmet(int days) {
+        return gaps(rows(Riyadh.today().minusDays(days - 1L).atStartOfDay(Riyadh.ZONE).toInstant()), listed());
+    }
+
     private List<Row> rows(Instant since) {
         return jdbc.sql("""
                         select c.created_at, c.first_wa_account_id, l.purpose, l.property_type, l.districts, l.budget_max, l.payment,

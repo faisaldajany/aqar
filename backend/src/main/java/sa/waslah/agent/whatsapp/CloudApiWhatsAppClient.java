@@ -57,6 +57,14 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
     }
 
     @Override
+    public String sendButtons(Credentials from, String toWaId, String body, List<String> buttons) {
+        List<Map<String, Object>> replies = buttons.stream()
+                .map(b -> Map.<String, Object>of("type", "reply", "reply", Map.of("id", b, "title", b))).toList();
+        return post(from, Map.of("messaging_product", "whatsapp", "recipient_type", "individual", "to", toWaId, "type", "interactive",
+                "interactive", Map.of("type", "button", "body", Map.of("text", body), "action", Map.of("buttons", replies))));
+    }
+
+    @Override
     public void markRead(Credentials from, String waMessageId) {
         try {
             http.post().uri("/{id}/messages", from.phoneNumberId())

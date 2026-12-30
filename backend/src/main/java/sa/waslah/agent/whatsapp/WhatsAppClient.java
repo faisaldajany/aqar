@@ -12,6 +12,9 @@ public interface WhatsAppClient {
 
     String sendTemplate(Credentials from, String toWaId, String templateName, String languageCode, List<String> bodyParams);
 
+    /** A text with up to three buttons under it; pressing one sends its words back as a message. */
+    String sendButtons(Credentials from, String toWaId, String body, List<String> buttons);
+
     void markRead(Credentials from, String waMessageId);
 
     /** A map pin. */

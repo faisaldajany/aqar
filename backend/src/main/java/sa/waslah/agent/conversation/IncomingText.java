@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Something that wants to know what a customer just wrote, before the agent answers and even when it will not. Implement it
- * as a component and every new text reaches it, in the transaction that stores the message.
+ * as a component and every new text, and every button pressed, reaches it, in the transaction that stores the message.
  */
 public interface IncomingText {
 

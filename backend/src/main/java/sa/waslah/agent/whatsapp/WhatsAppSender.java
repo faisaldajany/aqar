@@ -43,8 +43,13 @@ public class WhatsAppSender {
      * @param kind   the template after them; null when there is none for it
      * @param params what fills the template
      * @param shown  how the template reads, for the chat
+     * @param buttons under the text; a template has its own ({@link WaTemplates.Kind#buttons})
      */
-    public record Message(String text, WaTemplates.Kind kind, List<String> params, String shown) {
+    public record Message(String text, WaTemplates.Kind kind, List<String> params, String shown, List<String> buttons) {
+
+        public Message(String text, WaTemplates.Kind kind, List<String> params, String shown) {
+            this(text, kind, params, shown, List.of());
+        }
     }
 
     private final OutboundMessageService outbound;
@@ -67,7 +72,8 @@ public class WhatsAppSender {
         ConversationStore.ConversationRef c = conversations.find(conversation).orElse(null);
         if (c == null || !window.isOpen(c.lastInboundAt(), Instant.now())) return template(conversation, m);
         try {
-            outbound.sendText(conversation, m.text(), Sender.AGENT);
+            if (m.buttons().isEmpty()) outbound.sendText(conversation, m.text(), Sender.AGENT);
+            else outbound.sendMedia(conversation, "text", m.text(), (from, to) -> outbound.client().sendButtons(from, to, m.text(), m.buttons()));
             return Sent.out("TEXT");
         } catch (RuntimeException e) {
             log.warn("Text to conversation {} not sent: {}", conversation, e.getMessage());

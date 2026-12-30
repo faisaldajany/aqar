@@ -104,7 +104,7 @@ from scaling to zero (about $50 a month). `CHECK_API=1` adds the API check anywa
 ## 6. Deploy a new version
 
 ```bash
-cd aqar && git pull && bash deploy/cloudrun/setup.sh
+cd aqar && git pull && bash deploy/cloudrun/release.sh
 ```
 Existing resources are kept; only the images are rebuilt and redeployed. Database migrations run on startup.
 

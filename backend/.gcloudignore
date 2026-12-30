@@ -1,0 +1,5 @@
+# Not sent to Cloud Build: the image makes its own.
+target/
+*.log
+.env
+.env.*

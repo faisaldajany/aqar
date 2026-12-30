@@ -1,6 +1,6 @@
 # How the backend is built
 
-Four rules. Each one is checked by a test (`ArchitectureTest`, `OnePlaceTest`, `OpsGateTest`), so breaking one fails the build.
+Five rules. Each one is checked by a test (`ArchitectureTest`, `OnePlaceTest`, `OpsGateTest`, `AgentToolboxTest`), so breaking one fails the build.
 
 ## 1. Packages depend in one direction
 
@@ -35,10 +35,11 @@ Everything under `/api/ops` is closed by `OpsGate` before any code runs, so a ne
 ## 3. A word with rules is a type
 
 `SubscriptionStatus`, `Cycle`, `Invoice.Kind`, `Invoice.Status`, `Purpose`, `PriceType`, `ListingStatus`, `Stage`, `Payment`,
-`Temperature`, `BookingStatus`, `VisitMode`, `EntryMethod`, `Sender`. The rule lives on the type: `cycle.months`, `plan.perMonth(cycle)`,
+`Temperature`, `BookingStatus`, `VisitMode`, `EntryMethod`, `Sender`, `Outcome`, `Role`, `FalStatus`, `HandoffStatus`, `ListingSource`,
+`Verdict`, `TemplateStatus`. The rule lives on the type: `cycle.months`, `plan.perMonth(cycle)`,
 `stage.atLeast(…)`, `invoice.payable()`. The database keeps the name (`Stored`).
 
-Text stays text only where someone else chooses the words, such as Meta's template statuses.
+Meta may add words of its own for a template, so what it says is kept as it is; `TemplateStatus` has the ones that change what we do.
 
 ## 4. One home for each rule
 
@@ -53,3 +54,14 @@ Text stays text only where someone else chooses the words, such as Meta's templa
 | Find the customers a listing fits | `Matching`, through `WaitingCustomers` and `ListingMatches` |
 | Give the browser a file | `Download` |
 | Record what the Hidaa team did | `OpsAudit` |
+
+## 5. A class does one job, in at most 350 lines
+
+When one grows past that, find what in it changes for a different reason and give that a class of its own.
+
+To add to the agent:
+
+| To | Write |
+|---|---|
+| Something new the agent can do | a component that implements `AgentTool`, and its description in `AgentTools` |
+| An answer that must come before the AI | a component that implements `BeforeTheAgent`, with its place in `@Order` |

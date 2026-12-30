@@ -1,6 +1,7 @@
 package sa.waslah.agent.common;
 
 import org.springframework.http.HttpStatus;
+import sa.waslah.agent.text.Words;
 
 /** An error with a stable machine code and an Arabic message the portal can show as-is. */
 public class ApiException extends RuntimeException {

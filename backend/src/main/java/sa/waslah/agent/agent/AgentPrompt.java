@@ -3,7 +3,7 @@ package sa.waslah.agent.agent;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import sa.waslah.agent.common.Words;
+import sa.waslah.agent.text.Words;
 
 /** The agent's standing instructions. Kept stable per office so the provider can cache it. */
 public final class AgentPrompt {

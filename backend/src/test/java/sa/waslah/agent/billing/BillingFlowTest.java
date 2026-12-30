@@ -100,7 +100,7 @@ class BillingFlowTest extends IntegrationTest {
             for (int i = 0; i < 3; i++) marketers.insert(office, "م" + i, "96655000000" + i, List.of("الملقا"));
         });
         assertThatThrownBy(() -> TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY)))
-                .isInstanceOf(ApiException.class).hasMessageContaining("مسوّقين");
+                .isInstanceOf(ApiException.class).hasMessageContaining("مسوقين");
         assertThat(TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, Cycle.ANNUAL)).subtotalHalalas())
                 .isEqualTo(999_000);
     }

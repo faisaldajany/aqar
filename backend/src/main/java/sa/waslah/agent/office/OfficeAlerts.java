@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import sa.waslah.agent.common.Words;
+import sa.waslah.agent.text.Words;
 
 /** Notices for the office (license expiry, usage near the plan limit, handoffs to review). Tenant-scoped. */
 @Repository

@@ -1,4 +1,4 @@
-package sa.waslah.agent.common;
+package sa.waslah.agent.text;
 
 /** What people type, made ready to put inside a sentence of ours. */
 public final class Words {

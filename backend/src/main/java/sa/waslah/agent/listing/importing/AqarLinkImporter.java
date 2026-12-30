@@ -7,13 +7,10 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -21,6 +18,7 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingInput;
+import sa.waslah.agent.listing.ListingSource;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
 import sa.waslah.agent.llm.Llm;
@@ -44,25 +42,13 @@ public class AqarLinkImporter {
     public record Facts(String license, String licenseEnd, Double latitude, Double longitude) {
     }
 
-    /** Most photos a listing keeps; the upload endpoint holds the same limit. */
-    public static final int MAX_PHOTOS = 20;
-
     public record Draft(ListingInput listing, List<String> warnings, List<String> missing) {
     }
 
-    static final Set<String> HOSTS = Set.of("sa.aqar.fm", "aqar.fm", "www.aqar.fm");
-    private static final Pattern LICENSE = Pattern.compile("(?<!\\d)7\\d{9}(?!\\d)");
     private static final int MAX_TEXT = 30_000;
+
     /** Shorter than this, a pasted ad cannot hold the price, area, district and license together. */
     static final int MIN_PASTED = 40;
-    /** Labels that sit next to the ad license on Aqar pages, in visible text or the page's embedded data. */
-    private static final Pattern LICENSE_LABEL = Pattern.compile(
-            "ترخيص|رخصة الإعلان|رخصة الاعلان|license|advertis|rega", Pattern.CASE_INSENSITIVE);
-    private static final Pattern EXPIRY_LABEL = Pattern.compile("انتهاء|ينتهي|expir|end_date|endDate", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DATE = Pattern.compile(
-            "(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]\\d{4})");
-    private static final Pattern IMAGE = Pattern.compile(
-            "https://[^\"'\\s<>()]+?\\.(?:jpe?g|png|webp)(?:\\?[^\"'\\s<>()]*)?", Pattern.CASE_INSENSITIVE);
 
     private static final String INSTRUCTION = """
             You extract one Saudi real-estate listing from the text of its ad (a web page or text the office pasted).
@@ -86,7 +72,7 @@ public class AqarLinkImporter {
     }
 
     public Draft draft(String rawUrl) {
-        URI uri = validate(rawUrl);
+        URI uri = AqarPage.validate(rawUrl);
         String html = fetcher.fetch(uri);
         Document doc = Jsoup.parse(html, uri.toString());
 
@@ -101,12 +87,9 @@ public class AqarLinkImporter {
         text.append(doc.body() == null ? "" : doc.body().text());
         // Aqar renders much of the listing from data embedded in scripts, so also scan the raw page.
         String raw = ListingRowParser.westernDigits(html.replace("\\/", "/").replace("\\u002F", "/"));
-        StringBuilder near = new StringBuilder();
-        for (String snippet : around(raw, LICENSE_LABEL, 160)) near.append(snippet).append('\n');
-        for (String snippet : around(raw, EXPIRY_LABEL, 120)) near.append(snippet).append('\n');
-        String pageText = ListingRowParser.westernDigits(near + "\n" + text);
+        String pageText = ListingRowParser.westernDigits(AqarPage.nearLabels(raw) + "\n" + text);
         if (pageText.length() > MAX_TEXT) pageText = pageText.substring(0, MAX_TEXT);
-        return extract(pageText, raw, photos(doc, raw), "AQAR_LINK", uri.toString());
+        return extract(pageText, raw, AqarPage.photos(doc, raw), ListingSource.AQAR_LINK.name(), uri.toString());
     }
 
     /**
@@ -120,7 +103,7 @@ public class AqarLinkImporter {
                     "الصق نص الإعلان كاملاً: النوع والحي والسعر والمساحة ورقم ترخيص الإعلان.");
         }
         if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
-        return extract(text, text, List.of(), "MANUAL", null);
+        return extract(text, text, List.of(), ListingSource.MANUAL.name(), null);
     }
 
     /**
@@ -141,13 +124,13 @@ public class AqarLinkImporter {
         String source = null;
         if (url != null && !url.isBlank()) {
             try {
-                source = validate(url).toString();
+                source = AqarPage.validate(url).toString();
             } catch (ApiException e) {
                 source = null; // not an Aqar address: keep the text, drop the link
             }
         }
-        List<String> photos = keepPhotos(photoUrls == null ? List.of() : photoUrls.stream().limit(60).toList());
-        return withFacts(extract(text, text, photos, source == null ? "MANUAL" : "AQAR_LINK", source), facts, text);
+        List<String> photos = AqarPage.keepPhotos(photoUrls == null ? List.of() : photoUrls.stream().limit(60).toList());
+        return withFacts(extract(text, text, photos, source == null ? ListingSource.MANUAL.name() : ListingSource.AQAR_LINK.name(), source), facts, text);
     }
 
     /**
@@ -203,9 +186,9 @@ public class AqarLinkImporter {
 
         List<String> warnings = new ArrayList<>();
         Set<String> licensesOnPage = new LinkedHashSet<>();
-        Matcher lm = LICENSE.matcher(raw);
+        Matcher lm = AqarPage.LICENSE.matcher(raw);
         while (lm.find()) licensesOnPage.add(lm.group());
-        List<String> labelled = licensesNearLabel(raw);
+        List<String> labelled = AqarPage.licensesNearLabel(raw);
 
         String license = ListingRowParser.digits(text(x, "ad_license"));
         if (!license.isEmpty() && !licensesOnPage.contains(license)) {
@@ -219,7 +202,7 @@ public class AqarLinkImporter {
         }
 
         LocalDate expiry = ListingRowParser.date(text(x, "license_expiry"));
-        if (expiry == null) expiry = expiryNearLabel(raw);
+        if (expiry == null) expiry = AqarPage.expiryNearLabel(raw);
         if (expiry != null && expiry.isBefore(Riyadh.today())) {
             warnings.add("ترخيص الإعلان منتهٍ؛ لن يعرضه الوكيل حتى التجديد.");
         }
@@ -249,91 +232,6 @@ public class AqarLinkImporter {
         if (in.adLicense() == null) missing.add("رقم ترخيص الإعلان");
         if (in.licenseExpiry() == null) missing.add("تاريخ انتهاء الترخيص");
         return new Draft(in, warnings, missing);
-    }
-
-    /** Listing photos: og:image first, then image files on Aqar's own hosts found anywhere in the page. */
-    static List<String> photos(Document doc, String raw) {
-        List<String> found = new ArrayList<>();
-        for (Element m : doc.select("meta[property=og:image]")) found.add(m.absUrl("content"));
-        Matcher im = IMAGE.matcher(raw);
-        while (im.find()) found.add(im.group());
-        return keepPhotos(found);
-    }
-
-    /** Listing photos from candidate addresses: https, on Aqar's own hosts, no logos or badges, no size duplicates, 20 at most. */
-    static List<String> keepPhotos(List<String> found) {
-        Set<String> out = new LinkedHashSet<>();
-        Set<String> seen = new HashSet<>();
-        // Aqar keeps an ad's photos under /props/; when there are any, the rest of the page's images are its own UI.
-        boolean props = found.stream().anyMatch(u -> u != null && u.contains("/props/"));
-        for (String u : found) {
-            if (u == null) continue;
-            if (props && !u.contains("/props/")) continue;
-            if (!u.startsWith("https://")) continue;
-            String host;
-            try {
-                host = URI.create(u.split("\\?")[0].replace(" ", "%20")).getHost();
-            } catch (IllegalArgumentException e) {
-                continue;
-            }
-            String lower = u.toLowerCase(Locale.ROOT);
-            // Aqar's own hosts only: a crafted bookmark link must not slip another site's image into a listing.
-            host = host == null ? null : host.toLowerCase(Locale.ROOT);
-            if (host == null || !(host.equals("aqar.fm") || host.endsWith(".aqar.fm"))) continue;
-            if (lower.matches(".*(logo|icon|avatar|sprite|placeholder|banner|badge|app-?store|google-?play).*")) continue;
-            String path = u.split("\\?")[0];
-            // The same photo in another size: Aqar's /props/<file>, or a size segment like 750x0 or w_800.
-            String key = path.contains("/props/") ? path.substring(path.indexOf("/props/"))
-                    : path.replaceAll("/(\\d{2,4}x\\d{1,4}|w_\\d+|thumb|small|medium|large)/", "/");
-            if (seen.add(key)) out.add(u);
-            if (out.size() >= MAX_PHOTOS) break;
-        }
-        return new ArrayList<>(out);
-    }
-
-    /** 7xxxxxxxxx numbers that appear within a short distance after a license label. */
-    static List<String> licensesNearLabel(String raw) {
-        Set<String> out = new LinkedHashSet<>();
-        for (String snippet : around(raw, LICENSE_LABEL, 160)) {
-            Matcher m = LICENSE.matcher(snippet);
-            while (m.find()) out.add(m.group());
-        }
-        return new ArrayList<>(out);
-    }
-
-    static LocalDate expiryNearLabel(String raw) {
-        for (String snippet : around(raw, EXPIRY_LABEL, 120)) {
-            Matcher m = DATE.matcher(snippet);
-            while (m.find()) {
-                LocalDate d = ListingRowParser.date(m.group());
-                if (d != null && d.getYear() > 2020 && d.getYear() < 2100) return d;
-            }
-        }
-        return null;
-    }
-
-    /** Text following each label match, tags stripped, at most 40 snippets. */
-    static List<String> around(String raw, Pattern label, int after) {
-        List<String> out = new ArrayList<>();
-        Matcher m = label.matcher(raw);
-        while (m.find() && out.size() < 40) {
-            int end = Math.min(raw.length(), m.end() + after);
-            out.add(raw.substring(m.start(), end).replaceAll("<[^>]*>", " ").replaceAll("\\s+", " "));
-        }
-        return out;
-    }
-
-    static URI validate(String raw) {
-        try {
-            URI u = URI.create(raw == null ? "" : raw.trim());
-            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
-            if (!"https".equalsIgnoreCase(u.getScheme()) || !HOSTS.contains(host)) {
-                throw ApiException.badRequest("not_aqar", "الصق رابط إعلان من موقع عقار يبدأ بـ https://sa.aqar.fm/");
-            }
-            return u;
-        } catch (IllegalArgumentException e) {
-            throw ApiException.badRequest("not_aqar", "الرابط غير صالح.");
-        }
     }
 
     private ObjectNode schema() {

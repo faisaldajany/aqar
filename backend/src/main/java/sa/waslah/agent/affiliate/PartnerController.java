@@ -20,12 +20,14 @@ import sa.waslah.agent.common.RateLimiter;
 public class PartnerController {
 
     private final PartnerAuth auth;
-    private final AffiliateService affiliates;
+    private final AffiliatePage pages;
+    private final AffiliateInvites invites;
     private final RateLimiter limits;
 
-    public PartnerController(PartnerAuth auth, AffiliateService affiliates, RateLimiter limits) {
+    public PartnerController(PartnerAuth auth, AffiliatePage pages, AffiliateInvites invites, RateLimiter limits) {
         this.auth = auth;
-        this.affiliates = affiliates;
+        this.pages = pages;
+        this.invites = invites;
         this.limits = limits;
     }
 
@@ -61,13 +63,13 @@ public class PartnerController {
     @PostMapping("/api/partner/forgot")
     ResponseEntity<Void> forgot(HttpServletRequest http, @RequestBody Forgot r) {
         if (limits.tryAcquire("partner-forgot:" + ClientIp.hash(http, "partner"), 5, Duration.ofMinutes(15)) && r != null) {
-            affiliates.forgot(r.email());
+            invites.forgot(r.email());
         }
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/partner/me")
     Map<String, Object> me(HttpServletRequest http) {
-        return affiliates.page(auth.require(http), false);
+        return pages.of(auth.require(http), false);
     }
 }

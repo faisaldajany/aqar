@@ -88,23 +88,20 @@ public class Workspace {
     }
 
     List<Map<String, Object>> handoffList(String status) {
-        if (!List.of("OPEN", "CLAIMED", "CLOSED").contains(status)) {
-            throw ApiException.badRequest("bad_status", "حالة غير صحيحة.");
-        }
-        return handoffs("where h.status = ?", status);
+        return handoffs("where h.status = ?", HandoffStatus.of(status).name());
     }
 
     Map<String, Object> handoffAction(UUID id, String action) {
-        String status = switch (action) {
-            case "claim" -> "CLAIMED";
-            case "close" -> "CLOSED";
+        HandoffStatus status = switch (action) {
+            case "claim" -> HandoffStatus.CLAIMED;
+            case "close" -> HandoffStatus.CLOSED;
             default -> throw ApiException.badRequest("bad_action", "إجراء غير معروف.");
         };
         int n = jdbc.sql("""
                         update handoffs set status = ?,
                             claimed_at = coalesce(claimed_at, now()),
                             closed_at = case when ?::text = 'CLOSED' then coalesce(closed_at, now()) else closed_at end
-                        where id = ?""").params(status, status, id).update();
+                        where id = ?""").params(status.name(), status.name(), id).update();
         if (n == 0) throw ApiException.notFound("no_handoff", "التحويل غير موجود.");
         return Map.of("status", status);
     }

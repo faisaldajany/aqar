@@ -89,7 +89,7 @@ public class BillingMail {
         UUID office = o.id();
         thread.execute(BackgroundWork.track(() -> TenantContext.run(office, () -> {
             try {
-                if (!"MANUAL".equals(inv.provider()) && inv.providerRef() != null) {
+                if (!Invoice.BY_HAND.equals(inv.provider()) && inv.providerRef() != null) {
                     PaymentGateway g = gateways.byProvider(inv.provider());
                     Optional<PaymentGateway.Payment> p = g == null ? Optional.empty() : g.paidPayment(inv.providerRef());
                     p.ifPresent(x -> jdbc.sql("update invoices set paid_method = ?, paid_last4 = ?, paid_reference = ? where id = ?")
@@ -105,7 +105,7 @@ public class BillingMail {
                 if (o.test()) text.add(TEST_NOTE);
                 List<Email.Line> lines = lines(inv, true);
                 lines.add(new Email.Line("طريقة الدفع", method(how[0], how[1])));
-                if (how[2] != null) lines.add(new Email.Line("MANUAL".equals(how[0]) ? "مرجع التحويل" : "مرجع العملية", how[2]));
+                if (how[2] != null) lines.add(new Email.Line(Invoice.BY_HAND.equals(how[0]) ? "مرجع التحويل" : "مرجع العملية", how[2]));
                 if (how[3] != null) lines.add(new Email.Line("تاريخ الدفع", TIME.format(Instant.parse(how[3]).atZone(Riyadh.ZONE))));
                 deliver(o, "إيصال دفع حداء " + inv.number(), new Email("إيصال الدفع " + inv.number() + ": " + Money.fromHalalas(inv.totalHalalas()), null,
                         text, null, new Email.Button("عرض الإيصال", portal("/receipt/" + inv.id())),

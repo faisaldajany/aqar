@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.agent.Outcome;
 import sa.waslah.agent.common.Redactor;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
@@ -30,11 +31,11 @@ public class ConversationArchive {
     static final int MAX_MESSAGES = 300;
 
     public record Run(UUID triggerMessage, Instant at, String model, int inputTokens, int outputTokens, int latencyMs,
-                      String outcome, String error, JsonNode tools) {
+                      Outcome outcome, String error, JsonNode tools) {
     }
 
     /** One message; {@code run} is the agent turn that produced this reply (or that this customer message got, when it had no reply). */
-    public record Msg(int n, UUID id, Instant at, String direction, Sender sender, String type, String text, Run run) {
+    public record Msg(int n, UUID id, Instant at, Sender sender, String type, String text, Run run) {
     }
 
     public record Handoff(Instant at, String reason, String summary) {
@@ -85,14 +86,14 @@ public class ConversationArchive {
                 .optional();
         if (head.isEmpty()) return Optional.empty();
 
-        record Row(UUID id, Instant at, String direction, Sender sender, String type, String body) {
+        record Row(UUID id, Instant at, Sender sender, String type, String body) {
         }
         List<Row> rows = new ArrayList<>(jdbc.sql("""
-                        select id, created_at, direction, sender, type, body from messages
+                        select id, created_at, sender, type, body from messages
                         where conversation_id = ? order by created_at desc, id limit ?""")
                 .params(conversationId, MAX_MESSAGES)
-                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), rs.getString(3),
-                        Sender.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6)))
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(),
+                        Sender.valueOf(rs.getString(3)), rs.getString(4), rs.getString(5)))
                 .list());
         Collections.reverse(rows);
 
@@ -102,7 +103,7 @@ public class ConversationArchive {
                         from agent_runs where conversation_id = ? order by created_at""")
                 .param(conversationId)
                 .query((rs, n) -> new Run(rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), rs.getString(3),
-                        rs.getInt(4), rs.getInt(5), rs.getInt(6), rs.getString(7), Redactor.text(rs.getString(8)),
+                        rs.getInt(4), rs.getInt(5), rs.getInt(6), Outcome.of(rs.getString(7)), Redactor.text(rs.getString(8)),
                         Redactor.json(parse(rs.getString(9)))))
                 .list();
 
@@ -115,7 +116,7 @@ public class ConversationArchive {
             Run r = byTrigger.get(rows.get(i).id());
             if (r == null) continue;
             int target = i;
-            for (int j = i + 1; j < rows.size() && "OUT".equals(rows.get(j).direction()); j++) {
+            for (int j = i + 1; j < rows.size() && rows.get(j).sender() != Sender.CUSTOMER; j++) {
                 if (rows.get(j).sender() == Sender.AGENT) {
                     target = j;
                     break;
@@ -126,7 +127,7 @@ public class ConversationArchive {
         List<Msg> messages = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
-            messages.add(new Msg(i + 1, r.id(), r.at(), r.direction(), r.sender(), r.type(), Redactor.text(r.body()), attach.get(i)));
+            messages.add(new Msg(i + 1, r.id(), r.at(), r.sender(), r.type(), Redactor.text(r.body()), attach.get(i)));
         }
 
         Map<String, Object> lead = jdbc.sql("""

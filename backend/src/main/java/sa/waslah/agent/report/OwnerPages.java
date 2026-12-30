@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -92,7 +93,7 @@ public class OwnerPages {
                     m.put("purpose", rs.getString(4));
                     m.put("price", rs.getBigDecimal(5));
                     m.put("priceType", rs.getString(9));
-                    m.put("sold", "SOLD".equals(rs.getString(6)));
+                    m.put("sold", ListingStatus.valueOf(rs.getString(6)) == ListingStatus.SOLD);
                     m.put("since", rs.getTimestamp(7).toInstant().toString());
                     m.put("licenseExpiry", rs.getDate(8).toLocalDate().toString());
                     m.put("id", id);
@@ -104,10 +105,10 @@ public class OwnerPages {
             m.put("week", reports.counts(List.of(id), 7));
             m.put("month", reports.counts(List.of(id), 30));
             m.put("viewings", jdbc.sql("""
-                            select starts_at, status from bookings where listing_id = ? and status in ('CONFIRMED', 'DONE') and starts_at > ?
+                            select starts_at, status = 'DONE' from bookings where listing_id = ? and status in ('CONFIRMED', 'DONE') and starts_at > ?
                             order by starts_at desc limit 12""")
                     .params(id, Timestamp.from(Instant.now().minusSeconds(30 * 86400L)))
-                    .query((rs, n) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant().toString(), "done", "DONE".equals(rs.getString(2)))).list());
+                    .query((rs, n) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant().toString(), "done", rs.getBoolean(2))).list());
         }
         out.put("properties", list);
         return out;

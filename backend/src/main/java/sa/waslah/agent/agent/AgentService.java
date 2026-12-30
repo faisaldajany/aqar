@@ -1,50 +1,24 @@
 package sa.waslah.agent.agent;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
-import sa.waslah.agent.booking.BookingService;
-import sa.waslah.agent.booking.BookingStore;
-import sa.waslah.agent.booking.ViewingRatings;
-import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
-import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.conversation.InboundMessageEvent;
-import sa.waslah.agent.conversation.IncomingText;
-import sa.waslah.agent.listing.Bids;
-import sa.waslah.agent.listing.ListingStore;
-import sa.waslah.agent.listing.MarketerStore;
-import sa.waslah.agent.listing.PropertyOffers;
 import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.office.OfficeAlerts;
-import sa.waslah.agent.rental.Rentals;
-import sa.waslah.agent.report.OwnerReports;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.OutboundMessageService;
-import sa.waslah.agent.whatsapp.WaAccounts;
-import sa.waslah.agent.whatsapp.WhatsAppClient;
-import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Answers new customer messages. Runs off the webhook thread, under the message's office.
@@ -55,182 +29,97 @@ public class AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
 
-    private final WhatsAppSender sender;
     private final WaslahProperties props;
-    private final AgentBrain brain;
+    private final ChatTurns turns;
     private final ConversationStore conversations;
-    private final ListingStore listings;
-    private final MarketerStore marketers;
-    private final OutboundMessageService outbound;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
-    private final JdbcClient jdbc;
-    private final ObjectMapper json;
-    /** One reply at a time per conversation. A lock is dropped when nobody holds or waits for it, so the map stays small. */
-    private final ConcurrentHashMap<UUID, Turn> locks = new ConcurrentHashMap<>();
-
-    private static final class Turn {
-        final ReentrantLock lock = new ReentrantLock();
-        int users;
-    }
-    private final PlanLimits plans;
-    private final BookingService bookingService;
-    private final BookingStore bookingStore;
-    private final OfficeAlerts alerts;
     private final Subscription subscription;
-    private final OwnerReports ownerReports;
-    private final Rentals rentals;
-    private final ViewingRatings ratings;
-    private final PropertyOffers offers;
-    private final Bids bids;
+    private final ChatHistory history;
+    private final List<BeforeTheAgent> before;
+    private final VoiceNotes voiceNotes;
+    private final AgentBriefing briefing;
+    private final AgentBrain brain;
+    private final AgentToolbox toolbox;
+    private final AgentVoice voice;
+    private final AgentRuns runs;
+    private final ReplyLimits limits;
+    private final OfficeAlerts alerts;
 
-    public AgentService(WhatsAppSender sender, WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
-                        MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
-                        WhatsAppClient whatsapp, JdbcClient jdbc, ObjectMapper json,
-                        PlanLimits plans, OfficeAlerts alerts,
-                        BookingService bookingService, BookingStore bookingStore,
-                        Subscription subscription, OwnerReports ownerReports, Rentals rentals,
-                        ViewingRatings ratings, PropertyOffers offers, Bids bids) {
-        this.sender = sender;
-        this.rentals = rentals;
-        this.ratings = ratings;
-        this.offers = offers;
-        this.bids = bids;
-        this.ownerReports = ownerReports;
-        this.subscription = subscription;
-        this.bookingService = bookingService;
-        this.bookingStore = bookingStore;
-        this.plans = plans;
-        this.alerts = alerts;
+    public AgentService(WaslahProperties props, ChatTurns turns, ConversationStore conversations,
+                        Subscription subscription, ChatHistory history, List<BeforeTheAgent> before,
+                        VoiceNotes voiceNotes, AgentBriefing briefing, AgentBrain brain, AgentToolbox toolbox,
+                        AgentVoice voice, AgentRuns runs, ReplyLimits limits, OfficeAlerts alerts) {
         this.props = props;
-        this.brain = brain;
+        this.turns = turns;
         this.conversations = conversations;
-        this.listings = listings;
-        this.marketers = marketers;
-        this.outbound = outbound;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
-        this.jdbc = jdbc;
-        this.json = json;
+        this.subscription = subscription;
+        this.history = history;
+        this.before = before;
+        this.voiceNotes = voiceNotes;
+        this.briefing = briefing;
+        this.brain = brain;
+        this.toolbox = toolbox;
+        this.voice = voice;
+        this.runs = runs;
+        this.limits = limits;
+        this.alerts = alerts;
     }
 
     @Async("agentExecutor")
     @EventListener
     public void onInbound(InboundMessageEvent e) {
-        if (!props.agent().enabled()) {
-            return;
-        }
+        if (!props.agent().enabled()) return;
         try {
-            if (props.agent().debounceMs() > 0) {
-                Thread.sleep(props.agent().debounceMs());
-            }
-            Turn turn = locks.compute(e.conversationId(), (k, t) -> {
-                Turn x = t == null ? new Turn() : t;
-                x.users++;
-                return x;
-            });
-            turn.lock.lock();
-            try {
-                TenantContext.run(e.officeId(), () -> handle(e));
-            } finally {
-                turn.lock.unlock();
-                locks.computeIfPresent(e.conversationId(), (k, t) -> --t.users == 0 ? null : t);
-            }
+            if (props.agent().debounceMs() > 0) Thread.sleep(props.agent().debounceMs());
+            turns.take(e.conversationId(), () -> TenantContext.run(e.officeId(), () -> handle(e)));
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException ex) {
             log.error("Agent failed for conversation {}", e.conversationId(), ex);
             try {
-                Throwable root = ex;
-                while (root.getCause() != null) root = root.getCause();
-                String msg = root.getClass().getSimpleName() + ": " + root.getMessage();
-                TenantContext.run(e.officeId(), () -> recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(),
-                        "error", msg.length() > 500 ? msg.substring(0, 500) : msg));
+                TenantContext.run(e.officeId(), () -> runs.failed(e, ex));
             } catch (RuntimeException ignored) {
                 // nothing more to do
             }
         }
     }
 
-    record Msg(UUID id, String direction, Sender sender, String type, String body) {
-        boolean fromCustomer() {
-            return sender == Sender.CUSTOMER;
-        }
+    void handle(InboundMessageEvent e) {
+        ConversationStore.ConversationRef chat = conversations.find(e.conversationId()).orElse(null);
+        if (chat == null || !chat.agentActive(Instant.now()) || !serving(e.officeId())) return;
+        Incoming in = new Incoming(e, chat, history.recent(e.conversationId(), props.agent().historyLimit()));
+        if (!in.waiting()) return;
+        for (BeforeTheAgent b : before) if (b.settles(in)) return;
+        Llm.Usage heard = voiceNotes.writeOut(in);
+        if (in.message().unheard()) askToRepeat(in, heard);
+        else reply(in, heard);
     }
 
-    void handle(InboundMessageEvent e) {
-        Optional<ConversationStore.ConversationRef> conv = conversations.find(e.conversationId());
-        if (conv.isEmpty() || !conv.get().agentActive(Instant.now())) {
-            return;
-        }
+    /** Trial over, subscription lapsed or office suspended: the customer's message stays in the inbox. */
+    private boolean serving(UUID office) {
         Subscription.State state = subscription.state();
-        if (!state.serving(Instant.now())) {
-            // Trial over, subscription lapsed or office suspended: the customer's message stays in the inbox.
-            alerts.raise(e.officeId(), "AGENT_STOPPED", null, state.suspendedAt() != null
-                            ? "الوكيل متوقف لأن حساب المكتب موقوف من فريق حداء، ورسائل العملاء تنتظر ردكم في واتساب المكتب. تواصل مع الدعم: support@hidaaco.com"
-                            : "الوكيل متوقف لأن الاشتراك غير فعّال، ورسائل العملاء تنتظر ردكم في المحادثات. فعّل الاشتراك من صفحة الاشتراك.",
-                    "stopped-" + Riyadh.today());
-            return;
-        }
-        List<Msg> history = recent(e.conversationId(), props.agent().historyLimit());
-        Msg latestInbound = null;
-        for (Msg m : history) {
-            if (m.fromCustomer()) latestInbound = m;
-        }
-        // A newer customer message has its own event; let that one answer.
-        if (latestInbound == null || !latestInbound.id().equals(e.messageId())) {
-            return;
-        }
-        // Already answered (e.g. an event replayed after a restart).
-        if (!history.get(history.size() - 1).fromCustomer()) {
-            return;
-        }
+        if (state.serving(Instant.now())) return true;
+        alerts.raise(office, "AGENT_STOPPED", null, state.suspendedAt() != null
+                        ? "الوكيل متوقف لأن حساب المكتب موقوف من فريق حداء، ورسائل العملاء تنتظر ردكم في واتساب المكتب. تواصل مع الدعم: support@hidaaco.com"
+                        : "الوكيل متوقف لأن الاشتراك غير فعّال، ورسائل العملاء تنتظر ردكم في المحادثات. فعّل الاشتراك من صفحة الاشتراك.",
+                "stopped-" + Riyadh.today());
+        return false;
+    }
 
-        if (limited(e, history)) {
-            return;
-        }
+    private void askToRepeat(Incoming in, Llm.Usage heard) {
+        voice.say(in.conversation(), AgentPrompt.VOICE_NOTE_REPLY);
+        alerts.raise(in.office(), "VOICE_NOTE", in.conversation(),
+                "عميل أرسل رسالة صوتية لم يفهمها حداء، وطلب منه يعيدها أو يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب",
+                "voice-" + in.conversation() + "-" + Riyadh.today());
+        runs.record(in.event(), "none", heard, 0, JsonNodeFactory.instance.arrayNode(), Outcome.VOICE_NOTE, null);
+    }
 
-        if (ownerReplied(e, conv.get(), latestInbound) || renewalReplied(e, conv.get(), latestInbound) || rated(e)) {
-            return;
-        }
+    private void reply(Incoming in, Llm.Usage heard) {
+        AgentBriefing.Office office = briefing.office();
+        AgentToolbox.Tools tools = toolbox.open(in);
+        AgentBrain.Outcome out = brain.respond(office.system(), ChatHistory.toTurns(in.history()), tools, in.licensesGiven());
+        voice.say(in.conversation(), office.introduced(out.reply(), in.firstReply()));
 
-        Llm.Usage heard = hear(e, conv.get(), history);
-        latestInbound = history.stream().filter(m -> m.id().equals(e.messageId())).findFirst().orElse(latestInbound);
-        if ("audio".equals(latestInbound.type()) && latestInbound.body() == null) {
-            send(e.conversationId(), AgentPrompt.VOICE_NOTE_REPLY);
-            alerts.raise(e.officeId(), "VOICE_NOTE", e.conversationId(),
-                    "عميل أرسل رسالة صوتية لم يفهمها حداء، وطلب منه يعيدها أو يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب",
-                    "voice-" + e.conversationId() + "-" + Riyadh.today());
-            recordRun(e, "none", heard, 0, json.createArrayNode(), "voice_note", null);
-            return;
-        }
-
-        List<Llm.Turn> turns = toTurns(history);
-        Set<String> prior = new HashSet<>();
-        for (Msg m : history) {
-            if (m.sender() == Sender.AGENT) prior.addAll(ReplyGuard.licensesIn(m.body()));
-        }
-        record Office(String name, String fal) {
-        }
-        Office office = jdbc.sql("select name, fal_license from offices").query((rs, n) -> new Office(rs.getString(1), rs.getString(2)))
-                .optional().orElse(new Office("المكتب", null));
-        String officeName = office.name(), fal = office.fal();
-        String customer = jdbc.sql("""
-                        select coalesce(k.profile_name, '') || ' (' || k.wa_id || ')'
-                        from conversations c join contacts k on k.id = c.contact_id where c.id = ?""")
-                .param(e.conversationId()).query(String.class).single();
-
-        DbAgentTools tools = new DbAgentTools(e.officeId(), e.conversationId(), customer, json, jdbc, listings,
-                marketers, conversations, (m, label, summary) -> alertMarketer(conv.get(), m, label, summary),
-                props.agent().humanPauseHours(), listing -> sendCard(e.conversationId(), listing), bookingService, bookingStore, offers, bids);
-
-        List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
-                .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
-        AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, Riyadh.today(), facts), turns, tools, prior);
-        boolean firstReply = history.stream().noneMatch(m -> m.sender() == Sender.AGENT);
-        send(e.conversationId(), AgentPrompt.withIntro(out.reply(), firstReply, officeName, fal));
-
-        ArrayNode calls = json.createArrayNode();
+        ArrayNode calls = JsonNodeFactory.instance.arrayNode();
         for (AgentBrain.ToolCallLog c : out.toolCalls()) {
             ObjectNode o = calls.addObject();
             o.put("name", c.name());
@@ -241,253 +130,7 @@ public class AgentService {
         if (!tools.errors().isEmpty()) {
             error = (error == null ? "" : error + " | ") + "tool errors: " + String.join("; ", tools.errors());
         }
-        recordRun(e, brain.model(), out.usage().plus(heard), out.latencyMs(), calls, out.fallback() ? "fallback" : "replied", error);
-        usageAlerts(e.officeId());
-    }
-
-    /** At most this many voice notes are written out for one reply (a customer often sends several in a row). */
-    static final int MAX_VOICE_NOTES = 5;
-
-    /**
-     * Writes out the voice notes this reply answers: the ones since the office's last message. The text is kept as the
-     * message's body, so the inbox shows it and later turns read it. One that cannot be fetched or understood stays without.
-     */
-    private Llm.Usage hear(InboundMessageEvent e, ConversationStore.ConversationRef conv, List<Msg> history) {
-        Llm.Usage usage = Llm.Usage.NONE;
-        int done = 0;
-        for (int i = history.size() - 1; i >= 0 && done < MAX_VOICE_NOTES && history.get(i).fromCustomer(); i--) {
-            Msg m = history.get(i);
-            if (!"audio".equals(m.type()) || m.body() != null) continue;
-            done++;
-            try {
-                String media = jdbc.sql("select media_id from messages where id = ? and media_id is not null").param(m.id())
-                        .query(String.class).optional().orElse(null);
-                WaAccounts.Account account = conv.waAccountId() == null ? null : accounts.byId(conv.waAccountId()).orElse(null);
-                if (media == null || account == null) continue;
-                WhatsAppClient.Media audio = whatsapp.downloadMedia(accounts.credentials(account), media);
-                Llm.Transcript t = brain.transcribe(audio.bytes(), audio.contentType());
-                usage = usage.plus(t.usage());
-                if (t.text().isBlank()) continue;
-                String text = t.text().length() > 4000 ? t.text().substring(0, 4000) : t.text();
-                jdbc.sql("update messages set body = ? where id = ?").params(text, m.id()).update();
-                history.set(i, new Msg(m.id(), m.direction(), m.sender(), m.type(), text));
-            } catch (RuntimeException ex) {
-                log.warn("Voice note in conversation {} not written out: {}", e.conversationId(), ex.getMessage());
-            }
-        }
-        return usage;
-    }
-
-    /** A tenant or owner answering the rent reminder: renewing is between them and the office. */
-    private boolean renewalReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
-        Optional<String> who = rentals.answeredBy(conv.waId());
-        if (who.isEmpty()) return false;
-        String said = who.get() + (latest.body() == null ? "" : ": " + latest.body());
-        send(e.conversationId(), "وصلنا ردك، والمكتب يتواصل معك بخصوص العقد");
-        handoffQuietly(e, said);
-        alerts.raise(e.officeId(), "RENEWAL_REPLY", e.conversationId(), said, "renewal-reply-" + e.messageId());
-        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "renewal_reply", null);
-        return true;
-    }
-
-    /** Thanks the customer for rating a viewing. A bad one goes to the office; a good one with something to answer goes on to the agent. */
-    private boolean rated(InboundMessageEvent e) {
-        ViewingRatings.Rating r = ratings.of(e.messageId()).orElse(null);
-        if (r == null || (r.stars() > 2 && r.note() != null)) return false;
-        if (r.stars() <= 2) {
-            send(e.conversationId(), "نعتذر أن الزيارة ما كانت على قد توقعك، وشكراً على صراحتك. وصلت ملاحظتك للمكتب ويتواصل معك");
-            handoffQuietly(e, "قيّم معاينة «" + r.listing() + "» بـ" + r.stars() + " من 5" + (r.note() == null ? "" : ": " + r.note()));
-        } else {
-            send(e.conversationId(), "شكراً على تقييمك. تبي نكمل معك على هذا العقار، أو أدور لك عقارات ثانية قريبة منه؟");
-        }
-        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "rated", null);
-        return true;
-    }
-
-    /** A property owner answering their weekly report is not a customer: the office gets the chat. */
-    private boolean ownerReplied(InboundMessageEvent e, ConversationStore.ConversationRef conv, Msg latest) {
-        Optional<String> property = ownerReports.answeredBy(conv.waId());
-        if (property.isEmpty()) return false;
-        if (IncomingText.Text.asksToStop(latest.body())) {
-            send(e.conversationId(), "أبشر، أوقفنا التقرير الأسبوعي");
-        } else {
-            handoffQuietly(e, "مالك العقار «" + property.get() + "» رد على التقرير الأسبوعي"
-                    + (latest.body() == null ? "" : ": " + latest.body()));
-            alerts.raise(e.officeId(), "OWNER_REPLY", e.conversationId(), "مالك العقار «" + property.get()
-                    + "» رد على التقرير الأسبوعي. رد عليه من المحادثات", "owner-reply-" + e.messageId());
-        }
-        recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "owner_reply", null);
-        return true;
-    }
-
-    /**
-     * Abuse protection: at most N agent replies per customer per day, and silence for a customer
-     * repeating the same message. The first time a limit is hit, the office gets the chat.
-     */
-    private boolean limited(InboundMessageEvent e, List<Msg> history) {
-        if (plans.mustHandOver(e.conversationId())) {
-            String month = Riyadh.today().toString().substring(0, 7);
-            alerts.raise(e.officeId(), "PLAN_LIMIT", null,
-                    "وصلت حد محادثات باقة البداية هذا الشهر، فصار حداء يحوّل لك المحادثات الجديدة. رقِّ الباقة ليكمل الرد عنك.",
-                    "plan-limit-" + month);
-            handoffQuietly(e, "تجاوز المكتب حد محادثات الباقة هذا الشهر، فتحولت المحادثة للمكتب.");
-            recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "plan_limit", null);
-            return true;
-        }
-        int cap = props.agent().dailyReplyCap();
-        if (cap > 0 && plans.repliesTodayInConversation(e.conversationId()) >= cap) {
-            String key = "cap-" + e.conversationId() + "-" + Riyadh.today();
-            if (alerts.raise(e.officeId(), "REPLY_CAP", e.conversationId(),
-                    "عميل تجاوز " + cap + " رداً آلياً اليوم؛ توقف الوكيل في محادثته حتى الغد.", key)) {
-                handoffQuietly(e, "تجاوز العميل الحد اليومي للردود الآلية (" + cap + "). راجع المحادثة.");
-                recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "capped", null);
-            }
-            return true;
-        }
-        List<String> lastInbound = new ArrayList<>();
-        for (int i = history.size() - 1; i >= 0 && lastInbound.size() < 5; i--) {
-            Msg m = history.get(i);
-            // Voice notes not written out yet all look the same (no text), so they are told apart by their id.
-            if (m.fromCustomer()) lastInbound.add(m.body() == null ? String.valueOf(m.id()) : m.body().trim());
-        }
-        if (lastInbound.size() == 5 && lastInbound.stream().distinct().count() == 1) {
-            recordRun(e, "none", Llm.Usage.NONE, 0, json.createArrayNode(), "spam", null);
-            return true;
-        }
-        return false;
-    }
-
-    private void handoffQuietly(InboundMessageEvent e, String summary) {
-        jdbc.sql("insert into handoffs (office_id, conversation_id, reason, summary) values (?, ?, 'OTHER', ?)")
-                .params(e.officeId(), e.conversationId(), summary).update();
-        conversations.pauseAgent(e.conversationId(), ConversationStore.humanPauseUntil(Instant.now(), 24));
-    }
-
-    private void usageAlerts(UUID officeId) {
-        try {
-            PlanLimits.Usage u = plans.usageThisMonth();
-            String month = u.periodStart().toString().substring(0, 7);
-            if (u.percent() >= 100) {
-                String tail = u.plan().handsOverAtLimit()
-                        ? "المحادثات الجديدة تتحول لك مباشرة حتى بداية الشهر، أو رقِّ الباقة ليكمل حداء الرد."
-                        : "المحادثة الإضافية تُحتسب بـ" + u.plan().overagePerConversationSar.stripTrailingZeros().toPlainString() + " ريال.";
-                alerts.raise(officeId, "USAGE", null, "وصلت حد المحادثات في باقتك هذا الشهر (" + u.included() + "). " + tail,
-                        "usage-100-" + month);
-            } else if (u.percent() >= 80) {
-                alerts.raise(officeId, "USAGE", null, "استهلكت 80% من محادثات باقتك هذا الشهر.", "usage-80-" + month);
-            }
-        } catch (RuntimeException ex) {
-            log.warn("Usage alert failed: {}", ex.getMessage());
-        }
-    }
-
-    /** Sends a listing's map pin and up to 3 photos; returns what was sent for the model. */
-    private JsonNode sendCard(UUID conversationId, ListingStore.Listing l) {
-        ObjectNode out = json.createObjectNode();
-        try {
-            boolean pin = false;
-            if (l.hasLocation()) {
-                outbound.sendMedia(conversationId, "location", "موقع " + l.title() + "، حي " + l.district(),
-                        "geo:" + l.latitude() + "," + l.longitude(), (cred, to) -> outbound.client().sendLocation(cred, to, l.latitude(), l.longitude(), l.title(), "حي " + l.district()));
-                pin = true;
-            }
-            int photos = 0;
-            for (ListingStore.Photo p : listings.photos(l.id(), 3)) {
-                outbound.sendMedia(conversationId, "image", l.title(), "/api/listings/" + l.id() + "/photos/" + p.id(), (cred, to) ->
-                        outbound.client().sendImageId(cred, to, outbound.client().uploadMedia(cred, p.bytes(), p.contentType()), null));
-                photos++;
-            }
-            for (String url : l.photoUrls()) {
-                if (photos >= 3) break;
-                outbound.sendMedia(conversationId, "image", l.title(), url, (cred, to) -> outbound.client().sendImageLink(cred, to, url, null));
-                photos++;
-            }
-            out.put("sent_location", pin);
-            out.put("photos_sent", photos);
-            if (l.videoUrl() != null) out.put("video_url", l.videoUrl());
-            if (!pin && photos == 0 && l.videoUrl() == null) {
-                out.put("note", "لا توجد صور أو موقع لهذا العقار بعد؛ اعرض على العميل أن يرسلها المسوّق.");
-            } else if (!pin) {
-                out.put("note", "لم يُرسل موقع: لا يوجد موقع مسجّل لهذا العقار. لا تقل للعميل إن الموقع وصله؛ اعرض أن يرسله المسوّق.");
-            } else if (photos == 0) {
-                out.put("note", "لم تُرسل صور: لا توجد صور لهذا العقار. لا تقل للعميل إن الصور وصلته.");
-            }
-        } catch (ApiException ex) {
-            out.put("error", "تعذّر إرسال تفاصيل العقار");
-        }
-        return out;
-    }
-
-    private List<Msg> recent(UUID conversationId, int limit) {
-        List<Msg> list = jdbc.sql("""
-                        select id, direction, sender, type, body from messages
-                        where conversation_id = ? order by created_at desc limit ?""")
-                .params(conversationId, limit)
-                .query((rs, n) -> new Msg(rs.getObject("id", UUID.class), rs.getString("direction"),
-                        Sender.valueOf(rs.getString("sender")), rs.getString("type"), rs.getString("body")))
-                .list();
-        List<Msg> asc = new ArrayList<>(list);
-        Collections.reverse(asc);
-        return asc;
-    }
-
-    /** Customer messages become user turns; agent and marketer messages become model turns. Same-role runs are merged. */
-    static List<Llm.Turn> toTurns(List<Msg> history) {
-        List<Llm.Turn> turns = new ArrayList<>();
-        StringBuilder buf = new StringBuilder();
-        Boolean user = null;
-        for (Msg m : history) {
-            if (m.sender() == Sender.SYSTEM) continue;
-            boolean isUser = m.fromCustomer();
-            String text = switch (m.type() == null ? "" : m.type()) {
-                case "audio" -> "[رسالة صوتية]" + (m.body() == null ? "" : " " + m.body());
-                case "image", "video", "document", "sticker" -> "[" + m.type() + "]" + (m.body() == null ? "" : " " + m.body());
-                default -> m.body() == null ? "" : m.body();
-            };
-            if (m.sender() == Sender.HUMAN) text = "[رد من المسوّق] " + text;
-            if (user != null && user != isUser) {
-                turns.add(user ? new Llm.UserText(buf.toString()) : new Llm.ModelText(buf.toString()));
-                buf.setLength(0);
-            }
-            if (!buf.isEmpty()) buf.append('\n');
-            buf.append(text);
-            user = isUser;
-        }
-        if (user != null && !buf.isEmpty()) {
-            turns.add(user ? new Llm.UserText(buf.toString()) : new Llm.ModelText(buf.toString()));
-        }
-        while (!turns.isEmpty() && !(turns.get(0) instanceof Llm.UserText)) {
-            turns.remove(0);
-        }
-        return turns;
-    }
-
-    private void send(UUID conversationId, String text) {
-        try {
-            outbound.sendText(conversationId, text, Sender.AGENT);
-        } catch (ApiException ex) {
-            log.warn("Agent reply not sent ({}): {}", ex.code(), ex.getMessage());
-        }
-    }
-
-    private void alertMarketer(ConversationStore.ConversationRef conv, MarketerStore.Marketer m, String customer, String summary) {
-        if (conv.waAccountId() == null || ConversationStore.SANDBOX.equals(conv.waId())) {
-            return;
-        }
-        sender.toMarketer(conv.waAccountId(), m.waPhone(), customer, summary);
-    }
-
-    private void recordRun(InboundMessageEvent e, String model, Llm.Usage usage, long latencyMs, ArrayNode calls,
-                           String outcome, String error) {
-        jdbc.sql("""
-                insert into agent_runs (office_id, conversation_id, trigger_message, model, input_tokens, output_tokens,
-                                        latency_ms, tool_calls, outcome, error)
-                values (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""")
-                .params(e.officeId(), e.conversationId(), e.messageId(), model, usage.inputTokens(), usage.outputTokens(),
-                        (int) latencyMs, calls.toString(), outcome, error)
-                .update();
-        if (List.of("replied", "fallback", "voice_note").contains(outcome)) {
-            plans.countConversation(e.officeId(), e.conversationId());
-        }
+        runs.record(in.event(), brain.model(), out.usage().plus(heard), out.latencyMs(), calls, out.fallback() ? Outcome.FALLBACK : Outcome.REPLIED, error);
+        limits.warnIfNearlyUsed(in.office());
     }
 }

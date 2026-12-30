@@ -17,11 +17,15 @@ import sa.waslah.agent.admin.OpsAudit;
 public class OpsAffiliatesController {
 
     private final OpsAudit audit;
-    private final AffiliateService affiliates;
+    private final Affiliates affiliates;
+    private final AffiliatePage pages;
+    private final AffiliateInvites invites;
 
-    public OpsAffiliatesController(OpsAudit audit, AffiliateService affiliates) {
+    public OpsAffiliatesController(OpsAudit audit, Affiliates affiliates, AffiliatePage pages, AffiliateInvites invites) {
         this.audit = audit;
         this.affiliates = affiliates;
+        this.pages = pages;
+        this.invites = invites;
     }
 
     record Payout(String reference, String note) {
@@ -39,9 +43,9 @@ public class OpsAffiliatesController {
 
     /** Adds a marketer and sends the invitation. */
     @PostMapping("/api/ops/affiliates")
-    Map<String, Object> create(@RequestBody AffiliateService.NewAffiliate n) {
+    Map<String, Object> create(@RequestBody Affiliates.NewAffiliate n) {
         UUID id = affiliates.create(n);
-        AffiliateService.Invite invite = affiliates.invite(id);
+        AffiliateInvites.Invite invite = invites.invite(id);
         audit.record("AFFILIATE_CREATED", null, id.toString(), n.fullName() + " · " + n.commissionPercent().stripTrailingZeros().toPlainString() + "%");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
@@ -52,22 +56,22 @@ public class OpsAffiliatesController {
 
     @GetMapping("/api/ops/affiliates/{id}")
     Map<String, Object> page(@PathVariable UUID id) {
-        return affiliates.page(id, true);
+        return pages.of(id, true);
     }
 
     @PatchMapping("/api/ops/affiliates/{id}")
-    Map<String, Object> update(@PathVariable UUID id, @RequestBody AffiliateService.Changes c) {
+    Map<String, Object> update(@PathVariable UUID id, @RequestBody Affiliates.Changes c) {
         affiliates.update(id, c);
         StringBuilder what = new StringBuilder();
         if (c != null && c.commissionPercent() != null) what.append("rate ").append(c.commissionPercent().stripTrailingZeros().toPlainString()).append("% ");
         if (c != null && c.active() != null) what.append(c.active() ? "on " : "off ");
         audit.record("AFFILIATE_UPDATED", null, id.toString(), what.toString().trim());
-        return affiliates.page(id, true);
+        return pages.of(id, true);
     }
 
     @PostMapping("/api/ops/affiliates/{id}/invite")
-    AffiliateService.Invite invite(@PathVariable UUID id) {
-        AffiliateService.Invite i = affiliates.invite(id);
+    AffiliateInvites.Invite invite(@PathVariable UUID id) {
+        AffiliateInvites.Invite i = invites.invite(id);
         audit.record("AFFILIATE_INVITE", null, id.toString(), i.emailed() ? "emailed" : "shown");
         return i;
     }

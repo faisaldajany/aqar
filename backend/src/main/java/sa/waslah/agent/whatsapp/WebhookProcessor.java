@@ -116,8 +116,7 @@ public class WebhookProcessor {
         Content c = content(m);
         UUID contactId = store.upsertContact(officeId, waId, name);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, true);
-        Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), "IN",
-                Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
+        Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
         if (messageId.isPresent() && "text".equals(c.type())) {
             IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body());
             listeners.forEach(l -> l.received(text));
@@ -134,8 +133,7 @@ public class WebhookProcessor {
         Content c = content(m);
         UUID contactId = store.upsertContact(officeId, customerWaId, null);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, false);
-        Optional<UUID> inserted = store.insertMessage(officeId, conv.id(), m.path("id").asText(), "OUT",
-                Sender.HUMAN, c.type(), c.body(), c.mediaId(), "sent", Instant.now());
+        Optional<UUID> inserted = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.HUMAN, c.type(), c.body(), c.mediaId(), "sent", Instant.now());
         // Only a genuinely new app-sent message pauses the agent; our own API sends are already stored.
         if (inserted.isPresent()) {
             store.pauseAgent(conv.id(), ConversationStore.humanPauseUntil(Instant.now(), props.agent().humanPauseHours()));

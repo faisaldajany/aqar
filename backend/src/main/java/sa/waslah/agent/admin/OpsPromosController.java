@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import sa.waslah.agent.billing.PromoService;
+import sa.waslah.agent.billing.NewPromo;
+import sa.waslah.agent.billing.Promo;
+import sa.waslah.agent.billing.PromoCodes;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 
@@ -21,30 +23,30 @@ class OpsPromosController {
     public record Active(Boolean active) {
     }
 
-    private final PromoService promos;
+    private final PromoCodes codes;
     private final OpsAudit audit;
 
-    OpsPromosController(PromoService promos, OpsAudit audit) {
-        this.promos = promos;
+    OpsPromosController(PromoCodes codes, OpsAudit audit) {
+        this.codes = codes;
         this.audit = audit;
     }
 
     @GetMapping("/api/ops/promos")
     List<Map<String, Object>> promoList() {
-        return promos.list().stream().map(OpsPromosController::promoView).toList();
+        return codes.list().stream().map(OpsPromosController::promoView).toList();
     }
 
     @PostMapping("/api/ops/promos")
-    Map<String, Object> promoCreate(@RequestBody PromoService.NewPromo n) {
+    Map<String, Object> promoCreate(@RequestBody NewPromo n) {
         if (n == null) throw ApiException.badRequest("bad_promo", "بيانات الكود ناقصة.");
-        PromoService.Promo p = promos.create(n);
+        Promo p = codes.create(n);
         audit.record("PROMO_CREATED", null, p.code(), p.summary());
         return promoView(p);
     }
 
     @PutMapping("/api/ops/promos/{id}")
-    Map<String, Object> promoUpdate(@PathVariable UUID id, @RequestBody PromoService.NewPromo n) {
-        PromoService.Promo p = promos.update(id, n);
+    Map<String, Object> promoUpdate(@PathVariable UUID id, @RequestBody NewPromo n) {
+        Promo p = codes.update(id, n);
         audit.record("PROMO_UPDATED", null, p.code(), p.summary());
         return promoView(p);
     }
@@ -52,12 +54,12 @@ class OpsPromosController {
     @PostMapping("/api/ops/promos/{id}/active")
     Map<String, Object> promoActive(@PathVariable UUID id, @RequestBody Active a) {
         boolean on = a != null && Boolean.TRUE.equals(a.active());
-        promos.setActive(id, on);
+        codes.setActive(id, on);
         audit.record(on ? "PROMO_ON" : "PROMO_OFF", null, id.toString(), null);
         return Map.of("id", id, "active", on);
     }
 
-    static Map<String, Object> promoView(PromoService.Promo p) {
+    static Map<String, Object> promoView(Promo p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", p.id());
         m.put("code", p.code());

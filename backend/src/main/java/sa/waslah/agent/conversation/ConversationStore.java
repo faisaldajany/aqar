@@ -20,7 +20,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ConversationStore {
 
-    public enum Sender { CUSTOMER, AGENT, HUMAN, SYSTEM }
+    public enum Sender {
+        CUSTOMER, AGENT, HUMAN, SYSTEM;
+
+        /** Only customers write to the office; everyone else writes to them. */
+        public String direction() {
+            return this == CUSTOMER ? "IN" : "OUT";
+        }
+    }
 
     public record Inbound(String waId, String profileName, String waMessageId, String type, String body,
                           String mediaId, Instant sentAt) {
@@ -85,14 +92,14 @@ public class ConversationStore {
     }
 
     /** Inserts a message; returns empty when this wa_message_id was already stored (webhook retry). */
-    public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId, String direction,
+    public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId,
                                         Sender sender, String type, String body, String mediaId, String status, Instant at) {
         return jdbc.sql("""
                 insert into messages (office_id, conversation_id, wa_message_id, direction, sender, type, body, media_id, status, created_at)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (office_id, wa_message_id) do nothing
                 returning id""")
-                .params(officeId, conversationId, waMessageId, direction, sender.name(), type, body, mediaId, status, Timestamp.from(at))
+                .params(officeId, conversationId, waMessageId, sender.direction(), sender.name(), type, body, mediaId, status, Timestamp.from(at))
                 .query(UUID.class).optional();
     }
 

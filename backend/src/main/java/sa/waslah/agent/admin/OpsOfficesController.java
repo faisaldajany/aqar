@@ -14,25 +14,27 @@ import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 @RestController
 class OpsOfficesController {
 
+    private final OfficeOverview officeOverview;
     private final OfficeAdmin officeAdmin;
 
-    OpsOfficesController(OfficeAdmin officeAdmin) {
+    OpsOfficesController(OfficeOverview officeOverview, OfficeAdmin officeAdmin) {
+        this.officeOverview = officeOverview;
         this.officeAdmin = officeAdmin;
     }
 
     @GetMapping("/api/ops/overview")
     Map<String, Object> overview() {
-        return officeAdmin.overview();
+        return officeOverview.overview();
     }
 
     @GetMapping({"/api/ops/offices", "/admin/offices"})
     List<Map<String, Object>> offices() {
-        return officeAdmin.offices();
+        return officeOverview.offices();
     }
 
     @GetMapping("/api/ops/offices/{id}")
     Map<String, Object> office(@PathVariable UUID id) {
-        return officeAdmin.office(id);
+        return officeOverview.office(id);
     }
 
     @PostMapping("/api/ops/offices/{id}/delete")

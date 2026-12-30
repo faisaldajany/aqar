@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.AgentPrompt;
+import sa.waslah.agent.agent.Outcome;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.listing.PriceType;
@@ -47,7 +48,9 @@ public class AgentReviewService {
     public record Flag(String code, Integer n, String detail) {
     }
 
-    public record Review(UUID id, int messages, int score, String verdict, String summary, JsonNode issues, String model,
+    public enum Verdict { OK, ISSUE }
+
+    public record Review(UUID id, int messages, int score, Verdict verdict, String summary, JsonNode issues, String model,
                          Instant createdAt) {
     }
 
@@ -76,9 +79,9 @@ public class AgentReviewService {
         for (ConversationArchive.Msg m : c.messages()) {
             ConversationArchive.Run r = m.run();
             if (r != null) {
-                if ("error".equals(r.outcome())) out.add(new Flag("ERROR", m.n(), r.error()));
-                else if ("fallback".equals(r.outcome())) out.add(new Flag("FALLBACK", m.n(), r.error()));
-                else if ("replied".equals(r.outcome()) && r.latencyMs() > SLOW.toMillis()) {
+                if (r.outcome() == Outcome.ERROR) out.add(new Flag("ERROR", m.n(), r.error()));
+                else if (r.outcome() == Outcome.FALLBACK) out.add(new Flag("FALLBACK", m.n(), r.error()));
+                else if (r.outcome() == Outcome.REPLIED && r.latencyMs() > SLOW.toMillis()) {
                     out.add(new Flag("SLOW", m.n(), Math.round(r.latencyMs() / 1000.0) + " ث"));
                 }
             }
@@ -95,8 +98,8 @@ public class AgentReviewService {
         }
         if (!c.messages().isEmpty()) {
             ConversationArchive.Msg last = c.messages().get(c.messages().size() - 1);
-            boolean intentional = last.run() != null && List.of("plan_limit", "capped", "spam", "owner_reply", "renewal_reply", "rated").contains(last.run().outcome());
-            if ("IN".equals(last.direction()) && last.at().isBefore(now.minus(UNANSWERED_AFTER)) && !c.withMarketer()
+            boolean intentional = last.run() != null && last.run().outcome().settledByRule();
+            if (last.sender() == Sender.CUSTOMER && last.at().isBefore(now.minus(UNANSWERED_AFTER)) && !c.withMarketer()
                     && c.handoffs().isEmpty() && !intentional) {
                 out.add(new Flag("UNANSWERED", last.n(), null));
             }
@@ -123,7 +126,7 @@ public class AgentReviewService {
                         select id, messages, score, verdict, summary, issues::text, model, created_at from agent_reviews
                         where conversation_id = ? order by created_at desc limit 1""")
                 .param(conversationId)
-                .query((rs, n) -> new Review(rs.getObject(1, UUID.class), rs.getInt(2), rs.getInt(3), rs.getString(4),
+                .query((rs, n) -> new Review(rs.getObject(1, UUID.class), rs.getInt(2), rs.getInt(3), Verdict.valueOf(rs.getString(4)),
                         rs.getString(5), read(rs.getString(6)), rs.getString(7), rs.getTimestamp(8).toInstant()))
                 .optional();
     }
@@ -132,7 +135,7 @@ public class AgentReviewService {
     public Review review(ConversationArchive.Conv c) {
         JsonNode r = llm.extractJson(instruction(c), transcript(c), schema());
         int score = Math.max(1, Math.min(5, r.path("score").asInt(3)));
-        String verdict = score <= 3 || "ISSUE".equals(r.path("verdict").asText()) ? "ISSUE" : "OK";
+        Verdict verdict = score <= 3 || Verdict.ISSUE.name().equals(r.path("verdict").asText()) ? Verdict.ISSUE : Verdict.OK;
         ArrayNode issues = json.createArrayNode();
         for (JsonNode i : r.path("issues")) {
             ObjectNode o = issues.addObject();
@@ -145,7 +148,7 @@ public class AgentReviewService {
         UUID id = jdbc.sql("""
                         insert into agent_reviews (office_id, conversation_id, messages, score, verdict, summary, issues, model)
                         values (?, ?, ?, ?, ?, ?, ?::jsonb, ?) returning id""")
-                .params(c.officeId(), c.id(), c.messages().size(), score, verdict, summary, issues.toString(), llm.model())
+                .params(c.officeId(), c.id(), c.messages().size(), score, verdict.name(), summary, issues.toString(), llm.model())
                 .query(UUID.class).single();
         return new Review(id, c.messages().size(), score, verdict, summary, issues, llm.model(), Instant.now());
     }
@@ -240,7 +243,7 @@ public class AgentReviewService {
         ObjectNode s = json.createObjectNode().put("type", "object");
         ObjectNode p = s.putObject("properties");
         p.putObject("score").put("type", "integer");
-        p.putObject("verdict").put("type", "string").putArray("enum").add("OK").add("ISSUE");
+        p.putObject("verdict").put("type", "string").putArray("enum").add(Verdict.OK.name()).add(Verdict.ISSUE.name());
         p.putObject("summary").put("type", "string");
         ObjectNode item = p.putObject("issues").put("type", "array").putObject("items").put("type", "object");
         ObjectNode ip = item.putObject("properties");

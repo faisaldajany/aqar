@@ -9,33 +9,37 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The web address of {@link BusinessReports}. */
+/** Numbers for the Hidaa team (portal /ops). */
 @RestController
 class OpsReportsController {
 
-    private final BusinessReports businessReports;
+    private final RevenueReport revenue;
+    private final UsageReport usage;
+    private final SignupFunnel funnel;
 
-    OpsReportsController(BusinessReports businessReports) {
-        this.businessReports = businessReports;
+    OpsReportsController(RevenueReport revenue, UsageReport usage, SignupFunnel funnel) {
+        this.revenue = revenue;
+        this.usage = usage;
+        this.funnel = funnel;
     }
 
     @GetMapping("/api/ops/revenue")
     Map<String, Object> revenue() {
-        return businessReports.revenue();
+        return revenue.revenue();
     }
 
     @PostMapping("/api/ops/invoices/{id}/paid")
-    Map<String, Object> markPaid(@PathVariable UUID id, @RequestBody BusinessReports.ManualPayment p) {
-        return businessReports.markPaid(id, p);
+    Map<String, Object> markPaid(@PathVariable UUID id, @RequestBody RevenueReport.ManualPayment p) {
+        return revenue.markPaid(id, p);
     }
 
     @GetMapping("/api/ops/usage")
     Map<String, Object> usage(@RequestParam(required = false) String month) {
-        return businessReports.usage(month);
+        return usage.of(month);
     }
 
     @GetMapping("/api/ops/funnel")
     Map<String, Object> funnel(@RequestParam(defaultValue = "90") int days) {
-        return businessReports.funnel(days);
+        return funnel.of(days);
     }
 }

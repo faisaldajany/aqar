@@ -26,6 +26,7 @@ import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.listing.MarketerStore;
+import sa.waslah.agent.office.FalStatus;
 import sa.waslah.agent.report.DailyReport;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
@@ -39,6 +40,8 @@ class BillingFlowTest extends IntegrationTest {
     @Autowired WebhookProcessor processor;
     @Autowired MarketerStore marketers;
     @Autowired BillingService billing;
+    @Autowired Invoices invoices;
+    @Autowired Receipts receipts;
     @Autowired BillingJobs jobs;
     @Autowired Subscription subscription;
     @Autowired PaymentGateway gateway;
@@ -70,7 +73,7 @@ class BillingFlowTest extends IntegrationTest {
         assertThat(s.status()).isEqualTo(SubscriptionStatus.TRIAL);
         assertThat(s.serving(Instant.now())).isTrue();
         assertThat(s.trialDaysLeft(Instant.now())).isEqualTo(14);
-        assertThat(s.falStatus()).isEqualTo("PENDING_REVIEW");
+        assertThat(s.falStatus()).isEqualTo(FalStatus.PENDING_REVIEW);
     }
 
     @Test
@@ -107,11 +110,11 @@ class BillingFlowTest extends IntegrationTest {
         Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.GROWTH, Cycle.MONTHLY));
         // A notification alone does nothing: the provider still says unpaid.
         rest.postForEntity("/webhooks/moyasar", Map.of("id", inv.providerRef(), "status", "paid"), Map.class);
-        assertThat(TenantContext.call(office, () -> billing.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.DUE);
+        assertThat(TenantContext.call(office, () -> invoices.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.DUE);
 
         ((MockPaymentGateway) gateway).pay(inv.providerRef());
         rest.postForEntity("/webhooks/moyasar", Map.of("id", inv.providerRef()), Map.class);
-        assertThat(TenantContext.call(office, () -> billing.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.PAID);
+        assertThat(TenantContext.call(office, () -> invoices.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.PAID);
         assertThat(TenantContext.call(office, () -> subscription.state().plan())).isEqualTo(PlanLimits.Plan.GROWTH);
     }
 
@@ -123,7 +126,7 @@ class BillingFlowTest extends IntegrationTest {
         var res = rest.postForEntity("/webhooks/moyasar", Map.of("id", "evt_" + inv.providerRef(), "type", "payment_paid",
                 "live", false, "data", Map.of("id", "pay_123", "status", "paid", "invoice_id", inv.providerRef())), Map.class);
         assertThat(res.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(TenantContext.call(office, () -> billing.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.PAID);
+        assertThat(TenantContext.call(office, () -> invoices.find(inv.id()).orElseThrow().status())).isEqualTo(Invoice.Status.PAID);
     }
 
     @Test
@@ -145,7 +148,7 @@ class BillingFlowTest extends IntegrationTest {
                 update offices set subscription_status = 'ACTIVE', paid_until = now() - interval '1 hour'""").update());
         TenantContext.run(office, () -> jobs.runFor(office, Instant.now()));
         assertThat(TenantContext.call(office, () -> subscription.state().status())).isEqualTo(SubscriptionStatus.PAST_DUE);
-        assertThat(TenantContext.call(office, () -> billing.list())).extracting(Invoice::kind).contains(Invoice.Kind.SUBSCRIPTION);
+        assertThat(TenantContext.call(office, () -> invoices.list())).extracting(Invoice::kind).contains(Invoice.Kind.SUBSCRIPTION);
         assertThat(TenantContext.call(office, () -> subscription.state().serving(Instant.now()))).isTrue();
 
         TenantContext.run(office, () -> jobs.runFor(office, Instant.now().plus(8, ChronoUnit.DAYS)));
@@ -203,7 +206,7 @@ class BillingFlowTest extends IntegrationTest {
     }
 
     Invoice invoice(UUID id) {
-        return TenantContext.call(office, () -> billing.find(id).orElseThrow());
+        return TenantContext.call(office, () -> invoices.find(id).orElseThrow());
     }
 
     void event(String type, Map<String, Object> data) {
@@ -336,7 +339,7 @@ class BillingFlowTest extends IntegrationTest {
         mock().pay(inv.providerRef());
         TenantContext.call(office, () -> billing.confirm(inv.id()));
         // Asked from the provider on the mail thread, then kept on the invoice.
-        Map<String, Object> r = waitFor(() -> TenantContext.call(office, () -> billing.receipt(inv.id())), m -> m.get("paidMethod") != null);
+        Map<String, Object> r = waitFor(() -> TenantContext.call(office, () -> receipts.of(inv.id())), m -> m.get("paidMethod") != null);
         assertThat(r.get("paidMethod")).isEqualTo("mada");
         assertThat(r.get("paidLast4")).isEqualTo("1111");
         assertThat((String) ((Map<String, Object>) r.get("office")).get("email")).endsWith("@bill.sa");
@@ -357,7 +360,7 @@ class BillingFlowTest extends IntegrationTest {
                 .param(inv.id()).query(Timestamp.class).single())).isEqualTo(first);
 
         assertThat(TenantContext.call(office, () -> billing.markPaidByOperator(inv.id(), "TRX-778899"))).isTrue();
-        Map<String, Object> r = TenantContext.call(office, () -> billing.receipt(inv.id()));
+        Map<String, Object> r = TenantContext.call(office, () -> receipts.of(inv.id()));
         assertThat(r.get("paidMethod")).isEqualTo("MANUAL");
         assertThat(r.get("paidReference")).isEqualTo("TRX-778899");
     }

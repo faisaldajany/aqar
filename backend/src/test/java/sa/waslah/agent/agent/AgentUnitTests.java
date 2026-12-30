@@ -202,21 +202,21 @@ class AgentUnitTests {
     class History {
         @Test
         void mergesSameRoleAndStartsWithUser() {
-            List<AgentService.Msg> h = List.of(
-                    msg("OUT", "AGENT", "text", "رسالة قديمة"),
-                    msg("IN", "CUSTOMER", "text", "السلام"),
-                    msg("IN", "CUSTOMER", "text", "عندكم فلل؟"),
-                    msg("OUT", "HUMAN", "text", "هلا"),
-                    msg("IN", "CUSTOMER", "audio", null));
-            List<Llm.Turn> t = AgentService.toTurns(h);
+            List<ChatHistory.Msg> h = List.of(
+                    msg("AGENT", "text", "رسالة قديمة"),
+                    msg("CUSTOMER", "text", "السلام"),
+                    msg("CUSTOMER", "text", "عندكم فلل؟"),
+                    msg("HUMAN", "text", "هلا"),
+                    msg("CUSTOMER", "audio", null));
+            List<Llm.Turn> t = ChatHistory.toTurns(h);
             assertThat(t).hasSize(3);
             assertThat(((Llm.UserText) t.get(0)).text()).isEqualTo("السلام\nعندكم فلل؟");
             assertThat(((Llm.ModelText) t.get(1)).text()).contains("[رد من المسوّق]");
             assertThat(((Llm.UserText) t.get(2)).text()).isEqualTo("[رسالة صوتية]");
         }
 
-        private AgentService.Msg msg(String dir, String sender, String type, String body) {
-            return new AgentService.Msg(UUID.randomUUID(), dir, Sender.valueOf(sender), type, body);
+        private ChatHistory.Msg msg(String sender, String type, String body) {
+            return new ChatHistory.Msg(UUID.randomUUID(), Sender.valueOf(sender), type, body);
         }
     }
 }

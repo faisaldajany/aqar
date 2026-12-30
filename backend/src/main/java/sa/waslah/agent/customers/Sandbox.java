@@ -54,8 +54,7 @@ public class Sandbox {
         Instant now = Instant.now();
         UUID contact = store.upsertContact(office, ConversationStore.SANDBOX, "تجربة المكتب");
         ConversationStore.ConversationRef conv = store.upsertConversation(office, contact, null, now, true);
-        UUID msg = store.insertMessage(office, conv.id(), "sandbox-in-" + UUID.randomUUID(), "IN",
-                ConversationStore.Sender.CUSTOMER, "text", text, null, "received", now).orElseThrow();
+        UUID msg = store.insertMessage(office, conv.id(), "sandbox-in-" + UUID.randomUUID(), ConversationStore.Sender.CUSTOMER, "text", text, null, "received", now).orElseThrow();
         events.publishEvent(new InboundMessageEvent(office, conv.id(), msg));
         return Map.of("conversationId", conv.id());
     }

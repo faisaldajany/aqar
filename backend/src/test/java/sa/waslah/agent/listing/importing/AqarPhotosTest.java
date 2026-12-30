@@ -16,14 +16,14 @@ class AqarPhotosTest {
         page.add("https://images.aqar.fm/webp/750x0/props/024495149_1792684563970.jpg");
         page.add("https://images.aqar.fm/webp/350x0/props/024495149_1792684563970.jpg");
         page.add("https://images.aqar.fm/webp/750x0/props/024495144_1792684563962.jpg");
-        assertThat(AqarLinkImporter.keepPhotos(page)).containsExactly(
+        assertThat(AqarPage.keepPhotos(page)).containsExactly(
                 "https://images.aqar.fm/webp/750x0/props/024495149_1792684563970.jpg",
                 "https://images.aqar.fm/webp/750x0/props/024495144_1792684563962.jpg");
     }
 
     @Test
     void withoutPropsPhotosOtherAqarImagesStillCount() {
-        assertThat(AqarLinkImporter.keepPhotos(List.of("https://images.aqar.fm/listing/a.jpg", "https://images.aqar.fm/logos/office.png")))
+        assertThat(AqarPage.keepPhotos(List.of("https://images.aqar.fm/listing/a.jpg", "https://images.aqar.fm/logos/office.png")))
                 .containsExactly("https://images.aqar.fm/listing/a.jpg");
     }
 }

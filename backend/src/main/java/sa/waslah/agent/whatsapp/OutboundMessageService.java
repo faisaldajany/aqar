@@ -67,7 +67,7 @@ public class OutboundMessageService {
         String wamid = client.sendText(accounts.credentials(account), conv.waId(), text.trim());
 
         return tx.execute(s -> {
-            UUID id = store.insertMessage(account.officeId(), conversationId, wamid, "OUT", sender, "text",
+            UUID id = store.insertMessage(account.officeId(), conversationId, wamid, sender, "text",
                     text.trim(), null, "sent", now).orElseThrow();
             store.touchOutbound(conversationId, now);
             if (sender == Sender.HUMAN) {
@@ -99,7 +99,7 @@ public class OutboundMessageService {
                 .orElseThrow(() -> ApiException.conflict("number_disconnected", "الرقم الذي راسلكم عليه هذا العميل لم يعد مربوطا. إذا كتب لكم على رقم آخر تقدرون تردون عليه"));
         String wamid = send.apply(accounts.credentials(account), conv.waId());
         return tx.execute(s -> {
-            UUID id = store.insertMessage(account.officeId(), conversationId, wamid, "OUT", Sender.AGENT, type,
+            UUID id = store.insertMessage(account.officeId(), conversationId, wamid, Sender.AGENT, type,
                     description, mediaRef, "sent", now).orElseThrow();
             store.touchOutbound(conversationId, now);
             return id;
@@ -110,7 +110,7 @@ public class OutboundMessageService {
     private UUID storeSandbox(UUID conversationId, String type, String body, String mediaRef, Sender sender, Instant now) {
         UUID office = TenantContext.require();
         return tx.execute(s -> {
-            UUID id = store.insertMessage(office, conversationId, "sandbox-" + UUID.randomUUID(), "OUT", sender, type,
+            UUID id = store.insertMessage(office, conversationId, "sandbox-" + UUID.randomUUID(), sender, type,
                     body, mediaRef, "sent", now).orElseThrow();
             store.touchOutbound(conversationId, now);
             return id;

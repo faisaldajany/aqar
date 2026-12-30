@@ -66,7 +66,8 @@ class OnePlaceTest {
     @Test
     void wordsThatAreTypes() throws IOException {
         for (String w : List.of("TRIAL", "PAST_DUE", "MONTHLY", "ANNUAL", "OVERAGE", "DUE", "PAID", "SALE", "RENT", "WON", "LOST", "HOT", "COLD",
-                "PENDING_APPROVAL", "SELF_VISIT", "BID", "CUSTOMER", "AGENT", "HUMAN")) {
+                "PENDING_APPROVAL", "SELF_VISIT", "BID", "CUSTOMER", "AGENT", "HUMAN", "IN", "OUT", "PENDING", "APPROVED", "ERROR",
+                "VERIFIED", "REJECTED", "PENDING_REVIEW", "MARKETER", "OWNER", "ISSUE", "SOLD", "DONE", "MANUAL", "OPEN", "CLAIMED")) {
             assertThat(filesWith("\"" + w + "\".equals(")).as("compare the type, not the text \"%s\"", w).isEmpty();
             assertThat(filesWith("case \"" + w + "\"")).as("switch on the type, not the text \"%s\"", w).isEmpty();
         }

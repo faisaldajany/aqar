@@ -8,7 +8,7 @@ import sa.waslah.agent.llm.Llm;
 
 /**
  * The actions the agent can take. The production implementation reads and writes the office's
- * data (DbAgentTools); the eval harness uses an in-memory fixture with the same rules.
+ * data ({@link AgentToolbox}); the eval harness uses an in-memory fixture with the same rules.
  */
 public interface AgentTools {
 

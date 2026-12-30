@@ -129,7 +129,7 @@ public class WhatsAppSender {
     }
 
     private void keep(UUID office, UUID conversation, String wamid, String shown, Instant now) {
-        conversations.insertMessage(office, conversation, wamid, "OUT", Sender.SYSTEM, "template", shown, null, "sent", now);
+        conversations.insertMessage(office, conversation, wamid, Sender.SYSTEM, "template", shown, null, "sent", now);
         conversations.touchOutbound(conversation, now);
     }
 

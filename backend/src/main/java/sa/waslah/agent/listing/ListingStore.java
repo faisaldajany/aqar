@@ -197,7 +197,7 @@ public class ListingStore {
                 (String) f.get("purpose"), (BigDecimal) f.get("price"), (BigDecimal) f.get("areaSqm"),
                 (Integer) f.get("rooms"), (String) f.get("adLicense"), (LocalDate) f.get("licenseExpiry"),
                 (Boolean) f.get("vacant"), (UUID) f.get("marketerId"), (Double) f.get("latitude"),
-                (Double) f.get("longitude"), (String) f.get("videoUrl"), null, null, "MANUAL",
+                (Double) f.get("longitude"), (String) f.get("videoUrl"), null, null, ListingSource.MANUAL.name(),
                 (String) f.get("aqarUrl"))).id();
     }
 

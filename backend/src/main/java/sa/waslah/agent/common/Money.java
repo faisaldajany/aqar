@@ -19,4 +19,14 @@ public final class Money {
     public static String fromHalalas(long halalas) {
         return String.format(Locale.ROOT, "%,.2f", halalas / 100.0) + " ريال";
     }
+
+    /** Riyals as we keep them: whole halalas. */
+    public static long halalas(BigDecimal riyals) {
+        return riyals.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    /** The number alone, as short as it goes: 228.85, or 199. */
+    public static String plain(long halalas) {
+        return BigDecimal.valueOf(halalas, 2).stripTrailingZeros().toPlainString();
+    }
 }

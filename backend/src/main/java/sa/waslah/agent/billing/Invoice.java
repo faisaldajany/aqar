@@ -30,6 +30,9 @@ public record Invoice(UUID id, String number, Kind kind, String plan, Cycle cycl
         }
     }
 
+    /** Recorded by the team, as with a bank transfer: the provider knows nothing about it. */
+    static final String BY_HAND = "MANUAL";
+
     public boolean paid() {
         return status == Status.PAID;
     }

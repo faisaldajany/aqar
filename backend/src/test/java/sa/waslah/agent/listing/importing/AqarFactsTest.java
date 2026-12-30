@@ -67,6 +67,6 @@ class AqarFactsTest {
     void keepsUpToTwentyPhotos() {
         List<String> page = new ArrayList<>();
         for (int i = 0; i < 25; i++) page.add("https://images.aqar.fm/webp/750x0/props/0280504" + (10 + i) + "_17851613582.jpg");
-        assertThat(AqarLinkImporter.keepPhotos(page)).hasSize(20);
+        assertThat(AqarPage.keepPhotos(page)).hasSize(20);
     }
 }

@@ -5,13 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.office.FalStatus;
 
 /** Where the office stands: trial, paid, overdue or stopped. Must run under the office's tenant. */
 @Component
 public class Subscription {
 
     public record State(SubscriptionStatus status, PlanLimits.Plan plan, Cycle cycle, Instant trialEndsAt, Instant paidUntil,
-                        String falStatus, Instant suspendedAt) {
+                        FalStatus falStatus, Instant suspendedAt) {
 
         /** Whether the agent may answer customers right now. A suspended office never is. */
         public boolean serving(Instant now) {
@@ -40,7 +41,7 @@ public class Subscription {
                         select subscription_status, plan, billing_cycle, trial_ends_at, paid_until, fal_status, suspended_at
                         from offices""")
                 .query((rs, n) -> new State(SubscriptionStatus.valueOf(rs.getString(1)), PlanLimits.Plan.valueOf(rs.getString(2)), Cycle.valueOf(rs.getString(3)),
-                        rs.getTimestamp(4).toInstant(), ts(rs.getTimestamp(5)), rs.getString(6), ts(rs.getTimestamp(7))))
+                        rs.getTimestamp(4).toInstant(), ts(rs.getTimestamp(5)), FalStatus.valueOf(rs.getString(6)), ts(rs.getTimestamp(7))))
                 .single();
     }
 

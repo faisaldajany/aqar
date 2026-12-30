@@ -75,4 +75,15 @@ class ArchitectureTest {
         }
         assertThat(wrong).as("take what is needed from the request in the controller, and build the response there").isEmpty();
     }
+
+    /** A class this long is usually two. Find what in it changes for a different reason, and give that a class. */
+    @Test
+    void noClassGrowsTooLong() throws IOException {
+        List<String> wrong = new ArrayList<>();
+        for (Path p : sources()) {
+            int lines = Files.readAllLines(p).size();
+            if (lines > 350) wrong.add(p.getFileName() + ": " + lines + " lines");
+        }
+        assertThat(wrong).isEmpty();
+    }
 }

@@ -71,7 +71,7 @@ public class AgentKnowledge {
                             select h.conversation_id, h.created_at as at, 'HANDOFF' as kind, h.summary
                             from handoffs h where h.reason in ('OUT_OF_SCOPE', 'OTHER') and h.created_at >= :since
                             union all
-                            select r.conversation_id, r.created_at, 'FALLBACK', r.error
+                            select r.conversation_id, r.created_at, 'FALLBACK', null
                             from agent_runs r where r.outcome = 'fallback' and r.created_at >= :since
                         )
                         select g.conversation_id, g.at, g.kind, g.summary,
@@ -87,8 +87,8 @@ public class AgentKnowledge {
                     m.put("conversationId", rs.getObject(1, UUID.class));
                     m.put("at", rs.getTimestamp(2).toInstant().toString());
                     m.put("kind", rs.getString(3));
-                    // Handoff summaries are written for the marketer; a fallback's error is internal, so not shown.
-                    m.put("summary", "HANDOFF".equals(rs.getString(3)) ? rs.getString(4) : null);
+                    // A handoff's summary was written for the marketer. A fallback has none: its error is internal.
+                    m.put("summary", rs.getString(4));
                     m.put("question", rs.getString(5));
                     m.put("customer", SaudiNumbers.forReading(rs.getString(6))); // a name stays as it is
                     return m;

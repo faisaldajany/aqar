@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantContext;
@@ -38,6 +39,8 @@ public class BillingController {
     }
 
     private final BillingService billing;
+    private final Invoices invoices;
+    private final Receipts receipts;
     private final Subscription subscription;
     private final PlanLimits plans;
     private final BillingProperties props;
@@ -47,7 +50,7 @@ public class BillingController {
     private final PaymentGateways gateways;
     private final MoyasarEvents events;
 
-    public BillingController(BillingService billing, Subscription subscription, PlanLimits plans, BillingProperties props,
+    public BillingController(BillingService billing, Invoices invoices, Receipts receipts, Subscription subscription, PlanLimits plans, BillingProperties props,
                              WaslahProperties app, PromoService promos, RateLimiter limits,
                              PaymentGateways gateways,
                              MoyasarEvents events) {
@@ -57,6 +60,8 @@ public class BillingController {
         this.app = app;
         this.promos = promos;
         this.billing = billing;
+        this.invoices = invoices;
+        this.receipts = receipts;
         this.subscription = subscription;
         this.plans = plans;
         this.props = props;
@@ -82,15 +87,15 @@ public class BillingController {
         out.put("provider", props.moyasar() ? "moyasar" : "mock");
         out.put("mockPayments", !props.moyasar() && app.devToolsEnabled());
         out.put("suspended", s.suspendedAt() != null);
-        Optional<PromoService.Applied> promo = promos.current();
+        Optional<Promo.Applied> promo = promos.current();
         if (promo.isPresent()) {
-            PromoService.Applied a = promo.get();
+            Promo.Applied a = promo.get();
             Map<String, Object> pm = new LinkedHashMap<>();
             pm.put("code", a.promo().code());
             pm.put("kind", a.promo().kind());
             pm.put("summary", a.promo().summary());
             pm.put("percentOff", a.promo().percentOff());
-            pm.put("amountOffSar", a.promo().amountOffHalalas() == null ? null : BillingService.sar(a.promo().amountOffHalalas()));
+            pm.put("amountOffSar", a.promo().amountOffHalalas() == null ? null : Money.plain(a.promo().amountOffHalalas()));
             pm.put("durationPeriods", a.promo().durationPeriods());
             pm.put("periodsUsed", a.periodsUsed());
             pm.put("remainingPeriods", a.remainingPeriods());
@@ -125,7 +130,7 @@ public class BillingController {
     @PostMapping("/api/billing/promo")
     Map<String, Object> applyPromo(@RequestBody PromoRequest r) {
         limits.check("promo:" + TenantContext.require(), 10, Duration.ofHours(1));
-        PromoService.Promo p = promos.apply(r == null ? null : r.code());
+        Promo p = promos.apply(r == null ? null : r.code());
         Map<String, Object> out = state();
         out.put("applied", p.summary());
         return out;
@@ -137,11 +142,11 @@ public class BillingController {
         return state();
     }
 
-    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, Cycle cycle, BigDecimal price) {
+    private String discounted(Optional<Promo.Applied> promo, PlanLimits.Plan plan, Cycle cycle, BigDecimal price) {
         if (promo.isEmpty()) return null;
-        long gross = BillingService.halalas(price);
+        long gross = Money.halalas(price);
         long off = promos.discountHalalas(promo.get(), plan, cycle, gross);
-        return off == 0 ? null : BillingService.sar(gross - off);
+        return off == 0 ? null : Money.plain(gross - off);
     }
 
     @PostMapping("/api/billing/checkout")
@@ -157,7 +162,7 @@ public class BillingController {
 
     @GetMapping("/api/billing/invoices")
     List<Invoice> invoices() {
-        return billing.list();
+        return invoices.list();
     }
 
     @PostMapping("/api/billing/invoices/{id}/confirm")
@@ -176,7 +181,7 @@ public class BillingController {
     /** The printable receipt (or a due invoice) in Hidaa's design. */
     @GetMapping("/api/billing/invoices/{id}/receipt")
     Map<String, Object> receipt(@PathVariable UUID id) {
-        return billing.receipt(id);
+        return receipts.of(id);
     }
 
     /** «ادفع»: the invoice's payment page, renewed if it expired. */

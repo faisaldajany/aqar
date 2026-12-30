@@ -5,9 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { BarList } from "@/components/Charts";
 import { api, fmt, SUB_LABELS } from "@/lib/api";
 import { day, FUNNEL_LABELS, PLAN_NAMES, sar, type OpsFunnel, type OpsUsage } from "@/lib/ops";
+import { Status } from "@/components/Status";
 
 const LOCALE = "ar-SA-u-ca-gregory-nu-latn";
-const FUNNEL_PERIODS: [number, string][] = [[30, "آخر 30 يوماً"], [90, "آخر 90 يوماً"], [0, "منذ البداية"]];
+const FUNNEL_PERIODS: [number, string][] = [[30, "آخر 30 يوما"], [90, "آخر 90 يوما"], [0, "منذ البداية"]];
 
 function months(): string[] {
   const out: string[] = [];
@@ -24,9 +25,9 @@ function monthTitle(ym: string) {
 }
 
 function statusPill(s: string) {
-  if (s === "SUSPENDED") return <span className="pill p-bad">موقوف</span>;
+  if (s === "SUSPENDED") return <Status tone="bad">موقوف</Status>;
   const l = SUB_LABELS[s as keyof typeof SUB_LABELS];
-  return l ? <span className={`pill ${l[1]}`}>{l[0]}</span> : s;
+  return l ? <Status tone={l[1]}>{l[0]}</Status> : s;
 }
 
 export default function OpsUsagePage() {
@@ -38,13 +39,13 @@ export default function OpsUsagePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<OpsUsage>(`/ops/usage?month=${month}`).then(setUsage).catch(() => setError("تعذّر تحميل الاستخدام."));
+    api<OpsUsage>(`/ops/usage?month=${month}`).then(setUsage).catch(() => setError("تعذر تحميل الاستخدام."));
   }, [month]);
   useEffect(() => {
-    api<OpsFunnel>(`/ops/funnel?days=${days}`).then(setFunnel).catch(() => setError("تعذّر تحميل مسار التسجيل."));
+    api<OpsFunnel>(`/ops/funnel?days=${days}`).then(setFunnel).catch(() => setError("تعذر تحميل مسار التسجيل."));
   }, [days]);
 
-  if (!usage || !funnel) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!usage || !funnel) return <p className="muted">{error || "جار التحميل…"}</p>;
   const t = usage.totals;
   const signed = funnel.steps[0]?.count ?? 0;
 
@@ -58,7 +59,7 @@ export default function OpsUsagePage() {
       </div>
 
       <section className="kpis" aria-label={`ملخص ${monthTitle(usage.month)}`}>
-        <div className="kpi"><b>{fmt(t.conversations)}</b><span>محادثة عميل (تُحسب مرة كل 24 ساعة)</span></div>
+        <div className="kpi"><b>{fmt(t.conversations)}</b><span>محادثة عميل (تحسب مرة كل 24 ساعة)</span></div>
         <div className="kpi"><b>{fmt(t.replies)}</b><span>رد من الوكيل{t.errors > 0 ? `، ${fmt(t.errors)} خطأ` : ""}</span></div>
         <div className="kpi"><b>{sar(t.aiCost)}</b><span>ريال تكلفة Gemini التقديرية</span></div>
         <div className="kpi"><b>{t.costPerReply == null ? "—" : `${(t.costPerReply * 100).toFixed(2)}`}</b><span>هللة تكلفة الرد الواحد</span></div>
@@ -76,7 +77,7 @@ export default function OpsUsagePage() {
               <td>{statusPill(o.status)}</td>
               <td className="num">{fmt(o.conversations)}</td>
               <td className="num">{fmt(o.replies)}</td>
-              <td className="num">{o.errors > 0 ? <span className="pill p-bad">{fmt(o.errors)}</span> : "0"}</td>
+              <td className="num">{o.errors > 0 ? <Status tone="bad">{fmt(o.errors)}</Status> : "0"}</td>
               <td className="num">{sar(o.aiCost)}</td>
               <td className="num">{sar(o.revenue)}</td>
               <td className="num" style={{ color: o.margin < 0 ? "var(--bad)" : undefined }}><span dir="ltr">{sar(o.margin)}</span></td>
@@ -86,7 +87,7 @@ export default function OpsUsagePage() {
       </table></div>
       <p className="small muted">
         التكلفة تقديرية: {fmt(t.inputTokens)} وحدة مدخلة و{fmt(t.outputTokens)} وحدة مخرجة بسعر {usage.prices.inputUsdPerMillion}$ و{usage.prices.outputUsdPerMillion}$ للمليون، وصرف {usage.prices.usdToSar} ريال.
-        غيّر الأسعار بالمتغيرين LLM_PRICE_INPUT_USD وLLM_PRICE_OUTPUT_USD إذا تغيّر النموذج أو سعره. الإيراد لا يشمل المحادثات الإضافية.
+        غير الأسعار بالمتغيرين LLM_PRICE_INPUT_USD وLLM_PRICE_OUTPUT_USD إذا تغير النموذج أو سعره. الإيراد لا يشمل المحادثات الإضافية.
       </p>
 
       <section className="card" aria-labelledby="funnel-h" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -96,7 +97,7 @@ export default function OpsUsagePage() {
             {FUNNEL_PERIODS.map(([d, l]) => <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>)}
           </div>
         </div>
-        <p className="small muted">من المكاتب التي سجّلت في الفترة: كم وصل إلى كل خطوة.</p>
+        <p className="small muted">من المكاتب التي سجلت في الفترة: كم وصل إلى كل خطوة.</p>
         <BarList label="مسار المكاتب" rows={funnel.steps.map((s) => ({
           name: FUNNEL_LABELS[s.key], value: s.count,
           note: s.key === "SIGNED_UP" ? undefined : <span className="muted">{signed === 0 ? "—" : `${Math.round((s.count / signed) * 100)}٪`}</span>,
@@ -105,7 +106,7 @@ export default function OpsUsagePage() {
           <details>
             <summary className="small">مكاتب لم تكمل ({funnel.stuck.length})</summary>
             <div className="tbl" style={{ marginTop: 8 }}><table>
-              <thead><tr><th>المكتب</th><th>الحالة</th><th>سجّل</th><th>الخطوة التالية</th></tr></thead>
+              <thead><tr><th>المكتب</th><th>الحالة</th><th>سجل</th><th>الخطوة التالية</th></tr></thead>
               <tbody>
                 {funnel.stuck.map((s) => (
                   <tr key={s.officeId}>

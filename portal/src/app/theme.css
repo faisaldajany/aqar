@@ -1,10 +1,6 @@
 /*
- * The colour themes. Each one is four colours, and every other shade on the home page and in the portal is mixed from them:
- *   dark    the ground: the page's opening, and what surrounds the portal's sheet
- *   accent  buttons, links and numbers. White text sits on it, so keep it deep
- *   bright  the small light touch on the dark ground (the logo's third dot)
- *   paper   the quiet background of alternate sections and fields
- * The one in use is named in src/theme.ts.
+ * No colours are chosen here: they are in src/theme.ts, and the layout puts them on the page as --t-dark, --t-accent,
+ * --t-bright and --t-paper. This mixes every other shade from those four.
  */
 :root {
   --t-dark2: color-mix(in srgb, var(--t-dark) 90%, white);
@@ -15,18 +11,8 @@
   --t-line: color-mix(in srgb, var(--t-dark) 8%, var(--t-paper));
   --t-press: color-mix(in srgb, var(--t-accent) 84%, black);
   --t-tint: color-mix(in srgb, var(--t-accent) 8%, white);
-  --t-mine: color-mix(in srgb, var(--t-accent) 14%, white);
+  --t-mine: color-mix(in srgb, var(--t-accent) 20%, white);
   /* the home page's opening */
-  --t-open: var(--t-dark); --t-open-ink: white; --t-open-soft: color-mix(in srgb, var(--t-dark) 10%, white);
-  --t-open-mist: var(--t-mist); --t-open-bubble: white;
+  --t-open: var(--t-dark); --t-open-ink: white; --t-open-soft: color-mix(in srgb, var(--t-dark) 10%, white); --t-open-dot: var(--t-bright);
 }
-
-[data-theme="original"] { --t-dark: #0f1420; --t-accent: #a3192d; --t-bright: #e0574f; --t-paper: #f6f5f2; --t-dark2: #1b2335; --t-rule: #2a3348; }
-[data-theme="indigo"]   { --t-dark: #0c1a33; --t-accent: #1d55b5; --t-bright: #6db3f2; --t-paper: #f3f6fa; }
-[data-theme="palm"]     { --t-dark: #0e251d; --t-accent: #1b7350; --t-bright: #e39a4f; --t-paper: #f3f6f2; }
-[data-theme="clay"]     { --t-dark: #2a1711; --t-accent: #a5432a; --t-bright: #e8a25c; --t-paper: #f7f2ee; }
-[data-theme="lavender"] { --t-dark: #1c1230; --t-accent: #6a3cb0; --t-bright: #c79bf2; --t-paper: #f6f4f9; }
-[data-theme="sea"]      { --t-dark: #08222a; --t-accent: #0c6c77; --t-bright: #f0a05a; --t-paper: #f2f6f6; }
-/* The original colours with a light opening on the home page. */
-[data-theme="light"]    { --t-dark: #0f1420; --t-accent: #a3192d; --t-bright: #e0574f; --t-paper: #f6f5f2; --t-dark2: #1b2335; --t-rule: #2a3348;
-  --t-open: var(--t-paper); --t-open-ink: var(--t-ink); --t-open-soft: var(--t-soft); --t-open-mist: var(--t-soft); --t-open-bubble: white; }
+[data-opening="light"] { --t-open: var(--t-paper); --t-open-ink: var(--t-ink); --t-open-soft: var(--t-soft); --t-open-dot: var(--t-accent); }

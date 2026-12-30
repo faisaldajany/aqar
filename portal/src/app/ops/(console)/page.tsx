@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api, fmt, SUB_LABELS } from "@/lib/api";
 import { day, FAL_LABELS, PLAN_NAMES, type OpsOffice, type OpsOverview } from "@/lib/ops";
+import { Status } from "@/components/Status";
 
 type Filter = "ALL" | "TRIAL" | "ACTIVE" | "PAST_DUE" | "EXPIRED" | "SUSPENDED" | "FAL";
 
@@ -22,7 +23,7 @@ export default function OpsOffices() {
   useEffect(() => {
     Promise.all([api<OpsOverview>("/ops/overview"), api<OpsOffice[]>("/ops/offices")])
       .then(([o, list]) => { setOverview(o); setOffices(list); })
-      .catch(() => setError("تعذّر تحميل المكاتب."));
+      .catch(() => setError("تعذر تحميل المكاتب."));
   }, []);
 
   const shown = useMemo(() => (offices ?? []).filter((o) => {
@@ -33,16 +34,16 @@ export default function OpsOffices() {
     return filter === "ALL" || o.subscription === filter;
   }), [offices, q, filter]);
 
-  if (!overview || !offices) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!overview || !offices) return <p className="muted">{error || "جار التحميل…"}</p>;
 
   return (
     <>
       <h1>المكاتب</h1>
       {!overview.mailConfigured && (
-        <p className="card small" role="status">البريد غير مضبوط (MAIL_HOST): رسائل الدعم وروابط استعادة كلمة المرور لا تُرسل بالبريد بعد.</p>
+        <p className="card small" role="status">البريد غير مضبوط (MAIL_HOST): رسائل الدعم وروابط استعادة كلمة المرور لا ترسل بالبريد بعد.</p>
       )}
       <section className="kpis" aria-label="ملخص">
-        <div className="kpi"><b>{fmt(overview.offices)}</b><span>مكتب مسجّل، {overview.whatsappConnected} ربط واتساب</span></div>
+        <div className="kpi"><b>{fmt(overview.offices)}</b><span>مكتب مسجل، {overview.whatsappConnected} ربط واتساب</span></div>
         <div className="kpi"><b>{fmt(overview.byStatus.ACTIVE)}</b><span>مشترك، {overview.byStatus.TRIAL} في التجربة</span></div>
         <div className="kpi"><b>{fmt(overview.mrrSar)}</b><span>ريال إيراد شهري تقديري (قبل الخصومات والضريبة)</span></div>
         <div className="kpi"><b>{overview.falPending}</b><span>رخصة فال بانتظار التحقق</span></div>
@@ -68,13 +69,13 @@ export default function OpsOffices() {
             const [falLabel, falCls] = FAL_LABELS[o.falStatus];
             return (
               <tr key={o.id}>
-                <td><Link href={`/ops/offices/${o.id}`}><b>{o.name}</b></Link>{o.paymentMode === "TEST" && <> <span className="pill p-acc">داخلي</span></>}<br /><span className="small muted" dir="ltr">{o.ownerEmail}</span></td>
-                <td>{o.suspended ? <span className="pill p-bad">موقوف</span> : <span className={`pill ${cls}`}>{label}</span>}
+                <td><Link href={`/ops/offices/${o.id}`}><b>{o.name}</b></Link>{o.paymentMode === "TEST" && <> <Status tone="plain">داخلي</Status></>}<br /><span className="small muted" dir="ltr">{o.ownerEmail}</span></td>
+                <td>{o.suspended ? <Status tone="bad">موقوف</Status> : <Status tone={cls}>{label}</Status>}
                   {o.subscription === "TRIAL" && <><br /><span className="small muted">حتى {day(o.trialEndsAt)}</span></>}
                   {o.paidUntil && o.subscription !== "TRIAL" && <><br /><span className="small muted">حتى {day(o.paidUntil)}</span></>}
                 </td>
                 <td>{PLAN_NAMES[o.plan]}{o.cycle === "ANNUAL" ? " (سنوي)" : ""}{o.promoCode && <><br /><span className="small muted" dir="ltr">{o.promoCode}</span></>}</td>
-                <td><span className={`pill ${falCls}`}>{falLabel}</span></td>
+                <td><Status tone={falCls}>{falLabel}</Status></td>
                 <td>{o.whatsappConnected ? "مربوط" : "—"}</td>
                 <td>{fmt(o.conversationsThisMonth)}</td>
                 <td className="small">{day(o.lastLoginAt)}</td>

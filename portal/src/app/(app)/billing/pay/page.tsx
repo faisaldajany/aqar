@@ -19,14 +19,14 @@ function MockPay() {
       await api(`/billing/invoices/${id}/mock-pay`, { method: "POST" });
       router.push(`/billing?invoice=${id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الدفع التجريبي.");
+      setError(e instanceof ApiError ? e.message : "تعذر الدفع التجريبي.");
     }
   }
 
   return (
     <div className="card" style={{ maxWidth: 420 }}>
       <h1>دفع تجريبي</h1>
-      <p className="small muted">هذه الصفحة بديل صفحة ميسّر في بيئة التطوير فقط. في الإنتاج تنتقل لصفحة الدفع الحقيقية.</p>
+      <p className="small muted">هذه الصفحة بديل صفحة ميسر في بيئة التطوير فقط. في الإنتاج تنتقل لصفحة الدفع الحقيقية.</p>
       <div className="row"><button className="btn primary" onClick={pay}>ادفع (تجريبي)</button><button className="btn" onClick={() => router.push("/billing")}>رجوع</button></div>
       {error && <p className="err">{error}</p>}
     </div>

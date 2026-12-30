@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useOwner } from "../session";
 import { ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
+import { Status, type Tone } from "@/components/Status";
+import { Few } from "@/components/Few";
 
-const STATUS: Record<Booking["status"], [string, string]> = {
-  PENDING_APPROVAL: ["بانتظار موافقتك", "p-warn"],
-  CONFIRMED: ["مؤكد", "p-ok"],
-  REJECTED: ["مرفوض", "p-bad"],
-  CANCELLED: ["ملغى", "p-idle"],
-  DONE: ["تمت", "p-idle"],
-  NO_SHOW: ["لم يحضر", "p-bad"],
+const STATUS: Record<Booking["status"], [string, Tone]> = {
+  PENDING_APPROVAL: ["بانتظار موافقتك", "warn"],
+  CONFIRMED: ["مؤكد", "ok"],
+  REJECTED: ["مرفوض", "bad"],
+  CANCELLED: ["ملغى", "idle"],
+  DONE: ["تمت", "idle"],
+  NO_SHOW: ["لم يحضر", "bad"],
 };
 
 export default function BookingsPage() {
@@ -24,7 +26,7 @@ export default function BookingsPage() {
     try {
       setList(await api<Booking[]>("/bookings"));
     } catch {
-      setError("تعذّر تحميل المواعيد.");
+      setError("تعذر تحميل المواعيد.");
     }
   }, []);
   useEffect(() => {
@@ -74,16 +76,17 @@ export default function BookingsPage() {
       {[...byDay.entries()].map(([day, items]) => (
         <div key={day} className="card">
           <h2>{day}</h2>
-          {items.map((b) => (
+          <Few kind="glance">{items.map((b) => (
             <div key={b.id} className="row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
               <div>
-                <b>{riyadhTime(b.startsAt)}</b> · {b.customerName || b.customerWaId} · {b.listingTitle} — {b.listingDistrict}
-                <div className="row small" style={{ marginTop: 4 }}>
-                  <span className={`pill ${b.mode === "SELF_VISIT" ? "p-warn" : "p-acc"}`}>
-                    {b.mode === "SELF_VISIT" ? `زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : `مع ${b.marketerName ?? "مسوّق"}`}
-                  </span>
-                  <span className={`pill ${STATUS[b.status][1]}`}>{STATUS[b.status][0]}</span>
-                  {b.rating != null && <span className={`pill ${b.rating >= 4 ? "p-ok" : b.rating === 3 ? "p-warn" : "p-bad"}`}>{`تقييم العميل ${b.rating} من 5`}</span>}
+                <b>{riyadhTime(b.startsAt)}، {b.customerName || b.customerWaId}</b>
+                <div className="small">{b.listingTitle} في {b.listingDistrict}</div>
+                <div className="listed small" style={{ marginTop: 4 }}>
+                  <Status tone={b.mode === "SELF_VISIT" ? "warn" : "plain"}>
+                    {b.mode === "SELF_VISIT" ? `زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : `مع ${b.marketerName ?? "مسوق"}`}
+                  </Status>
+                  <Status tone={STATUS[b.status][1]}>{STATUS[b.status][0]}</Status>
+                  {b.rating != null && <Status tone={b.rating >= 4 ? "ok" : b.rating === 3 ? "warn" : "bad"}>{`تقييم العميل ${b.rating} من 5`}</Status>}
                   {b.ratingNote && <span>«{b.ratingNote}»</span>}
                   {b.accessCode && <span>الرمز <span className="mono">{b.accessCode}</span></span>}
                 </div>
@@ -96,7 +99,7 @@ export default function BookingsPage() {
                 </span>
               )}
             </div>
-          ))}
+          ))}</Few>
         </div>
       ))}
     </>
@@ -117,7 +120,7 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
       await api(`/bookings/${booking.id}/approve`, { method: "POST", json: { accessMethod: method, accessCode: code || null } });
       onClose();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّرت الموافقة.");
+      setError(e instanceof ApiError ? e.message : "تعذرت الموافقة.");
     } finally {
       setBusy(false);
     }
@@ -146,7 +149,7 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={approve}>وافق وأرسل للعميل</button>
         <input type="text" aria-label="سبب الاعتذار" placeholder="سبب الاعتذار (اختياري)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ maxWidth: 260 }} />
-        <button className="btn" disabled={busy} onClick={reject}>اعتذر واقترح معاينة مع مسوّق</button>
+        <button className="btn" disabled={busy} onClick={reject}>اعتذر واقترح معاينة مع مسوق</button>
         <button className="btn" onClick={onClose}>إغلاق</button>
       </div>
       {error && <p className="err" role="alert">{error}</p>}

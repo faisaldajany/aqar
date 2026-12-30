@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { ErrorNote, Field, Form, FormNote, Submit } from "@/components/Form";
 import { api, customersAr, type Marketer, type WaNumber, type WaNumbers } from "@/lib/api";
+import { Status } from "@/components/Status";
 
 /** The office's connected numbers: what each is called, whose it is, the main one, and disconnecting one. */
 export function Numbers({ add, onChanged }: {
@@ -64,7 +65,7 @@ function NumberCard({ n, only, marketers, templates, change }: {
     <li className="card">
       <div className="numhead">
         <div>
-          <h2>{name} {n.main && !only && <span className="pill p-acc">الرئيسي</span>}</h2>
+          <h2>{name} {n.main && !only && <Status tone="plain">الرئيسي</Status>}</h2>
           <bdi className="mono small muted">{n.displayPhone}</bdi>
         </div>
         <div className="row">

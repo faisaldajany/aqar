@@ -1,5 +1,6 @@
 import type { Listing } from "@/lib/api";
 import { priceText } from "@/lib/price";
+import { COLOURS } from "@/theme";
 
 export type PostFormat = { id: string; name: string; w: number; h: number };
 export const FORMATS: PostFormat[] = [
@@ -72,8 +73,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   const [photo, qr] = await Promise.all([load(d.photo), qrImage(d.url).then(load), document.fonts.load("700 40px Ghain", "ا1"), document.fonts.load("400 30px Ghain", "ا1")]);
   const c = canvas.getContext("2d");
   if (!c) throw new Error("no canvas");
-  const css = getComputedStyle(document.documentElement);
-  const dark = css.getPropertyValue("--t-dark").trim() || "#0f1420", bright = css.getPropertyValue("--t-bright").trim() || "#e0574f";
+  const { dark, bright } = COLOURS;
   const wide = f.w > f.h, pad = f.w * (wide ? 0.035 : 0.065);
   const band = wide ? { x: 0, y: 0, w: f.w * 0.42, h: f.h } : { x: 0, y: f.h * (f.h > f.w ? 0.62 : 0.45), w: f.w, h: f.h * (f.h > f.w ? 0.38 : 0.55) };
   const pic = wide ? { x: band.w, y: 0, w: f.w - band.w, h: f.h } : { x: 0, y: 0, w: f.w, h: band.y };

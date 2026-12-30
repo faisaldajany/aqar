@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { api, ApiError, type ImportCommitted, type ImportPreview } from "@/lib/api";
+import { Status, type Tone } from "@/components/Status";
+import { Table } from "@/components/Table";
 
-const STATUS: Record<string, [string, string]> = {
-  READY: ["جاهز", "p-ok"],
-  WARNING: ["يُحفظ مع ملاحظة", "p-warn"],
-  INVALID: ["لن يُستورد", "p-bad"],
+const STATUS: Record<string, [string, Tone]> = {
+  READY: ["جاهز", "ok"],
+  WARNING: ["يحفظ مع ملاحظة", "warn"],
+  INVALID: ["لن يستورد", "bad"],
 };
 
 /** Upload → check the column mapping and preview → import. Re-importing updates listings by ad license. */
@@ -27,7 +29,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
       setPreview(p);
       setMapping(Object.fromEntries(p.fields.map((f) => [f.field, f.column])));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر قراءة الملف.");
+      setError(e instanceof ApiError ? e.message : "تعذر قراءة الملف.");
     } finally {
       setBusy(false);
     }
@@ -40,7 +42,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
     try {
       setPreview(await api<ImportPreview>(`/imports/${preview.batchId}/preview`, { method: "POST", json: { mapping: next } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر تحديث المعاينة.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحديث المعاينة.");
     }
   }
 
@@ -51,7 +53,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
     try {
       setResult(await api<ImportCommitted>(`/imports/${preview.batchId}/commit`, { method: "POST", json: { mapping } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذّر الاستيراد.");
+      setError(e instanceof ApiError ? e.message : "تعذر الاستيراد.");
     } finally {
       setBusy(false);
     }
@@ -61,7 +63,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
     return (
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2>تم الاستيراد</h2>
-        <p>أُضيف <b>{result.created}</b> عقاراً، وحُدّث <b>{result.updated}</b>، ولم يُستورد <b>{result.skipped}</b>.</p>
+        <p>أضيف <b>{result.created}</b> عقارا، وحدث <b>{result.updated}</b>، ولم يستورد <b>{result.skipped}</b>.</p>
         {result.skippedRows.length > 0 && (
           <ul className="small">{result.skippedRows.map((r) => <li key={r.row}>صف {r.row}: {r.errors.join("، ")}</li>)}</ul>
         )}
@@ -80,11 +82,11 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
       ) : (
         <>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <b>{preview.fileName} · {preview.total} صفاً</b>
+            <b>{preview.fileName} · {preview.total} صفا</b>
             <span className="row small">
-              <span className="pill p-ok">جاهز {preview.ready}</span>
-              <span className="pill p-warn">ملاحظات {preview.withWarnings}</span>
-              <span className="pill p-bad">مرفوض {preview.invalid}</span>
+              <Status tone="ok">جاهز {preview.ready}</Status>
+              <Status tone="warn">ملاحظات {preview.withWarnings}</Status>
+              <Status tone="bad">مرفوض {preview.invalid}</Status>
             </span>
           </div>
           <div className="grid3">
@@ -97,10 +99,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
               </label>
             ))}
           </div>
-          <div className="tbl">
-            <table>
-              <thead><tr><th>الصف</th><th>العقار</th><th>السعر</th><th>الترخيص</th><th>الانتهاء</th><th>الحالة</th></tr></thead>
-              <tbody>
+          <Table head={["الصف", "العقار", "السعر", "الترخيص", "الانتهاء", "الحالة"]}>
                 {preview.rows.map((r) => (
                   <tr key={r.row}>
                     <td>{r.row}</td>
@@ -108,17 +107,15 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
                     <td>{r.price}</td>
                     <td className="mono">{r.license}</td>
                     <td>{r.expiry}</td>
-                    <td><span className={`pill ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span>
+                    <td><Status tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Status>
                       {[...r.errors, ...r.warnings].length > 0 && <div className="small muted">{[...r.errors, ...r.warnings].join("، ")}</div>}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          {preview.total > preview.rows.length && <p className="small muted">تُعرض أول {preview.rows.length} صفاً.</p>}
+              </Table>
+          {preview.total > preview.rows.length && <p className="small muted">تعرض أول {preview.rows.length} صفا.</p>}
           <div className="row">
             <button className="btn primary" disabled={busy || preview.ready + preview.withWarnings === 0} onClick={commit}>
-              استورد {preview.ready + preview.withWarnings} عقاراً
+              استورد {preview.ready + preview.withWarnings} عقارا
             </button>
             <button className="btn" onClick={() => { void api(`/imports/${preview.batchId}/discard`, { method: "POST" }); setPreview(null); }}>ملف آخر</button>
           </div>

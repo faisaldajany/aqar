@@ -35,7 +35,7 @@ export default function ReceiptPage() {
 
   useEffect(() => {
     api<Receipt>(`/billing/invoices/${id}/receipt`).then(setR)
-      .catch((e) => setError({ status: e instanceof ApiError ? e.status : 0, text: e instanceof ApiError ? e.message : "تعذّر التحميل." }));
+      .catch((e) => setError({ status: e instanceof ApiError ? e.status : 0, text: e instanceof ApiError ? e.message : "تعذر التحميل." }));
   }, [id]);
 
   if (error) {
@@ -43,13 +43,13 @@ export default function ReceiptPage() {
       <main className="auth">
         <div className="card">
           {error.status === 401 ? (
-            <><h1>سجّل الدخول لعرض الإيصال</h1><p className="muted">الإيصال متاح لحساب المكتب فقط.</p><Link className="btn primary" href="/login">تسجيل الدخول</Link></>
+            <><h1>سجل الدخول لعرض الإيصال</h1><p className="muted">الإيصال متاح لحساب المكتب فقط.</p><Link className="btn primary" href="/login">تسجيل الدخول</Link></>
           ) : <p className="err">{error.text}</p>}
         </div>
       </main>
     );
   }
-  if (!r) return <main className="auth"><p className="muted">جارٍ التحميل…</p></main>;
+  if (!r) return <main className="auth"><p className="muted">جار التحميل…</p></main>;
 
   const i = r.invoice;
   const paid = i.status === "PAID" || i.status === "REFUNDED";
@@ -71,7 +71,7 @@ export default function ReceiptPage() {
             <span className="mono">{i.number}</span>
           </div>
         </header>
-        {r.test && <p className="r-test">دفع تجريبي لحساب داخلي لفريق حداء (بطاقات اختبار ميسّر): لم يُخصم أي مبلغ.</p>}
+        {r.test && <p className="r-test">دفع تجريبي لحساب داخلي لفريق حداء (بطاقات اختبار ميسر): لم يخصم أي مبلغ.</p>}
 
         <section className="r-parties">
           <div>
@@ -90,9 +90,9 @@ export default function ReceiptPage() {
           </div>
           <div>
             <h2>التاريخ</h2>
-            <div>أُصدرت: {day(i.createdAt)}</div>
-            {i.paidAt && <div>دُفعت: {when(i.paidAt)}</div>}
-            {i.refundedAt && <div>استُردت: {day(i.refundedAt)}</div>}
+            <div>أصدرت: {day(i.createdAt)}</div>
+            {i.paidAt && <div>دفعت: {when(i.paidAt)}</div>}
+            {i.refundedAt && <div>استردت: {day(i.refundedAt)}</div>}
           </div>
         </section>
 

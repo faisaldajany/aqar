@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { BarList, Delta, num } from "@/components/Charts";
 import { api, customersAr, fmt, type Analytics, type Funnel } from "@/lib/api";
+import { Status } from "@/components/Status";
+import { Table } from "@/components/Table";
 
 const STEPS: { key: keyof Omit<Funnel, "value">; name: string; of: string }[] = [
   { key: "customers", name: "راسلوا المكتب", of: "" },
@@ -93,19 +95,16 @@ export default function AnalyticsPage() {
           <h2 id="gap-h">طلبات ما عندك لها عقار</h2>
           {a.gaps.length === 0 ? <p className="small muted">كل طلب محدد له عقار عندك يناسبه</p> : (
             <>
-              <div className="tbl"><table>
-                <thead><tr><th>الطلب</th><th>عملاء</th><th>ميزانيتهم في الغالب</th><th>عندك</th></tr></thead>
-                <tbody>
+              <Table kind="glance" head={["الطلب", "عملاء", "ميزانيتهم في الغالب", "عندك"]}>
                   {a.gaps.map((g) => (
                     <tr key={`${g.district}${g.type}${g.purpose}`}>
                       <td><b>{g.type} {g.purpose === "RENT" ? "للإيجار" : "للشراء"}</b> في {g.district}</td>
                       <td className="num">{num(g.customers)}</td>
                       <td className="num">{g.budget == null ? "ما ذكروها" : `${fmt(Math.round(g.budget))} ريال`}</td>
-                      <td>{g.cheapest == null ? <span className="pill p-warn">ولا عقار</span> : <span className="small">أرخص شي {fmt(g.cheapest)} ريال</span>}</td>
+                      <td>{g.cheapest == null ? <Status tone="warn">ولا عقار</Status> : <span className="small">أرخص شي {fmt(g.cheapest)} ريال</span>}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table></div>
+                </Table>
             </>
           )}
         </section>
@@ -113,9 +112,7 @@ export default function AnalyticsPage() {
         {a.numbers.length > 1 && (
           <section className="card" aria-labelledby="num-h">
             <h2 id="num-h">أي رقم يجيب لك صفقات</h2>
-            <div className="tbl"><table>
-              <thead><tr><th>الرقم</th><th>عملاء</th><th>جادين</th><th>معاينات</th><th>صفقات</th><th>قيمتها</th></tr></thead>
-              <tbody>
+            <Table kind="glance" head={["الرقم", "عملاء", "جادين", "معاينات", "صفقات", "قيمتها"]}>
                 {a.numbers.map((n) => (
                   <tr key={n.id}>
                     <td><b>{n.name}</b>{!n.connected && <span className="small muted"> (مفصول)</span>}{n.phone && n.phone !== n.name && <><br /><bdi className="mono small muted">{n.phone}</bdi></>}</td>
@@ -126,8 +123,7 @@ export default function AnalyticsPage() {
                     <td className="num">{n.value ? `${money(n.value)} ريال` : "—"}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table></div>
+              </Table>
           </section>
         )}
 

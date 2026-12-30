@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   "أبي فيلا بالنرجس حدود مليونين كاش",
   "أبي أعاين بكرة العصر",
   "كم آخر سعر؟",
-  "أبي أكلم المسوّق",
+  "أبي أكلم المسوق",
 ];
 
 /** The office plays the customer and chats with its own agent, using its real listings and rules. */
@@ -29,7 +29,7 @@ export default function TryAgentPage() {
     return r.messages;
   }, []);
 
-  useEffect(() => { void load().catch(() => setError("تعذّر تحميل المحادثة.")); }, [load]);
+  useEffect(() => { void load().catch(() => setError("تعذر تحميل المحادثة.")); }, [load]);
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => void load().catch(() => undefined), 1500);
@@ -47,7 +47,7 @@ export default function TryAgentPage() {
       setWaiting(true);
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذّر الإرسال.");
+      setError(err instanceof ApiError ? err.message : "تعذر الإرسال.");
     }
   }
 
@@ -61,7 +61,7 @@ export default function TryAgentPage() {
     <>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1>جرّب الوكيل</h1>
+          <h1>جرب الوكيل</h1>
         </div>
         {messages.length > 0 && <button className="btn" onClick={reset}>ابدأ محادثة جديدة</button>}
       </div>
@@ -74,7 +74,7 @@ export default function TryAgentPage() {
               <div className="row">
                 {SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
               </div>
-              <p className="small muted">ما عندك عقارات بعد؟ <Link href="/listings">أضف عقاراً</Link></p>
+              <p className="small muted">ما عندك عقارات بعد؟ <Link href="/listings">أضف عقارا</Link></p>
             </div>
           )}
           {messages.map((m) => (

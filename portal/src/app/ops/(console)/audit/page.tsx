@@ -10,10 +10,10 @@ export default function OpsAuditPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<OpsAudit[]>("/ops/audit").then(setRows).catch(() => setError("تعذّر التحميل."));
+    api<OpsAudit[]>("/ops/audit").then(setRows).catch(() => setError("تعذر التحميل."));
   }, []);
 
-  if (!rows) return <p className="muted">{error || "جارٍ التحميل…"}</p>;
+  if (!rows) return <p className="muted">{error || "جار التحميل…"}</p>;
   return (
     <>
       <h1>سجل العمليات</h1>

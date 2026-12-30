@@ -28,7 +28,7 @@ class AgentRuns {
     void record(InboundMessageEvent e, String model, Llm.Usage usage, long latencyMs, ArrayNode calls, Outcome outcome, String error) {
         jdbc.sql("""
                 insert into agent_runs (office_id, conversation_id, trigger_message, model, input_tokens, output_tokens,
-                                        latency_ms, tool_calls, outcome.stored(), error)
+                                        latency_ms, tool_calls, outcome, error)
                 values (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""")
                 .params(e.officeId(), e.conversationId(), e.messageId(), model, usage.inputTokens(), usage.outputTokens(),
                         (int) latencyMs, calls.toString(), outcome.stored(), error)

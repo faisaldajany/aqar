@@ -9,7 +9,6 @@ import java.time.ZonedDateTime;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.booking.BookingStatus;
 import sa.waslah.agent.booking.BookingStore;
-import sa.waslah.agent.booking.SlotEngine;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.listing.ListingStore;
@@ -45,7 +44,7 @@ class MyViewingsTool implements AssistantTool {
             ObjectNode v = list.addObject();
             listings.find(b.listingId()).filter(ListingStore.Listing::hasLocation)
                     .ifPresent(l -> v.put("map", "https://maps.google.com/?q=" + l.latitude() + "," + l.longitude()));
-            v.put("booking_id", b.id().toString().substring(0, 8)).put("day", SlotEngine.dayLabel(b.startsAt(), today)).put("time", SlotEngine.time(at.toLocalTime()))
+            v.put("booking_id", b.id().toString().substring(0, 8)).put("day", Riyadh.dayLabel(b.startsAt(), today)).put("time", Riyadh.time(at.toLocalTime()))
                     .put("listing", b.listingTitle() + " في " + b.listingDistrict()).put("customer", b.customerName())
                     .put("phone", SaudiNumbers.forReading(b.customerWaId())).put("status", b.status().name()).put("past", b.startsAt().isBefore(Instant.now()))
                     .put("customer_said", b.comingAt() != null ? "COMING" : b.changeAskedAt() != null ? "WANTS_ANOTHER_TIME" : "NOTHING_YET");

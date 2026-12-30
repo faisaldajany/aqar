@@ -7,6 +7,7 @@ import {
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
 } from "./api";
 import { growthRoutes, resetGrowth } from "./demo-growth";
+import { homeRoutes, resetHomes } from "./demo-homes";
 import { priceText } from "./price";
 
 /**
@@ -234,7 +235,7 @@ function build() {
     rentals: [
       { id: "r1", title: "شقة 12 في الياسمين", tenantName: "ماجد", tenantPhone: "966500000501", ownerName: "أبو فهد", ownerPhone: "966500000502", endsOn: riyadhDate(now + 41 * DAY), annualRent: 60_000, remindDays: 60,
         tenantRemindedAt: iso(now - 19 * DAY), ownerRemindedAt: iso(now - 19 * DAY), lastError: null, ended: false, tenantAnswer: "LEAVE" },
-      { id: "r2", title: "دور أرضي في حطين", tenantName: "هدى", tenantPhone: "966500000503", ownerName: null, ownerPhone: null, endsOn: riyadhDate(now + 73 * DAY), annualRent: 95_000, remindDays: 60,
+      { id: "r2", title: "دور أرضي في حطين", tenantName: "هدى", tenantPhone: "966500000503", ownerName: null, ownerPhone: null, endsOn: riyadhDate(now + 73 * DAY), annualRent: 95_000, remindDays: 60, paymentsPerYear: 4,
         tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
       { id: "r3", title: "مكتب في العليا", tenantName: "شركة رواد", tenantPhone: "966500000504", ownerName: "أبو ريان", ownerPhone: "966500000505", endsOn: riyadhDate(now + 214 * DAY), annualRent: 120_000, remindDays: 90,
         tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
@@ -268,7 +269,7 @@ let D: ReturnType<typeof build> | null = null;
 const office = () => (D ??= build());
 
 /** Starts the office over, for a new visit. */
-export function resetDemo() { D = null; resetGrowth(); }
+export function resetDemo() { D = null; resetGrowth(); resetHomes(); }
 
 function photosOf(l: Listing): { id: string; url: string }[] {
   // An apartment is shown from inside, then from the street; a plot of land has nothing else to show.
@@ -576,7 +577,7 @@ function raiseBid(id: string, amount: number): Listing {
 }
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
-const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT", "MARKETER_DAY", "INSTALLMENTS", "DEPOSITS"];
+const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT", "MARKETER_DAY", "INSTALLMENTS", "DEPOSITS", "NO_SHOWS", "SHORTLISTS", "AFTER_DEAL", "OPEN_HOUSES", "MEDIATION", "RENT_PAYMENTS", "MAINTENANCE", "UNITS"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
@@ -899,7 +900,7 @@ function ownerOf(id: string): ListingOwner {
 }
 
 function templates() {
-  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT", "MARKETER_DAY"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
+  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT", "MARKETER_DAY", "NO_SHOW", "AFTER_DEAL", "OPEN_HOUSE", "MEDIATION", "RENT_DUE", "RENT_PAID", "MAINTENANCE"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
 }
 
 /** The visitor's chat, without the reply still being "typed". */
@@ -913,11 +914,15 @@ const GROWTH = growthRoutes({
   waiting: (type, purpose, district, price) => office().people.filter((c) => c.propertyType === type && c.purpose === purpose && c.districts === district && c.budgetMax * 1.1 >= price && c.stage !== "WON" && c.stage !== "LOST").length,
 });
 
+const HOMES = homeRoutes({
+  listing: (id) => listing(id), rentals: () => office().rentals, waiting: (l) => matchesOf(l), people: () => office().people, nextId: () => String(++office().next),
+});
+
 /** Answers one portal call from the sample office. Called by api() while the demo is on. */
 export async function demoAnswer(path: string, method: string, json: unknown, body: unknown): Promise<unknown> {
   const [route, query = ""] = path.split("?");
   await new Promise((r) => setTimeout(r, 90));
-  for (const [verb, pattern, answer] of [...ROUTES, ...GROWTH]) {
+  for (const [verb, pattern, answer] of [...ROUTES, ...GROWTH, ...HOMES]) {
     const m = verb === method ? route.match(pattern) : null;
     if (!m) continue;
     const out = answer({ id: decodeURIComponent(m[1] ?? ""), id2: decodeURIComponent(m[2] ?? ""), q: new URLSearchParams(query), b: (json ?? {}) as Body, form: body instanceof FormData ? body : null });

@@ -102,7 +102,19 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 
 /** What a plan adds (PlanLimits.Feature on the server). */
 export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
-  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT" | "MARKETER_DAY" | "INSTALLMENTS" | "DEPOSITS";
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT" | "MARKETER_DAY" | "INSTALLMENTS" | "DEPOSITS"
+  | "NO_SHOWS" | "SHORTLISTS" | "AFTER_DEAL" | "OPEN_HOUSES" | "MEDIATION" | "RENT_PAYMENTS" | "MAINTENANCE" | "UNITS";
+
+export type Unit = { id: string; name: string; rooms?: number | null; areaSqm?: number | null; price: number; status: "FREE" | "HELD" | "TAKEN" };
+export type OpenHouse = { when: string | null; canInvite: number; guests: { conversationId: string; name?: string | null; status: "INVITED" | "FAILED" | "COMING" | "DECLINED"; error?: string | null }[] };
+export type MediationState = { endsOn: string | null; askedAt: string | null; answer: "RENEW" | "STOP" | null; preview: string | null };
+export type AfterDealState = { url: string | null; templateStatus: string | null; sent: number };
+/** The customer's few properties and what their family said: names, joined. */
+export type Shortlist = { url: string | null; items: { listingId: string; listing: string; liked: string; disliked: string }[] };
+export type RentPayment = { id: string; rentalId: string; title: string; tenant: string; dueOn: string; amount: number; reminded: boolean; claimed: boolean; paid: boolean };
+export type MaintenanceReport = {
+  id: string; conversationId: string; title: string; tenant: string; details: string; urgent: boolean; status: "OPEN" | "WORKING" | "DONE"; ownerTold: boolean; hasOwner: boolean; at: string;
+};
 
 export type Deposit = {
   id: string; conversationId: string; customer?: string | null; listingId: string; listing: string; amount: number; holder: "OWNER" | "OFFICE"; dueOn: string;
@@ -261,7 +273,7 @@ export type Offer = {
 export type Rental = {
   id: string; title: string; tenantName: string; tenantPhone: string; ownerName: string | null; ownerPhone: string | null; endsOn: string;
   annualRent: number | null; remindDays: number; tenantRemindedAt: string | null; ownerRemindedAt: string | null; lastError: string | null; ended: boolean;
-  tenantAnswer?: "RENEW" | "LEAVE" | null; advertised?: boolean;
+  tenantAnswer?: "RENEW" | "LEAVE" | null; advertised?: boolean; paymentsPerYear?: number | null;
 };
 export type RentalPage = { templateStatus: string | null; rentals: Rental[] };
 export type MissedCallState = { url: string | null; sentLast30Days: number; last: { sent: boolean; error: string | null; at: string } | null; templateStatus: string | null };

@@ -98,7 +98,7 @@ public class WaTemplates {
                 List.of("أبو فهد", "فيلا درج داخلي في النرجس"), "UTILITY", RESCHEDULE, NOT_ANYMORE),
         AFTER_DEAL("بعد الصفقة", "hidaa_after_deal_v1", "أهلاً {{1}}، مبروك من {{2}}. رأيك يهمنا ويهم غيرك، تقدر تكتبه هنا: {{3}} وإذا تعرف أحد يدور عقار، أرسل له رقمنا.",
                 List.of("أبو فهد", "مكتب الأفق العقاري", "https://g.page/r/abc/review"), "MARKETING"),
-        OPEN_HOUSE("يوم مفتوح", "hidaa_open_house_v1", "أهلاً {{1}}، عندنا يوم مفتوح لـ{{2}} {{3}}. تجي تشوفه بدون موعد؟",
+        OPEN_HOUSE("يوم مفتوح", "hidaa_open_house_v1", "أهلاً {{1}}، عندنا يوم مفتوح لـ{{2}}، والموعد {{3}}. تجي تشوفه بدون موعد؟",
                 List.of("أبو فهد", "فيلا درج داخلي في النرجس", "السبت من 4:00 م إلى 6:00 م"), "MARKETING", WILL_COME, CANNOT),
         /** To a property's owner, before the contract ends. */
         MEDIATION("عقد الوساطة", "hidaa_mediation_v1", "أهلاً {{1}}، عقد الوساطة على {{2}} ينتهي {{3}}. خلاله: {{4}}. ودنا نكمل معك، وش رأيك؟",

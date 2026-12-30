@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, type DailyReportRow, type OfficeSettings } from "@/lib/api";
+import { AfterDeal } from "./AfterDeal";
 import { Installments } from "./Installments";
 import { Status, type Tone } from "@/components/Status";
 
@@ -72,6 +73,7 @@ export default function SettingsPage() {
         </div>
       </form>
       <Installments />
+      <AfterDeal />
       {recap !== null && (
         <div className="card">
           <label className="check"><input type="checkbox" checked={recap}

@@ -8,6 +8,7 @@ import { useHas } from "../../../session";
 import { api, ApiError, customersAr, fmt, TEMP_LABELS } from "@/lib/api";
 import { priceText, type PriceType } from "@/lib/price";
 import { Status } from "@/components/Status";
+import { OpenHouseBox } from "./OpenHouseBox";
 
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
@@ -91,6 +92,7 @@ export default function ListingMatches() {
         <div className="small muted">{l.propertyType} {l.purpose === "SALE" ? "للبيع" : "للإيجار"} · {l.district} · {priceText(l)}</div>
       </div>
 
+      <OpenHouseBox listingId={id} />
       {data.matches.length === 0 ? (
         <section className="card emptystate">
           <h2>لا عملاء مطابقون الآن</h2>

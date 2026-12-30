@@ -149,14 +149,16 @@ public final class ReplyGuard {
         if (OFFER_CLAIM.matcher(withoutMarks(reply)).find() && !toolsCalled.contains(AgentTools.OFFER)) {
             return MUST_OFFER;
         }
+        if (REPORT_CLAIM.matcher(withoutMarks(reply)).find() && !toolsCalled.contains(AgentTools.MAINTENANCE)) return MUST_REPORT;
         if (!handedOff && hasQuestionOffer(reply)) {
             return OFFER_HANDOFF;
         }
         // A bid or an owner's property already alerted the office, so "المكتب يتواصل معك" is true without a handoff.
         if (!handedOff && !toolsCalled.contains(AgentTools.BID) && !toolsCalled.contains(AgentTools.OFFER)) {
-            for (String sentence : reply.split("(?<=[.!؟?\\n])")) {
+            // «بحولك للمسوق، تفضل واتساب أو اتصال؟» promises, then asks.
+            for (String sentence : reply.split("(?<=[.!؟?،\\n])")) {
                 String s = sentence.trim();
-                if (!s.endsWith("؟") && !s.endsWith("?") && HANDOFF_PROMISE.matcher(s).find()) {
+                if (!OFFERS.matcher(s).find() && !s.endsWith("؟") && !s.endsWith("?") && HANDOFF_PROMISE.matcher(s).find()) {
                     return MUST_HANDOFF;
                 }
             }
@@ -213,19 +215,37 @@ public final class ReplyGuard {
     static final String GIVE_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة وحدد نوعها، فلا تسأله إن كان يريدها. إذا لم تبحث فاستدعِ search_listings بما ذكره أولا. إذا كان عقار واحد يناسب طلبه فاستدعِ get_viewing_slots "
             + "بمعرّفه الآن واعرض عليه المواعيد. وإذا أكثر من واحد فاسأله أيها يقصد.";
 
+    static final String GIVE_ITS_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة والبحث رجع عقارا واحدا يناسبه. استدعِ get_viewing_slots بمعرّفه الآن واعرض عليه المواعيد، ولا تسأله أي عقار يقصد.";
+    /** «عندكم محلات للإيجار؟»: a kind of property is enough to search with. */
+    private static final Pattern SEEKS = Pattern.compile("(عندكم|عندك|فيه|[أا]بي|[أا]بغ[ىي]|[أا]دور|[أا]بحث|[أا]حتاج|do you have|looking for)[^\\n؟?]{0,25}(فيل|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|[أا]راضي|دور |[أا]دوار|دوبلكس|عمار|عماير|محل|مكتب |مستودع|استراح|villa|apartment|shop)", Pattern.CASE_INSENSITIVE);
+    static final String SEARCH_FIRST = "تنبيه داخلي لا يراه العميل: العميل ذكر نوع العقار ولم تبحث. استدعِ search_listings الآن بما ذكره فقط ثم أعد كتابة ردك من النتيجة، واسأله عن الناقص بعدها.";
+    /** Paying the rent in parts is the owner's to agree to. */
+    private static final Pattern INSTALMENTS_OF_RENT = Pattern.compile("(على|ب|ادفع|أدفع|كم|عدد)\\s*((ال)?دفعات|دفعتين|(ثلاث|[أا]ربع|ست|\\d+) دفعات)");
+    static final String ASK_OFFICE_TERMS = "تنبيه داخلي لا يراه العميل: عدد الدفعات يقرره المكتب والمالك. إذا كان جوابه مكتوبا في «معلومات من المكتب» فأجبه منها، وإلا فاستدعِ handoff_to_marketer الآن ثم أعد كتابة ردك.";
+    private static final Pattern BROKEN = Pattern.compile("خربان|خرب|عطلان|تعطل|ما (ي|ت)(شتغل|برد|فتح|قفل|صك)|مكسور|انكسر|تسريب|يسرب|تسرب|يقطر|مسدود|طافي|انقطع|ريح[ةه] غاز|رائح[ةه] غاز|ماس|صيان[ةه]");
+    static final String MUST_REPORT = "تنبيه داخلي لا يراه العميل: المستأجر بلغ عن شي خربان أو خطر ولم تسجله. استدعِ report_maintenance الآن بما قاله، وurgent=true إذا فيه خطر، ثم أعد كتابة ردك. إذا فيه خطر فقل له أولا يبتعد ويتصل بـ911.";
+    /** «سجلت البلاغ» with nothing written down. */
+    private static final Pattern REPORT_CLAIM = Pattern.compile("(سجلت|سجلنا|رفعت|رفعنا|وصلت|وصلنا|وصل|[أا]رسلت|تم (تسجيل|رفع|[إا]رسال))\\s+(لك\\s+)?(ال)?بلاغ");
+
     /** Said to the model once when it passed over what the customer asked for; it may still answer as it did. */
-    static String nudge(String customer, Set<String> toolsCalled) {
+    static String nudge(String customer, Set<String> toolsCalled, boolean tenant, boolean oneFound) {
         if (customer == null) return null;
         String c = withoutMarks(customer);
+        if (tenant && !toolsCalled.contains(AgentTools.MAINTENANCE) && BROKEN.matcher(c).find()) return MUST_REPORT;
         if (WANTS_PERSON.matcher(c).find() || COMPLAINS.matcher(c).find()) return GIVE_PERSON;
         if (DEPOSIT.matcher(c).find() || LEGAL.matcher(c).find()) return ASK_OFFICE;
         boolean gaveTimes = toolsCalled.contains(AgentTools.GET_SLOTS) || toolsCalled.contains(AgentTools.BOOK) || toolsCalled.contains(AgentTools.CANCEL);
-        return !gaveTimes && WANTS_VIEWING.matcher(c).find() && (toolsCalled.contains(AgentTools.SEARCH) || PROPERTY.matcher(c).find()) ? GIVE_TIMES : null;
+        boolean searched = toolsCalled.contains(AgentTools.SEARCH);
+        if (!gaveTimes && WANTS_VIEWING.matcher(c).find() && (searched || PROPERTY.matcher(c).find())) return searched && oneFound ? GIVE_ITS_TIMES : GIVE_TIMES;
+        if (INSTALMENTS_OF_RENT.matcher(c).find()) return ASK_OFFICE_TERMS;
+        return !searched && !toolsCalled.contains(AgentTools.OFFER) && !OFFERS_OWN.matcher(c).find() && SEEKS.matcher(c).find() ? SEARCH_FIRST : null;
     }
 
     private static String withoutMarks(String s) {
         return s.replaceAll("[\\u064b-\\u0652]", "");
     }
+
+    private static final Pattern OFFERS = Pattern.compile("^(هل|تبي|تبغى|تحب|ودك|إذا|اذا|لو)\\\\b|^(هل|تبي|تبغى|تحب|ودك|إذا|اذا|لو) ");
 
     private static boolean hasQuestionOffer(String reply) {
         for (String sentence : reply.split("(?<=[.!؟?\\n])")) {

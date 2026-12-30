@@ -59,6 +59,7 @@ export default async function ListingPage({ params, searchParams }: Props) {
           <p className={s.kind}>{l.purpose === "SALE" ? "للبيع" : "للإيجار"} في {l.district}</p>
           <h1>{l.title}</h1>
           <dl className={s.facts}>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          {!!l.units?.length && <div className={s.units}><h2>{`الوحدات المتاحة (${l.units.length})`}</h2><ul>{l.units.map((u) => <li key={u.id}><b>{u.name}</b><span>{[u.rooms ? `${u.rooms} غرف` : null, u.areaSqm ? `${n(u.areaSqm)} م²` : null].filter(Boolean).join("، ")}</span><span>{n(u.price)} ريال</span></li>)}</ul></div>}
           {l.description && <p className={s.text}>{l.description}</p>}
           <p className={s.links}>
             {l.latitude != null && l.longitude != null && <a href={`https://maps.google.com/?q=${l.latitude},${l.longitude}`} target="_blank" rel="noopener noreferrer">الموقع على الخريطة</a>}

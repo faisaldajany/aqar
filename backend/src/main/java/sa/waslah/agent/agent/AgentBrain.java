@@ -92,7 +92,7 @@ public class AgentBrain {
                 if (correction == null) correction = ReplyGuard.instalment(r.text(), calledNames(calls), !tools.off().contains(AgentTools.INSTALLMENT));
                 // Asked once: the model may have a reason, such as an answer the office wrote.
                 if (correction == null && !nudged && !tools.handedOff()) {
-                    correction = ReplyGuard.nudge(asked, calledNames(calls));
+                    correction = ReplyGuard.nudge(asked, calledNames(calls), !tools.off().contains(AgentTools.MAINTENANCE), oneFound(calls));
                     nudged = correction != null;
                 }
                 Set<String> allowed = new HashSet<>(priorLicenses);
@@ -129,6 +129,11 @@ public class AgentBrain {
         if (estimate == null) return reply;
         boolean arabic = reply.chars().anyMatch(c -> c >= 0x0600 && c <= 0x06FF);
         return reply.strip() + "\n" + estimate.path(arabic ? "notice" : "notice_en").asText();
+    }
+
+    /** The last search left no doubt about which property it is. */
+    private static boolean oneFound(List<ToolCallLog> calls) {
+        return calls.stream().filter(c -> AgentTools.SEARCH.equals(c.name())).reduce((a, b) -> b).map(c -> c.result().path("count").asInt(0) == 1).orElse(false);
     }
 
     private static Set<String> calledNames(List<ToolCallLog> calls) {

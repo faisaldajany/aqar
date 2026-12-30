@@ -15,7 +15,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.billing.PlanLimits;
-import sa.waslah.agent.booking.SlotEngine;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.IncomingText;
@@ -44,11 +43,11 @@ public class OpenHouses implements IncomingText {
 
     private record House(UUID id, UUID listing, Instant starts, Instant ends) {
         String when() {
-            return SlotEngine.dayLabel(starts, Riyadh.today()) + " من " + time(starts) + " إلى " + time(ends);
+            return Riyadh.dayLabel(starts, Riyadh.today()) + " من " + time(starts) + " إلى " + time(ends);
         }
 
         private static String time(Instant t) {
-            return SlotEngine.time(t.atZone(Riyadh.ZONE).toLocalTime());
+            return Riyadh.time(t.atZone(Riyadh.ZONE).toLocalTime());
         }
     }
 

@@ -86,7 +86,7 @@ public class MarketerDay {
     }
 
     private static String list(List<BookingStore.Booking> mine) {
-        String first = mine.stream().limit(LISTED).map(b -> SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime()) + " " + b.listingTitle() + " في " + b.listingDistrict()
+        String first = mine.stream().limit(LISTED).map(b -> Riyadh.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime()) + " " + b.listingTitle() + " في " + b.listingDistrict()
                 + (b.customerName() == null || b.customerName().isBlank() ? "" : " مع " + b.customerName()) + (b.comingAt() == null ? "" : " (أكد)")).collect(Collectors.joining("، "));
         return mine.size() > LISTED ? first + "، وغيرها" : first;
     }

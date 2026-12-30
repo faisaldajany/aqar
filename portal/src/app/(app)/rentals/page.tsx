@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, customersAr, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type NextTenant, type Rental, type RentalPage, dateAr } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
+import { Maintenance } from "./Maintenance";
+import { Payments } from "./Payments";
 
 const left = (r: Rental) => {
   const n = daysUntil(r.endsOn);
@@ -15,6 +18,15 @@ const left = (r: Rental) => {
 
 /** Rent contracts, and the reminder their tenant and owner get before the end. */
 export default function RentalsPage() {
+  return <Suspense fallback={null}><Rentals /></Suspense>;
+}
+
+const TABS = [["contracts", "العقود"], ["payments", "الدفعات"], ["maintenance", "البلاغات"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+function Rentals() {
+  const asked = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === asked)?.[0] ?? "contracts");
   const has = useHas("RENTALS");
   const [data, setData] = useState<RentalPage | null>(null);
   const [next, setNext] = useState<Record<string, NextTenant>>({});
@@ -46,12 +58,13 @@ export default function RentalsPage() {
         <div>
           <h1>عقود الإيجار</h1>
         </div>
-        {has && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
+        {has && tab === "contracts" && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       {!has && <Upgrade feature="RENTALS" fact={live.length ? `عندك ${live.length === 1 ? "عقد واحد" : live.length === 2 ? "عقدين" : `${live.length} عقود`} من التجربة، والتذكير متوقف` : undefined} />}
-      {has && data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
-      {!data ? !error && <p className="muted">جار التحميل…</p> : live.length === 0 ? has && (
+      {has && live.length > 0 && <div className="tabs" role="tablist">{TABS.map(([k, label]) => <button key={k} type="button" role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>}
+      {has && tab === "contracts" && data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
+      {!data ? !error && <p className="muted">جار التحميل…</p> : has && live.length > 0 && tab === "payments" ? <Payments rentals={live} /> : has && live.length > 0 && tab === "maintenance" ? <Maintenance /> : live.length === 0 ? has && (
         <section className="card emptystate">
           <h2>أضف أول عقد</h2>
         </section>

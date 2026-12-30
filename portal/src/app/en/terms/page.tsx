@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { address } from "@/lib/seo";
 import Link from "next/link";
 import { COMPANY } from "@/components/CompanyLine";
 import { LegalPage } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Terms and conditions — Hidaa", alternates: { languages: { ar: "/terms" } } };
+export const metadata: Metadata = { title: "Terms and conditions — Hidaa", alternates: address("/en/terms", "en") };
 
 /** English translation of /terms. Keep the two in step. */
 export default function TermsEn() {

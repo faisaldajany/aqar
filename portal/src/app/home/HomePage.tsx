@@ -1,6 +1,7 @@
 import villa from "@/assets/villa.jpg";
 import { SiteFooter } from "@/components/SiteFooter";
 import type { Lang } from "@/lib/i18n";
+import { aboutHidaa } from "@/lib/seo";
 import { COPY } from "./copy";
 import { heroMessage } from "./messages";
 import s from "./home.module.css";
@@ -17,8 +18,11 @@ export function HomePage({ lang }: { lang: Lang }) {
   const say = lang === "ar" ? heroMessage() : [c.hero.say];
   const start = <a className={s.btn} href="/signup">{c.cta}</a>;
   const demo = (look: string) => <a className={`${s.btn} ${look}`} href="/demo">{c.demo}</a>;
+  // The prices are the first row of the comparison, "199 ر.س" and so on.
+  const plans = c.pricing.names.map((name, i) => ({ name, price: c.pricing.rows[0][i + 1].replace(/\D/g, "") }));
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: aboutHidaa(lang, plans) }} />
       <div id="home" className={s.root} lang={lang} dir={lang === "en" ? "ltr" : "rtl"}>
         <header className={s.open}>
           <div className={s.wrap}>

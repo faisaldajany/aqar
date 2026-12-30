@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas, useOwner } from "../session";
-import { api, ApiError, customersAr, dateAr, daysUntil, fmt, type AqarDraft, type Bid, type FollowUpState, type Listing, type ListingForm, type Offer, type PriceAdvice } from "@/lib/api";
+import { api, ApiError, customersAr, dateAr, daysUntil, fmt, type AqarDraft, type Bid, type FollowUpState, type Listing, type ListingForm, type NextTenant, type Offer, type PriceAdvice, type WhyNot } from "@/lib/api";
 import { priceText } from "@/lib/price";
 import { Bids } from "./Bids";
 import ImportWizard from "./ImportWizard";
@@ -17,7 +17,7 @@ import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
-  | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string } | { kind: "edit"; listing: Listing };
+  | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string; rental?: string } | { kind: "edit"; listing: Listing };
 
 /** When the ad license ends: said in colour only when it is about to, or has. */
 function LicenseEnds({ on }: { on: string }) {
@@ -37,9 +37,9 @@ export default function ListingsPage() {
 }
 
 function Listings() {
-  const owner = useOwner(), reach = useHas("REACH_OUT"), advises = useHas("PRICE_ADVICE");
+  const owner = useOwner(), reach = useHas("REACH_OUT"), advises = useHas("PRICE_ADVICE"), asksOwner = useHas("OWNER_BIDS"), asksWhy = useHas("WHY_NOT");
   const params = useSearchParams();
-  const tab = params.get("tab"), offerId = params.get("offer");
+  const tab = params.get("tab"), offerId = params.get("offer"), rentalId = params.get("rental");
   const [listings, setListings] = useState<Listing[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [filter, setFilter] = useState<"all" | "issues" | "nocard" | "quiet">(
@@ -48,6 +48,7 @@ function Listings() {
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<Record<string, number>>({});
   const [advice, setAdvice] = useState<Record<string, PriceAdvice>>({});
+  const [why, setWhy] = useState<Record<string, WhyNot>>({});
   const [bids, setBids] = useState<Bid[]>([]);
   const [drops, setDrops] = useState<Record<string, { was: number; waiting: number }>>({});
 
@@ -63,6 +64,7 @@ function Listings() {
     api<Record<string, { was: number; waiting: number }>>("/listings/price-drops").then(setDrops).catch(() => undefined);
     api<Bid[]>("/bids").then(setBids).catch(() => undefined);
     api<Record<string, PriceAdvice>>("/listings/price-advice").then(setAdvice).catch(() => undefined);
+    api<Record<string, WhyNot>>("/listings/why-not").then(setWhy).catch(() => undefined);
     api<Interest>("/listings/interest?days=30").then(setInterest).catch(() => undefined);
   }, [owner]);
 
@@ -84,6 +86,18 @@ function Listings() {
     }).catch(() => undefined);
   }, [offerId, owner]);
 
+  // From «عقود الإيجار»: the tenant is leaving, so the next ad starts from the contract.
+  useEffect(() => {
+    if (!rentalId || !owner) return;
+    api<Record<string, NextTenant>>("/rentals/next").then((all) => {
+      const n = all[rentalId];
+      if (n) setMode({ kind: "new", rental: rentalId, initial: {
+        title: n.title, propertyType: n.propertyType ?? "", district: n.district ?? "", purpose: "RENT", price: n.price ?? 0, vacant: false,
+        description: `يفضى بعد ${dateAr(n.endsOn)}`,
+      } });
+    }).catch(() => undefined);
+  }, [rentalId, owner]);
+
   // An ad sent by «أرسل إلى حداء» (kept by /import-ad for this tab): open it straight away.
   useEffect(() => {
     let pending: AdPayload | null = null;
@@ -101,7 +115,7 @@ function Listings() {
   }, []);
 
   const back = () => {
-    if (offerId) window.history.replaceState(null, "", "/listings");
+    if (offerId || rentalId) window.history.replaceState(null, "", "/listings");
     setMode({ kind: "list" });
     void load();
   };
@@ -114,13 +128,15 @@ function Listings() {
   if (mode.kind === "import") return <ImportWizard onDone={back} />;
   if (mode.kind === "aqar") return <AqarLink pending={mode.pending} files={mode.files} onDraft={(d, photos) => setMode({ kind: "new", initial: d, photos })} onCancel={back} />;
   if (mode.kind === "new") return <ListingFormView initial={mode.initial} pendingPhotos={mode.photos} onDone={back}
-    onCreated={mode.offer ? async (id) => { await api(`/offers/${mode.offer}/accept`, { method: "POST", json: { listingId: id } }); } : undefined} />;
+    onCreated={mode.offer ? async (id) => { await api(`/offers/${mode.offer}/accept`, { method: "POST", json: { listingId: id } }); }
+      : mode.rental ? async (id) => { await api(`/rentals/${mode.rental}/listing`, { method: "POST", json: { listingId: id } }); } : undefined} />;
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
   const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
   const bidsOf = new Map<string, Bid[]>();
   bids.forEach((b) => { const on = bidsOf.get(b.listingId); if (on) on.push(b); else bidsOf.set(b.listingId, [b]); });
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
+  const seen = Object.values(interest?.listings ?? {}).reduce((t, i) => t + i.viewings, 0);
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
   // Bids wait for an answer, so their properties come first: the list starts short.
   const shown = listings.filter((l) =>
@@ -144,7 +160,9 @@ function Listings() {
       {error && <p className="err">{error}</p>}
       {owner && (!reach ? <Upgrade feature="REACH_OUT" fact={totalWaiting > 0 ? `${customersAr(totalWaiting)} ينتظرون عقار مثل اللي عندك` : undefined} />
         : <AutoListings />)}
-      {owner && reach && !advises && mostAsked > 0 && <Upgrade feature="PRICE_ADVICE" fact={`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />}
+      {owner && reach && !asksOwner && bids.length > 0 ? <Upgrade feature="OWNER_BIDS" />
+        : owner && reach && !advises && mostAsked > 0 ? <Upgrade feature="PRICE_ADVICE" fact={`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />
+          : owner && reach && !asksWhy && seen > 2 && <Upgrade feature="WHY_NOT" />}
       {reach && totalWaiting > 0 && (
         <div className="banner" role="status">
           <span><b>{customersAr(totalWaiting)}</b> ينتظرون عقار مثل اللي عندك</span>
@@ -173,6 +191,7 @@ function Listings() {
                     {advice[l.id]?.median != null && (advice[l.id].below ?? 0) > (advice[l.id].withBudget ?? 0) / 2 && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
                   <td>
                     {interest && l.status === "ACTIVE" && <InterestLine i={interest.listings[l.id]} quiet={quiet.has(l.id)} />}
+                    {why[l.id] && <Reasons w={why[l.id]} />}
                     {l.status === "ACTIVE" && waiting[l.id] > 0 && <Link href={`/listings/${l.id}/matches`}>{waiting[l.id] === 1 ? "عميل واحد ينتظر مثله" : `${customersAr(waiting[l.id])} ينتظرون مثله`}</Link>}
                   </td>
                   <td><span className="mono">{l.adLicense}</span><div className="small"><LicenseEnds on={l.licenseExpiry} /></div></td>
@@ -189,6 +208,12 @@ function Listings() {
       )}
     </>
   );
+}
+
+/** Why those who saw it did not go ahead: the reason most of them gave. */
+function Reasons({ w }: { w: WhyNot }) {
+  const [n, what] = ([[w.price, "السعر"], [w.place, "الموقع"], [w.home, "العقار نفسه"]] as [number, string][]).reduce((a, b) => (b[0] > a[0] ? b : a));
+  return <div className="small">{w.answers < 3 ? `ما ناسب ${customersAr(w.answers)}: ${what}` : <Status tone="warn">{`${n} من ${w.answers} عاينوه وما ناسبهم ${what}`}</Status>}</div>;
 }
 
 /** Shown when the price is over what most customers who asked for one like it can pay. */

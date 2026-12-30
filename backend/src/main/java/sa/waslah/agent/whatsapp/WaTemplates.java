@@ -36,6 +36,9 @@ public class WaTemplates {
 
     /** The buttons under a viewing's reminder. At most 20 letters each. */
     public static final String COMING = "جاي", ANOTHER_TIME = "أبي وقت ثاني";
+    /** Under the renewal question, a bid sent to the owner, and the question after a viewing. */
+    public static final String RENEW = "أبي أجدد", LEAVE = "ما أبي أجدد", AGREE = "موافق", DISAGREE = "مو موافق", MY_PRICE = "يناسبني سعر ثاني",
+            WHY_PRICE = "السعر", WHY_PLACE = "الموقع", WHY_HOME = "العقار نفسه";
 
     public enum Kind {
         HANDOFF("تنبيه المسوق", "hidaa_handoff_v1",
@@ -75,9 +78,17 @@ public class WaTemplates {
                 "أهلاً بك، اتصلت على {{1}} وما قدرنا نرد عليك. اكتب لنا هنا وش تحتاج ونخدمك مباشرة.",
                 List.of("مكتب الأفق العقاري")),
         /** To a tenant or an owner before a rent contract ends. */
-        RENEWAL("تجديد العقد", "hidaa_renewal_v1",
+        RENEWAL("تجديد العقد", "hidaa_renewal_v2",
                 "أهلاً {{1}}، عقد إيجار {{2}} ينتهي في {{3}}. هل ترغب في تجديده؟ رد على هذه الرسالة والمكتب يرتب معك.",
-                List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"));
+                List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"), "UTILITY", RENEW, LEAVE),
+        /** To a property's owner: a customer's bid, to accept, turn down or answer with a price. */
+        OWNER_BID("سومة للمالك", "hidaa_owner_bid_v1",
+                "أهلاً {{1}}، وصلت سومة على عقارك {{2}} بمبلغ {{3}}، والسوم الحالي {{4}}. اختر ردك، أو اكتب السعر اللي يناسبك.",
+                List.of("أبو فهد", "أرض زاوية في العارض", "1,900,000 ريال", "1,800,000 ريال"), "UTILITY", AGREE, DISAGREE, MY_PRICE),
+        /** To a customer who saw a property some days ago and went quiet. */
+        WHY_NOT("سبب التوقف بعد المعاينة", "hidaa_why_not_v1",
+                "أهلاً {{1}}، عاينت {{2}} وودنا نعرف رأيك. وش أكثر شيء ما ناسبك فيه؟",
+                List.of("أبو فهد", "فيلا درج داخلي"), "UTILITY", WHY_PRICE, WHY_PLACE, WHY_HOME);
 
         /** What the office calls it. */
         public final String label;
@@ -217,7 +228,7 @@ public class WaTemplates {
             case REMINDER -> props.agent().reminderTemplate();
             case FOLLOWUP -> props.agent().followUpTemplate();
             case REPORT -> report.template();
-            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL -> null; // only the office's own approved templates
+            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL, OWNER_BID, WHY_NOT -> null; // only the office's own approved templates
         };
         if (configured == null || configured.isBlank()) return Optional.empty();
         String lang = kind == Kind.REPORT ? report.templateLanguage() : props.agent().handoffTemplateLanguage();

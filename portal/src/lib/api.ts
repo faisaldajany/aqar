@@ -102,7 +102,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 
 /** What a plan adds (PlanLimits.Feature on the server). */
 export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
-  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS";
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT";
 
 export type Me = {
   /** What the office may use now; during the trial, everything. */
@@ -165,7 +165,13 @@ export function windowOpen(lastInboundAt: string | null): boolean {
 }
 
 /** A customer's bid (سومة) waiting for the office. */
-export type Bid = { id: string; listingId: string; conversationId: string; customer?: string | null; amount: number; at: string; reachesLimit: boolean };
+export type Bid = { id: string; listingId: string; conversationId: string; customer?: string | null; amount: number; at: string; reachesLimit: boolean;
+  /** What became of asking the owner: YES and NO settle it, so only the rest are seen here. */
+  hasOwner?: boolean; ownerAskedAt?: string | null; ownerAnswer?: "YES" | "NO" | "PRICE" | "ASKED_PRICE" | "OTHER" | null; ownerPrice?: number | null };
+/** Customers who saw a property and said why they did not go ahead. */
+export type WhyNot = { answers: number; price: number; place: number; home: number };
+/** The next ad of a home whose tenant is leaving. */
+export type NextTenant = { title: string; propertyType?: string | null; district?: string | null; price?: number | null; endsOn: string; waiting?: number | null };
 
 export type Listing = {
   id: string;
@@ -248,6 +254,7 @@ export type Offer = {
 export type Rental = {
   id: string; title: string; tenantName: string; tenantPhone: string; ownerName: string | null; ownerPhone: string | null; endsOn: string;
   annualRent: number | null; remindDays: number; tenantRemindedAt: string | null; ownerRemindedAt: string | null; lastError: string | null; ended: boolean;
+  tenantAnswer?: "RENEW" | "LEAVE" | null; advertised?: boolean;
 };
 export type RentalPage = { templateStatus: string | null; rentals: Rental[] };
 export type MissedCallState = { url: string | null; sentLast30Days: number; last: { sent: boolean; error: string | null; at: string } | null; templateStatus: string | null };
@@ -255,7 +262,7 @@ export type MissedCallState = { url: string | null; sentLast30Days: number; last
 export const localPhone = (p: string | null | undefined) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
 /** The property's owner and their weekly report. */
 export type ListingOwner = {
-  name: string | null; phone: string | null; weekly: boolean; preview: { text: string; empty: boolean } | null;
+  name: string | null; phone: string | null; weekly: boolean; bids?: boolean; reasons?: boolean; preview: { text: string; empty: boolean } | null;
   last: { status: "SENDING" | "SENT" | "FAILED"; error: string | null; at: string } | null; sent?: boolean;
 };
 export type FollowUpState = {

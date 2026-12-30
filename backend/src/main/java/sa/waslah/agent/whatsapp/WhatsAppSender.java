@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -108,7 +109,12 @@ public class WhatsAppSender {
 
     /** The template from the office's main number to someone who is not a customer in a chat: an owner, a tenant, the manager. */
     public Sent toPhone(String phone, WaTemplates.Kind kind, List<String> params) {
-        return fromMain(phone, kind, params, (from, wamid) -> { });
+        return toPhone(phone, kind, params, wamid -> { });
+    }
+
+    /** @param sentAs gets WhatsApp's id of the message, by which an answer to it is known */
+    public Sent toPhone(String phone, WaTemplates.Kind kind, List<String> params, Consumer<String> sentAs) {
+        return fromMain(phone, kind, params, (from, wamid) -> sentAs.accept(wamid));
     }
 
     /** The template to someone who never wrote to the office. The chat starts with it, so the office sees them even if they never answer. */

@@ -27,8 +27,10 @@ public class BookingJobs {
     private final BookingService service;
     private final OfficeAlerts alerts;
     private final WaslahProperties props;
+    private final WhyNot whyNot;
 
-    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props) {
+    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props, WhyNot whyNot) {
+        this.whyNot = whyNot;
         this.offices = offices;
         this.jdbc = jdbc;
         this.bookings = bookings;
@@ -39,7 +41,10 @@ public class BookingJobs {
 
     @Scheduled(fixedDelayString = "${waslah.booking.job-interval-ms:300000}", initialDelayString = "${waslah.booking.job-initial-delay-ms:60000}")
     public void tick() {
-        offices.each("Booking jobs", office -> runFor(office, Instant.now()));
+        offices.each("Booking jobs", office -> {
+            runFor(office, Instant.now());
+            whyNot.askDue();
+        });
     }
 
     /** Must run under the office's tenant. A suspended office sends nothing to its customers. */

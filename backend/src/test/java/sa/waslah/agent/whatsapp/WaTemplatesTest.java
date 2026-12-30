@@ -44,7 +44,7 @@ class WaTemplatesTest extends IntegrationTest {
         List<Map<String, Object>> rows = TenantContext.call(office, () -> templates.statuses());
         assertThat(rows).extracting(r -> r.get("kind"))
                 .containsExactlyInAnyOrder("HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT",
-                        "PRICE_DROP", "MISSED_CALL", "RENEWAL");
+                        "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT");
         assertThat(rows).allMatch(r -> "PENDING".equals(r.get("status")));
         assertThat(TenantContext.call(office, () -> templates.resolve(account, WaTemplates.Kind.REPORT))).isEmpty();
 

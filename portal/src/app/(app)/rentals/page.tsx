@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
-import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage, dateAr } from "@/lib/api";
+import { api, ApiError, customersAr, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type NextTenant, type Rental, type RentalPage, dateAr } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 
@@ -16,10 +17,12 @@ const left = (r: Rental) => {
 export default function RentalsPage() {
   const has = useHas("RENTALS");
   const [data, setData] = useState<RentalPage | null>(null);
+  const [next, setNext] = useState<Record<string, NextTenant>>({});
   const [form, setForm] = useState<Rental | "new" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   useEffect(() => { api<RentalPage>("/rentals").then(setData).catch(() => setError("تعذر تحميل العقود")); }, []);
+  useEffect(() => { api<Record<string, NextTenant>>("/rentals/next").then(setNext).catch(() => undefined); }, []);
 
   async function run(id: string, path: string, method: string, json?: unknown) {
     setBusy(id);
@@ -61,11 +64,14 @@ export default function RentalsPage() {
                   <td>{r.ownerPhone ? <>{r.ownerName ?? "المالك"}<div className="small muted"><bdi className="mono">{localPhone(r.ownerPhone)}</bdi></div></> : <span className="muted">{r.ownerName ?? "بدون"}</span>}</td>
                   <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status></td>
                   <td className="small">
+                    {r.tenantAnswer && <div><Status tone={r.tenantAnswer === "LEAVE" ? "warn" : "ok"}>{r.tenantAnswer === "RENEW" ? "المستأجر يبي يجدد" : r.advertised ? "المستأجر طالع، ونزل الإعلان" : "المستأجر طالع"}</Status></div>}
+                    {!!next[r.id]?.waiting && <div>{`${customersAr(next[r.id].waiting!)} يدورون مثله`}</div>}
                     {r.lastError ? <span style={{ color: "var(--bad)" }}>{r.lastError}</span>
                       : r.tenantRemindedAt ? `وصل المستأجر ${timeAgoAr(r.tenantRemindedAt)}${r.ownerRemindedAt ? " والمالك معه" : ""}` : <span className="muted">{daysUntil(r.endsOn) < 0 ? "انتهى قبل التذكير" : daysUntil(r.endsOn) <= r.remindDays ? "يوصلهم خلال ساعات، بين 10 الصباح و8 المساء" : `قبل النهاية بـ ${r.remindDays} يوم`}</span>}
                   </td>
                   <td><div className="rowbtns">
-                    <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}/renew`, "POST", {})}>تجدد سنة</button>
+                    {next[r.id] ? <Link className="btn primary" href={`/listings?rental=${r.id}`}>جهز الإعلان</Link>
+                      : <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}/renew`, "POST", {})}>تجدد سنة</button>}
                     {has && <button type="button" className="btn" onClick={() => setForm(r)}>تعديل</button>}
                     <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}`, "DELETE")}>انتهى</button>
                   </div></td>

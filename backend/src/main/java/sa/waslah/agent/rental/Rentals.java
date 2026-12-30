@@ -128,7 +128,7 @@ public class Rentals {
         out.put("templateStatus", templates.status(WaTemplates.Kind.RENEWAL));
         out.put("rentals", jdbc.sql("""
                         select id, title, tenant_name, tenant_phone, owner_name, owner_phone, ends_on, annual_rent, remind_days,
-                               tenant_reminded_at, owner_reminded_at, last_error, ended_at is not null
+                               tenant_reminded_at, owner_reminded_at, last_error, ended_at is not null, tenant_answer, next_listing_id is not null
                         from rentals where ended_at is null or ended_at > now() - interval '30 days'
                         order by (ended_at is not null), ends_on limit 1000""")
                 .query((rs, n) -> {
@@ -146,6 +146,8 @@ public class Rentals {
                     m.put("ownerRemindedAt", rs.getTimestamp(11) == null ? null : rs.getTimestamp(11).toInstant().toString());
                     m.put("lastError", rs.getString(12));
                     m.put("ended", rs.getBoolean(13));
+                    m.put("tenantAnswer", rs.getString(14));
+                    m.put("advertised", rs.getBoolean(15));
                     return m;
                 }).list());
         return out;
@@ -169,6 +171,8 @@ public class Rentals {
         int n = jdbc.sql("""
                         update rentals set
                             tenant_reminded_at = case when tenant_phone = :tp and ends_on = :ends then tenant_reminded_at end,
+                            tenant_answer = case when tenant_phone = :tp and ends_on = :ends then tenant_answer end,
+                            next_listing_id = case when tenant_phone = :tp and ends_on = :ends then next_listing_id end,
                             owner_reminded_at  = case when owner_phone = :op and ends_on = :ends then owner_reminded_at end,
                             title = :title, tenant_name = :tn, tenant_phone = :tp, owner_name = :on, owner_phone = :op, ends_on = :ends,
                             annual_rent = :rent, remind_days = :days, last_error = null
@@ -184,7 +188,9 @@ public class Rentals {
                 .orElseThrow(Rentals::none).toLocalDate();
         LocalDate to = r == null || r.endsOn() == null ? ends.plusYears(1) : r.endsOn();
         if (!to.isAfter(ends)) throw ApiException.badRequest("bad_date", "تاريخ النهاية الجديد يكون بعد " + DAY.format(ends));
-        jdbc.sql("update rentals set ends_on = ?, tenant_reminded_at = null, owner_reminded_at = null, last_error = null where id = ?")
+        jdbc.sql("""
+                        update rentals set ends_on = ?, tenant_reminded_at = null, owner_reminded_at = null, last_error = null,
+                               tenant_answer = null, tenant_answered_at = null, next_listing_id = null where id = ?""")
                 .params(Date.valueOf(to), id).update();
         return list();
     }

@@ -196,6 +196,7 @@ function build() {
   const buyers = people.filter((x, i) => i > 5 && x.purpose === "SALE" && x.stage !== "LOST" && x.stage !== "WON").slice(0, 2);
   const bids: Bid[] = [1_360_000, 1_300_000].map((amount, i) => ({
     id: `s${i + 1}`, listingId: "9", conversationId: buyers[i].conversationId, customer: buyers[i].name, amount, at: iso(now - (52 + i * 190) * MIN), reachesLimit: i === 0,
+    hasOwner: true, ownerAskedAt: i === 0 ? null : iso(now - 180 * MIN), ownerAnswer: i === 0 ? null : "PRICE", ownerPrice: i === 0 ? null : 1_375_000,
   }));
 
   const alerts: Alert[] = [
@@ -232,7 +233,7 @@ function build() {
     ] as Offer[],
     rentals: [
       { id: "r1", title: "شقة 12 في الياسمين", tenantName: "ماجد", tenantPhone: "966500000501", ownerName: "أبو فهد", ownerPhone: "966500000502", endsOn: riyadhDate(now + 41 * DAY), annualRent: 60_000, remindDays: 60,
-        tenantRemindedAt: iso(now - 19 * DAY), ownerRemindedAt: iso(now - 19 * DAY), lastError: null, ended: false },
+        tenantRemindedAt: iso(now - 19 * DAY), ownerRemindedAt: iso(now - 19 * DAY), lastError: null, ended: false, tenantAnswer: "LEAVE" },
       { id: "r2", title: "دور أرضي في حطين", tenantName: "هدى", tenantPhone: "966500000503", ownerName: null, ownerPhone: null, endsOn: riyadhDate(now + 73 * DAY), annualRent: 95_000, remindDays: 60,
         tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false },
       { id: "r3", title: "مكتب في العليا", tenantName: "شركة رواد", tenantPhone: "966500000504", ownerName: "أبو ريان", ownerPhone: "966500000505", endsOn: riyadhDate(now + 214 * DAY), annualRent: 120_000, remindDays: 90,
@@ -240,7 +241,7 @@ function build() {
     ] as Rental[],
     missedCalls: true, recap: true, officePercent: 2.5, shares: { m1: 40, m2: 40, m3: 35 } as Record<string, number | null>,
     edits: new Map<string, { marketerId: string | null; commission: number | null; share: number | null; paid: boolean }>(),
-    owners: new Map<string, { name: string | null; phone: string | null; weekly: boolean; last: ListingOwner["last"] }>([
+    owners: new Map<string, { name: string | null; phone: string | null; weekly: boolean; bids?: boolean; reasons?: boolean; last: ListingOwner["last"] }>([
       ["1", { name: "أبو سعد", phone: "966500000301", weekly: true, last: { status: "SENT", error: null, at: iso(now - ((new Date(now).getDay() || 7) * DAY)) } }],
     ]),
     logins: [
@@ -571,7 +572,7 @@ function raiseBid(id: string, amount: number): Listing {
 }
 const person = (id: string) => found(office().people.find((c) => c.conversationId === id));
 
-const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS"];
+const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["GET", /^\/me$/, (): Me => {
@@ -676,17 +677,19 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     if (c) { threadOf(c).push(m); c.lastMessageAt = m.createdAt; } else d.chat.push(m);
     return { price: l.price, told: true };
   }],
+  ["POST", /^\/bids\/([^/]+)\/ask-owner$/, ({ id }) => { Object.assign(found(office().bids.find((x) => x.id === id)), { ownerAskedAt: iso(Date.now()), ownerAnswer: null, ownerPrice: null }); }],
   ["POST", /^\/bids\/([^/]+)\/reject$/, ({ id }) => { const d = office(); d.bids = d.bids.filter((x) => x.id !== id); }],
   ["POST", /^\/listings\/([^/]+)\/bid$/, ({ id, b }) => ({ price: raiseBid(id, Number(b.amount)).price })],
   ["GET", /^\/listings\/price-drops$/, () => Object.fromEntries([...office().drops].map(([id, d]) => [id, { was: d.was, waiting: d.told ? 0 : 7 }]))],
   ["POST", /^\/listings\/([^/]+)\/price-drop\/send$/, ({ id }) => { found(office().drops.get(id)).told = true; return { sent: 7, failed: 0, error: null }; }],
   ["POST", /^\/listings\/([^/]+)\/link$/, () => ({ url: `${window.location.origin}/p/demo`, views: 184, clicks: 23, scans: 57 })],
-  ["GET", /^\/listings\/((?!interest$|matches$|price-)[^/]+)$/, ({ id }) => listing(id)],
+  ["GET", /^\/listings\/((?!interest$|matches$|why-not$|price-)[^/]+)$/, ({ id }) => listing(id)],
   ["GET", /^\/listings\/price-advice$/, () => Object.fromEntries(office().listings.filter((l) => l.status === "ACTIVE" && l.priceType !== "BID").flatMap((l) => {
     const b = office().people.filter((c) => c.propertyType === l.propertyType && c.districts === l.district && c.purpose === l.purpose).map((c) => c.budgetMax).sort((x, y) => x - y);
     return b.length < 5 ? [] : [[l.id, { asked: b.length + 2, withBudget: b.length, below: b.filter((x) => x < l.price).length, median: b[Math.floor(b.length / 2)] }]];
   }))],
   ["POST", /^\/listings\/([^/]+)\/owner\/link$/, () => ({ url: `${window.location.origin}/o/demo`, lastViewedAt: iso(Date.now() - 5 * HOUR) })],
+  ["GET", /^\/listings\/why-not$/, () => ({ "1": { answers: 8, price: 5, place: 2, home: 1 } })],
   ["GET", /^\/upgrade-signal$/, () => ({ kind: null })],
   ["GET", /^\/recap$/, () => recap()],
   ["PUT", /^\/recap$/, ({ b }) => { office().recap = b.enabled === true; return recap(); }],
@@ -707,10 +710,13 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     d.rentals.push({ ...(b as unknown as Rental), id: `r${++d.next}`, tenantRemindedAt: null, ownerRemindedAt: null, lastError: null, ended: false });
     return rentalPage();
   }],
+  ["GET", /^\/rentals\/next$/, () => Object.fromEntries(office().rentals.filter((x) => x.tenantAnswer === "LEAVE" && !x.advertised && !x.ended)
+    .map((x) => [x.id, { title: x.title, propertyType: "شقة", district: "الياسمين", price: x.annualRent, endsOn: x.endsOn, waiting: 4 }]))],
+  ["POST", /^\/rentals\/([^/]+)\/listing$/, ({ id }) => { found(office().rentals.find((x) => x.id === id)).advertised = true; }],
   ["PUT", /^\/rentals\/([^/]+)$/, ({ id, b }) => { Object.assign(found(office().rentals.find((x) => x.id === id)), b); return rentalPage(); }],
   ["POST", /^\/rentals\/([^/]+)\/renew$/, ({ id }) => {
     const x = found(office().rentals.find((y) => y.id === id));
-    Object.assign(x, { endsOn: `${Number(x.endsOn.slice(0, 4)) + 1}${x.endsOn.slice(4)}`, tenantRemindedAt: null, ownerRemindedAt: null });
+    Object.assign(x, { endsOn: `${Number(x.endsOn.slice(0, 4)) + 1}${x.endsOn.slice(4)}`, tenantRemindedAt: null, ownerRemindedAt: null, tenantAnswer: null, advertised: false });
     return rentalPage();
   }],
   ["DELETE", /^\/rentals\/([^/]+)$/, ({ id }) => { found(office().rentals.find((x) => x.id === id)).ended = true; return rentalPage(); }],
@@ -739,7 +745,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   }],
   ["GET", /^\/listings\/([^/]+)\/owner$/, ({ id }) => ownerOf(id)],
   ["PUT", /^\/listings\/([^/]+)\/owner$/, ({ id, b }) => {
-    office().owners.set(id, { name: str(b.name) || null, phone: (b.phone as string | null) ?? null, weekly: b.weekly === true, last: office().owners.get(id)?.last ?? null });
+    office().owners.set(id, { name: str(b.name) || null, phone: (b.phone as string | null) ?? null, weekly: b.weekly === true, bids: b.bids === true, reasons: b.reasons === true, last: office().owners.get(id)?.last ?? null });
     return ownerOf(id);
   }],
   ["POST", /^\/listings\/([^/]+)\/owner\/send$/, () => { throw notHere("إرسال التقرير للمالك"); }],
@@ -861,7 +867,7 @@ function ownerOf(id: string): ListingOwner {
 }
 
 function templates() {
-  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
+  return ["HANDOFF", "REMINDER", "FOLLOWUP", "REPORT", "NEW_LISTING", "CHECKIN", "OWNER_REPORT", "PRICE_DROP", "MISSED_CALL", "RENEWAL", "OWNER_BID", "WHY_NOT"].map((kind) => ({ kind, name: kind.toLowerCase(), status: "APPROVED", reason: null, updatedAt: iso(Date.now() - 30 * DAY) }));
 }
 
 /** The visitor's chat, without the reply still being "typed". */

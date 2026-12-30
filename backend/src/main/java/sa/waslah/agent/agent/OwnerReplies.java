@@ -4,22 +4,25 @@ import java.util.Optional;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.conversation.IncomingText;
+import sa.waslah.agent.listing.OwnerBids;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.report.OwnerReports;
 
-/** A property owner answering their weekly report is not a customer: the office gets the chat. */
+/** A property owner answering a bid or their weekly report is not a customer: the bid is settled, and the rest goes to the office. */
 @Component
 @Order(2)
 class OwnerReplies implements BeforeTheAgent {
 
     private final OwnerReports ownerReports;
+    private final OwnerBids bids;
     private final Handoffs handoffs;
     private final OfficeAlerts alerts;
     private final AgentVoice voice;
     private final AgentRuns runs;
 
-    OwnerReplies(OwnerReports ownerReports, Handoffs handoffs, OfficeAlerts alerts, AgentVoice voice, AgentRuns runs) {
+    OwnerReplies(OwnerReports ownerReports, OwnerBids bids, Handoffs handoffs, OfficeAlerts alerts, AgentVoice voice, AgentRuns runs) {
         this.ownerReports = ownerReports;
+        this.bids = bids;
         this.handoffs = handoffs;
         this.alerts = alerts;
         this.voice = voice;
@@ -28,6 +31,7 @@ class OwnerReplies implements BeforeTheAgent {
 
     @Override
     public boolean settles(Incoming in) {
+        if (!IncomingText.Text.asksToStop(in.message().body()) && aboutABid(in)) return true;
         Optional<String> property = ownerReports.answeredBy(in.chat.waId());
         if (property.isEmpty()) return false;
         if (IncomingText.Text.asksToStop(in.message().body())) {
@@ -38,6 +42,15 @@ class OwnerReplies implements BeforeTheAgent {
             alerts.raise(in.office(), "OWNER_REPLY", in.conversation(), "مالك العقار «" + property.get()
                     + "» رد على التقرير الأسبوعي. رد عليه من المحادثات", "owner-reply-" + in.event().messageId());
         }
+        runs.record(in, Outcome.OWNER_REPLY);
+        return true;
+    }
+
+    private boolean aboutABid(Incoming in) {
+        OwnerBids.Settled s = bids.settle(in.chat.waId(), in.message().body()).orElse(null);
+        if (s == null) return false;
+        voice.say(in.conversation(), s.reply());
+        if (s.toOffice() != null) handoffs.toOffice(in, s.toOffice() + in.said());
         runs.record(in, Outcome.OWNER_REPLY);
         return true;
     }

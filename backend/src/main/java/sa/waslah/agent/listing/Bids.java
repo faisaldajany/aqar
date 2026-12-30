@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +38,10 @@ public class Bids {
     public record Placed(Outcome outcome, PriceType type, BigDecimal current) {
     }
 
+    /** A customer made or changed this bid. */
+    record Received(UUID bid) {
+    }
+
     public record Amount(BigDecimal amount) {
     }
 
@@ -44,9 +49,12 @@ public class Bids {
     private final ListingStore listings;
     private final OfficeAlerts alerts;
     private final OutboundMessageService outbound;
+    private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    public Bids(JdbcClient jdbc, ListingStore listings, OfficeAlerts alerts, OutboundMessageService outbound, PlatformTransactionManager tm) {
+    public Bids(JdbcClient jdbc, ListingStore listings, OfficeAlerts alerts, OutboundMessageService outbound, ApplicationEventPublisher events,
+                PlatformTransactionManager tm) {
+        this.events = events;
         this.jdbc = jdbc;
         this.listings = listings;
         this.alerts = alerts;
@@ -86,6 +94,8 @@ public class Bids {
                         insert into listing_bids (office_id, listing_id, conversation_id, amount) values (?, ?, ?, ?)
                         on conflict (listing_id, conversation_id) where status = 'PENDING' do update set amount = excluded.amount, created_at = now()""")
                 .params(office, listing, conversation, amount).update();
+        jdbc.sql("select id from listing_bids where listing_id = ? and conversation_id = ? and status = 'PENDING'").params(listing, conversation)
+                .query(UUID.class).optional().ifPresent(id -> events.publishEvent(new Received(id)));
         boolean reached = l.limitPrice() != null && amount.compareTo(l.limitPrice()) >= 0;
         alerts.raise(office, "BID", listing, "سومة جديدة على «" + l.title() + "»: " + Money.riyals(amount) + " من " + customer
                 + (reached ? "، ووصلت الحد" : "، والسوم الحالي " + Money.riyals(l.price())), "bid-" + listing + "-" + conversation + "-" + amount.toBigInteger());
@@ -96,7 +106,7 @@ public class Bids {
     public List<Map<String, Object>> pending() {
         return jdbc.sql("""
                         select b.id, b.listing_id, b.conversation_id, coalesce(nullif(trim(d.customer_name), ''), nullif(trim(k.profile_name), '')), b.amount, b.created_at,
-                               l.limit_price is not null and b.amount >= l.limit_price
+                               l.limit_price is not null and b.amount >= l.limit_price, b.owner_asked_at, b.owner_answer, b.owner_price, l.owner_phone is not null
                         from listing_bids b join listings l on l.id = b.listing_id
                         join conversations c on c.id = b.conversation_id join contacts k on k.id = c.contact_id
                         left join leads d on d.conversation_id = b.conversation_id
@@ -110,6 +120,10 @@ public class Bids {
                     m.put("amount", rs.getBigDecimal(5));
                     m.put("at", rs.getTimestamp(6).toInstant().toString());
                     m.put("reachesLimit", rs.getBoolean(7));
+                    m.put("ownerAskedAt", rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant().toString());
+                    m.put("ownerAnswer", rs.getString(9));
+                    m.put("ownerPrice", rs.getBigDecimal(10));
+                    m.put("hasOwner", rs.getBoolean(11));
                     return m;
                 }).list();
     }

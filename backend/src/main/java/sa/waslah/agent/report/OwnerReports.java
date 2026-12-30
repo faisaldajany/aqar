@@ -180,15 +180,17 @@ public class OwnerReports implements IncomingText {
     // ---- The owner's box on a listing ----
 
     public Map<String, Object> owner(UUID listing) {
-        record Row(String name, String phone, boolean weekly, ListingStatus status) {
+        record Row(String name, String phone, boolean weekly, ListingStatus status, boolean bids, boolean reasons) {
         }
-        Row o = jdbc.sql("select owner_name, owner_phone, owner_weekly, status from listings where id = ?").param(listing)
-                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), ListingStatus.valueOf(rs.getString(4)))).optional()
+        Row o = jdbc.sql("select owner_name, owner_phone, owner_weekly, status, owner_bids, owner_reasons from listings where id = ?").param(listing)
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), ListingStatus.valueOf(rs.getString(4)), rs.getBoolean(5), rs.getBoolean(6))).optional()
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", o.name());
         out.put("phone", o.phone());
         out.put("weekly", o.weekly());
+        out.put("bids", o.bids());
+        out.put("reasons", o.reasons());
         out.put("preview", null);
         out.put("last", null);
         if (o.phone() != null) {
@@ -208,15 +210,21 @@ public class OwnerReports implements IncomingText {
         return out;
     }
 
-    public Map<String, Object> setOwner(UUID listing, String name, String phone, boolean weekly) {
-        String n = name == null || name.isBlank() ? null : name.trim();
-        String p = phone == null || phone.isBlank() ? null : phone.trim();
+    /** @param bids they agreed to get the bids on it, {@code reasons}: to see why customers did not go ahead, both with a phone only */
+    public record Owner(String name, String phone, boolean weekly, boolean bids, boolean reasons) {
+    }
+
+    public Map<String, Object> setOwner(UUID listing, Owner o) {
+        String n = Words.orNull(o.name());
+        String p = Words.orNull(o.phone());
         if (n != null && n.length() > 80) throw ApiException.badRequest("bad_name", "اسم المالك حتى 80 حرفا");
         if (p != null && !SaudiNumbers.isMobile(p)) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
-        if (weekly) plans.require(PlanLimits.Feature.OWNER_REPORTS);
-        if (weekly && p == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
-        int done = jdbc.sql("update listings set owner_name = ?, owner_phone = ?, owner_weekly = ? where id = ?")
-                .params(n, p, weekly, listing).update();
+        if (o.weekly()) plans.require(PlanLimits.Feature.OWNER_REPORTS);
+        if (o.bids()) plans.require(PlanLimits.Feature.OWNER_BIDS);
+        if (o.reasons()) plans.require(PlanLimits.Feature.WHY_NOT);
+        if ((o.weekly() || o.bids() || o.reasons()) && p == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
+        int done = jdbc.sql("update listings set owner_name = ?, owner_phone = ?, owner_weekly = ?, owner_bids = ?, owner_reasons = ? where id = ?")
+                .params(n, p, o.weekly(), o.bids(), o.reasons(), listing).update();
         if (done == 0) throw ApiException.notFound("no_listing", "العقار غير موجود");
         return owner(listing);
     }

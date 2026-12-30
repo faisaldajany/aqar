@@ -13,11 +13,12 @@ import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.listing.ListingStatus;
+import sa.waslah.agent.listing.WhyNotCounts;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
  * A property owner's private page: each of their properties with the office, how many customers saw it, and when its
- * viewings are. It never says who the customers are, what they offered or what they thought of it.
+ * viewings are. It never says who the customers are, what they offered or what one of them thought of it. Why several did not go ahead, counted, is there if the office shares it.
  */
 @Service
 public class OwnerPages {
@@ -27,12 +28,14 @@ public class OwnerPages {
 
     private final JdbcClient jdbc;
     private final OwnerReports reports;
+    private final WhyNotCounts reasons;
     private final PlanLimits plans;
     private final BillingProperties billing;
 
-    public OwnerPages(JdbcClient jdbc, OwnerReports reports, PlanLimits plans, BillingProperties billing) {
+    public OwnerPages(JdbcClient jdbc, OwnerReports reports, WhyNotCounts reasons, PlanLimits plans, BillingProperties billing) {
         this.jdbc = jdbc;
         this.reports = reports;
+        this.reasons = reasons;
         this.plans = plans;
         this.billing = billing;
     }
@@ -82,7 +85,7 @@ public class OwnerPages {
         out.put("name", jdbc.sql("select owner_name from listings where owner_phone = ? and owner_name is not null order by created_at limit 1")
                 .param(phone).query(String.class).optional().orElse(null));
         List<Map<String, Object>> list = jdbc.sql("""
-                        select id, title, district, purpose, price, status, created_at, license_expiry, price_type from listings
+                        select id, title, district, purpose, price, status, created_at, license_expiry, price_type, owner_reasons from listings
                         where owner_phone = ? and (status = 'ACTIVE' or (status = 'SOLD' and updated_at > now() - interval '60 days'))
                         order by (status = 'ACTIVE') desc, created_at""")
                 .param(phone).query((rs, n) -> {
@@ -96,12 +99,16 @@ public class OwnerPages {
                     m.put("sold", ListingStatus.valueOf(rs.getString(6)) == ListingStatus.SOLD);
                     m.put("since", rs.getTimestamp(7).toInstant().toString());
                     m.put("licenseExpiry", rs.getDate(8).toLocalDate().toString());
+                    m.put("reasons", rs.getBoolean(10));
                     m.put("id", id);
                     return m;
                 }).list();
         if (list.isEmpty()) throw gone();
+        Map<UUID, WhyNotCounts.Counts> whyNot = plans.has(PlanLimits.Feature.WHY_NOT) ? reasons.all() : Map.of();
         for (Map<String, Object> m : list) {
             UUID id = (UUID) m.remove("id");
+            WhyNotCounts.Counts why = whyNot.get(id);
+            m.put("whyNot", Boolean.TRUE.equals(m.remove("reasons")) && why != null && why.answers() >= WhyNotCounts.ENOUGH ? why : null);
             m.put("week", reports.counts(List.of(id), 7));
             m.put("month", reports.counts(List.of(id), 30));
             m.put("viewings", jdbc.sql("""

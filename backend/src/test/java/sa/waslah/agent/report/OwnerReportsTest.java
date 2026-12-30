@@ -82,10 +82,10 @@ class OwnerReportsTest extends IntegrationTest {
     @Test
     void oneReportPerOwnerPerWeekOverAllTheirProperties() throws Exception {
         UUID villa = listing("فيلا درج داخلي", "7100000001"), flat = listing("شقة", "7100000002");
-        assertThatThrownBy(() -> as(() -> reports.setOwner(villa, "أبو سعد", null, true))).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> as(() -> reports.setOwner(villa, "أبو سعد", "12", false))).isInstanceOf(ApiException.class);
-        as(() -> reports.setOwner(villa, "أبو سعد", OWNER, true));
-        as(() -> reports.setOwner(flat, "أبو سعد", OWNER, true));
+        assertThatThrownBy(() -> as(() -> reports.setOwner(villa, new OwnerReports.Owner("أبو سعد", null, true, false, false)))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> as(() -> reports.setOwner(villa, new OwnerReports.Owner("أبو سعد", "12", false, false, false)))).isInstanceOf(ApiException.class);
+        as(() -> reports.setOwner(villa, new OwnerReports.Owner("أبو سعد", OWNER, true, false, false)));
+        as(() -> reports.setOwner(flat, new OwnerReports.Owner("أبو سعد", OWNER, true, false, false)));
         LocalDate day = LocalDate.of(2027, 1, 3);
         assertThat(as(() -> reports.weekly(day))).as("nothing happened yet").isZero();
 

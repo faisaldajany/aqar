@@ -298,6 +298,15 @@ class AgentUnitTests {
         }
 
         @Test
+        void sayingItWasHandedOverNeedsTheHandover() {
+            for (String said : List.of("نعتذر لك، وحوّلت موضوعك للمسوّق وبيواصل معك فورا.", "حولنا طلبك للمسوّق.")) {
+                assertThat(ReplyGuard.correction(said, Set.of(), false)).as(said).isEqualTo(ReplyGuard.MUST_HANDOFF);
+                assertThat(ReplyGuard.correction(said, Set.of("handoff_to_marketer"), true)).as(said).isNull();
+            }
+            assertThat(ReplyGuard.correction("الفيلا محولة لمكتب من المالك", Set.of("search_listings"), false)).isNull();
+        }
+
+        @Test
         void aContractQuestionIsRaisedOnceAndTheOfficesOwnAnswerStands() {
             ScriptedLlmClient llm = new ScriptedLlmClient().thenText("إي، نوثقه في إيجار").thenText("إي، نوثق كل عقودنا في إيجار");
             AgentBrain.Outcome out = new AgentBrain(llm, JSON).respond("sys", List.of(new Llm.UserText("العقد يكون موثق في إيجار؟")), new FakeTools(), Set.of());

@@ -309,10 +309,10 @@ class AgentUnitTests {
         @Test
         void whoeverAsksForAPersonOrComplainsGetsOne() {
             for (String c : List.of("ابغى أكلم موظف", "حولني على المسوق", "عطني رقم المسوق", "رحت المعاينة أمس وما أحد فتح لي الباب، وش هالتعامل", "ما احد حضر الموعد", "I want to talk to a human")) {
-                assertThat(ReplyGuard.nudge(c, Set.of(), false, false)).as(c).isEqualTo(ReplyGuard.GIVE_PERSON);
+                assertThat(ReplyGuard.nudge(c, Set.of(), false, false, false)).as(c).isEqualTo(ReplyGuard.GIVE_PERSON);
             }
             for (String c : List.of("أبي أكلمكم عن شقة بحطين", "فيه أحد ساكن فيها؟", "ما أبي دور أول", "انت موظف ولا روبوت؟")) {
-                assertThat(ReplyGuard.nudge(c, Set.of("search_listings"), false, false)).as(c).isNull();
+                assertThat(ReplyGuard.nudge(c, Set.of("search_listings"), false, false, false)).as(c).isNull();
             }
         }
 
@@ -325,14 +325,17 @@ class AgentUnitTests {
         @Test
         void whatWasAskedForIsDone() {
             for (String c : List.of("عندكم محلات تجارية للإيجار؟", "ابي شقة إيجار بالملقا", "Do you have villas in Al Narjis?")) {
-                assertThat(ReplyGuard.nudge(c, Set.of(), false, false)).as(c).isEqualTo(ReplyGuard.SEARCH_FIRST);
-                assertThat(ReplyGuard.nudge(c, Set.of("search_listings"), false, false)).as(c).isNull();
+                assertThat(ReplyGuard.nudge(c, Set.of(), false, false, false)).as(c).isEqualTo(ReplyGuard.SEARCH_FIRST);
+                assertThat(ReplyGuard.nudge(c, Set.of("search_listings"), false, false, false)).as(c).isNull();
             }
-            for (String c : List.of("السلام عليكم", "عندي فيلا أبي أبيعها", "وش أوقات دوامكم؟", "فيه مواقف؟")) assertThat(ReplyGuard.nudge(c, Set.of(), false, false)).as(c).isNull();
-            assertThat(ReplyGuard.nudge("ابي أعاين شقة حطين مع المسوق", Set.of("search_listings"), false, true)).isEqualTo(ReplyGuard.GIVE_ITS_TIMES);
-            assertThat(ReplyGuard.nudge("ممكن أدفع إيجار الشقة على أربع دفعات؟", Set.of("search_listings"), false, false)).isEqualTo(ReplyGuard.ASK_OFFICE_TERMS);
-            assertThat(ReplyGuard.nudge("فيه ريحة غاز قوية بالمطبخ", Set.of(), true, false)).isEqualTo(ReplyGuard.MUST_REPORT);
-            assertThat(ReplyGuard.nudge("فيه ريحة غاز قوية بالمطبخ", Set.of(), false, false)).as("not a tenant").isNull();
+            for (String c : List.of("السلام عليكم", "عندي فيلا أبي أبيعها", "وش أوقات دوامكم؟", "فيه مواقف؟")) assertThat(ReplyGuard.nudge(c, Set.of(), false, false, false)).as(c).isNull();
+            assertThat(ReplyGuard.nudge("فيلا النرجس اللي بمليون و٩٥٠ كم مساحتها؟", Set.of(), false, false, true)).isEqualTo(ReplyGuard.SEARCH_FIRST);
+            assertThat(ReplyGuard.asksLimitOnly("كم حد المالك فيها؟")).isTrue();
+            assertThat(ReplyGuard.asksLimitOnly("وش حدود الحي؟")).isFalse();
+            assertThat(ReplyGuard.nudge("ابي أعاين شقة حطين مع المسوق", Set.of("search_listings"), false, true, false)).isEqualTo(ReplyGuard.GIVE_ITS_TIMES);
+            assertThat(ReplyGuard.nudge("ممكن أدفع إيجار الشقة على أربع دفعات؟", Set.of("search_listings"), false, false, false)).isEqualTo(ReplyGuard.ASK_OFFICE_TERMS);
+            assertThat(ReplyGuard.nudge("فيه ريحة غاز قوية بالمطبخ", Set.of(), true, false, false)).isEqualTo(ReplyGuard.MUST_REPORT);
+            assertThat(ReplyGuard.nudge("فيه ريحة غاز قوية بالمطبخ", Set.of(), false, false, false)).as("not a tenant").isNull();
             assertThat(ReplyGuard.correction("سجّلت البلاغ للمكتب", Set.of(), false)).isEqualTo(ReplyGuard.MUST_REPORT);
             assertThat(ReplyGuard.correction("أبشر، بحولك على المسوّق عشان يفيدك، هل تفضل واتساب أو اتصال؟", Set.of("search_listings"), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
         }
@@ -343,11 +346,11 @@ class AgentUnitTests {
             AgentBrain.Outcome out = new AgentBrain(llm, JSON).respond("sys", List.of(new Llm.UserText("العقد يكون موثق في إيجار؟")), new FakeTools(), Set.of());
             assertThat(out.reply()).isEqualTo("إي، نوثق كل عقودنا في إيجار");
             assertThat(llm.requests()).hasSize(2);
-            assertThat(ReplyGuard.nudge("كم العربون؟", Set.of(), false, false)).isEqualTo(ReplyGuard.ASK_OFFICE);
-            assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings"), false, false)).isEqualTo(ReplyGuard.GIVE_TIMES);
-            assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings", "get_viewing_slots"), false, false)).isNull();
-            assertThat(ReplyGuard.nudge("ابي أعاين فيلا الدوبلكس بالنرجس مع المسوق", Set.of(), false, false)).as("not searched yet").isEqualTo(ReplyGuard.GIVE_TIMES);
-            assertThat(ReplyGuard.nudge("أبي شقة للإيجار بحطين", Set.of("search_listings"), false, false)).isNull();
+            assertThat(ReplyGuard.nudge("كم العربون؟", Set.of(), false, false, false)).isEqualTo(ReplyGuard.ASK_OFFICE);
+            assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings"), false, false, false)).isEqualTo(ReplyGuard.GIVE_TIMES);
+            assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings", "get_viewing_slots"), false, false, false)).isNull();
+            assertThat(ReplyGuard.nudge("ابي أعاين فيلا الدوبلكس بالنرجس مع المسوق", Set.of(), false, false, false)).as("not searched yet").isEqualTo(ReplyGuard.GIVE_TIMES);
+            assertThat(ReplyGuard.nudge("أبي شقة للإيجار بحطين", Set.of("search_listings"), false, false, false)).isNull();
         }
 
         @Test

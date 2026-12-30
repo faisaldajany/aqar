@@ -72,7 +72,8 @@ public class AgentBrain {
                     turns.add(new Llm.ModelRaw(r.raw()));
                     List<Llm.ToolResult> results = new ArrayList<>();
                     for (Llm.ToolCall c : r.toolCalls()) {
-                        JsonNode result = needless(c.name(), asked, calls) ? AgentTool.error(ReplyGuard.SAY_ESTIMATE) : tools.call(c.name(), c.args());
+                        String needless = needless(c.name(), asked, calls);
+                        JsonNode result = needless != null ? AgentTool.error(needless) : tools.call(c.name(), c.args());
                         calls.add(new ToolCallLog(c.name(), c.args(), result));
                         results.add(new Llm.ToolResult(c.name(), result));
                     }
@@ -92,7 +93,7 @@ public class AgentBrain {
                 if (correction == null) correction = ReplyGuard.instalment(r.text(), calledNames(calls), !tools.off().contains(AgentTools.INSTALLMENT));
                 // Asked once: the model may have a reason, such as an answer the office wrote.
                 if (correction == null && !nudged && !tools.handedOff()) {
-                    correction = ReplyGuard.nudge(asked, calledNames(calls), !tools.off().contains(AgentTools.MAINTENANCE), oneFound(calls));
+                    correction = ReplyGuard.nudge(asked, calledNames(calls), !tools.off().contains(AgentTools.MAINTENANCE), oneFound(calls), priorLicenses.isEmpty());
                     nudged = correction != null;
                 }
                 Set<String> allowed = new HashSet<>(priorLicenses);
@@ -131,10 +132,12 @@ public class AgentBrain {
         return reply.strip() + "\n" + estimate.path(arabic ? "notice" : "notice_en").asText();
     }
 
-    /** A handover on top of the estimate the customer asked for: they would wait for a person to say what is already worked out. */
-    private static boolean needless(String tool, String asked, List<ToolCallLog> calls) {
-        return AgentTools.HANDOFF.equals(tool) && ReplyGuard.asksInstalmentOnly(asked)
-                && calls.stream().anyMatch(c -> AgentTools.INSTALLMENT.equals(c.name()) && c.result().hasNonNull("monthly_sar"));
+    /** Why a handover is refused: what the customer asked is already known, and they would wait for a person to say it. Null when it is not. */
+    private static String needless(String tool, String asked, List<ToolCallLog> calls) {
+        if (!AgentTools.HANDOFF.equals(tool)) return null;
+        if (ReplyGuard.asksLimitOnly(asked)) return ReplyGuard.SAY_LIMIT;
+        boolean worked = calls.stream().anyMatch(c -> AgentTools.INSTALLMENT.equals(c.name()) && c.result().hasNonNull("monthly_sar"));
+        return worked && ReplyGuard.asksInstalmentOnly(asked) ? ReplyGuard.SAY_ESTIMATE : null;
     }
 
     /** The last search left no doubt about which property it is. */

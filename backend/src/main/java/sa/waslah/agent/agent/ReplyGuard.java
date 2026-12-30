@@ -214,6 +214,15 @@ public final class ReplyGuard {
         return HOW_MUCH_A_MONTH.matcher(c).find() && !BANK_DECIDES.matcher(c).find() && !WANTS_PERSON.matcher(c).find() && !COMPLAINS.matcher(c).find();
     }
 
+    private static final Pattern ASKS_LIMIT = Pattern.compile("(كم|وش|ما هو)\\s+(هو\\s+)?(ال)?حد(ها|ه)?($|[\\s؟?])");
+    static final String SAY_LIMIT = "لا تحوّل العميل: إذا كان price_type للعقار FINAL فالحد هو سعره فقله. وإذا كان BID فقل إن المالك ما أعلن حدا، واذكر السوم الحالي واسأله كم يسومها.";
+
+    /** «كم الحد؟» is answered from the listing; the office has nothing to add. */
+    static boolean asksLimitOnly(String customer) {
+        String c = withoutMarks(customer);
+        return ASKS_LIMIT.matcher(c).find() && !WANTS_PERSON.matcher(c).find() && !COMPLAINS.matcher(c).find();
+    }
+
     private static final Pattern WANTS_VIEWING = Pattern.compile("([أا]عاين|معاين[ةه]|[أا]شوف(ها|ه)?)[^\\n]{0,40}(مع (ال)?مسو+ق|لحالي|بنفسي|ذاتي)");
     /** Asking for a person, or telling how a viewing went wrong. «أبي أكلمكم عن شقة» is neither. */
     private static final Pattern WANTS_PERSON = Pattern.compile("([أا]كلم|[أا]تكلم مع|[أا]تواصل مع|حولني|حولوني|وصلني|كلموني)[^\\n]{0,12}(موظف|شخص|[إا]نسان|بشر|[أا]حد|مسو+ق|مدير|مسؤول|مسئول)"
@@ -228,6 +237,8 @@ public final class ReplyGuard {
     static final String GIVE_ITS_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة والبحث رجع عقارا واحدا يناسبه. استدعِ get_viewing_slots بمعرّفه الآن واعرض عليه المواعيد، ولا تسأله أي عقار يقصد.";
     /** «عندكم محلات للإيجار؟»: a kind of property is enough to search with. */
     private static final Pattern SEEKS = Pattern.compile("(عندكم|عندك|فيه|[أا]بي|[أا]بغ[ىي]|[أا]دور|[أا]بحث|[أا]حتاج|do you have|looking for)[^\\n؟?]{0,25}(فيل|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|[أا]راضي|دور |[أا]دوار|دوبلكس|عمار|عماير|محل|مكتب |مستودع|استراح|villa|apartment|shop)", Pattern.CASE_INSENSITIVE);
+    /** «فيلا النرجس اللي بمليون كم مساحتها؟», before any property was shown: it can only be answered from a search. */
+    private static final Pattern NAMES_ONE = Pattern.compile("(فيل[اتة]|فلل|فل[ةه]|شق[ةه]|شقق|[أا]رض|دوبلكس|عمار[ةه]).{0,40}(كم|وش|وين|متاح|موجود|باقي|للبيع|لل[إا]يجار)");
     static final String SEARCH_FIRST = "تنبيه داخلي لا يراه العميل: العميل ذكر نوع العقار ولم تبحث. استدعِ search_listings الآن بما ذكره فقط ثم أعد كتابة ردك من النتيجة، واسأله عن الناقص بعدها.";
     /** Paying the rent in parts is the owner's to agree to. */
     private static final Pattern INSTALMENTS_OF_RENT = Pattern.compile("(على|ب|ادفع|أدفع|كم|عدد)\\s*((ال)?دفعات|دفعتين|(ثلاث|[أا]ربع|ست|\\d+) دفعات)");
@@ -238,7 +249,7 @@ public final class ReplyGuard {
     private static final Pattern REPORT_CLAIM = Pattern.compile("(سجلت|سجلنا|رفعت|رفعنا|وصلت|وصلنا|وصل|[أا]رسلت|تم (تسجيل|رفع|[إا]رسال))\\s+(لك\\s+)?(ال)?بلاغ");
 
     /** Said to the model once when it passed over what the customer asked for; it may still answer as it did. */
-    static String nudge(String customer, Set<String> toolsCalled, boolean tenant, boolean oneFound) {
+    static String nudge(String customer, Set<String> toolsCalled, boolean tenant, boolean oneFound, boolean nothingShown) {
         if (customer == null) return null;
         String c = withoutMarks(customer);
         if (tenant && !toolsCalled.contains(AgentTools.MAINTENANCE) && BROKEN.matcher(c).find()) return MUST_REPORT;
@@ -248,7 +259,7 @@ public final class ReplyGuard {
         boolean searched = toolsCalled.contains(AgentTools.SEARCH);
         if (!gaveTimes && WANTS_VIEWING.matcher(c).find() && (searched || PROPERTY.matcher(c).find())) return searched && oneFound ? GIVE_ITS_TIMES : GIVE_TIMES;
         if (INSTALMENTS_OF_RENT.matcher(c).find()) return ASK_OFFICE_TERMS;
-        return !searched && !toolsCalled.contains(AgentTools.OFFER) && !OFFERS_OWN.matcher(c).find() && SEEKS.matcher(c).find() ? SEARCH_FIRST : null;
+        return !searched && !toolsCalled.contains(AgentTools.OFFER) && !OFFERS_OWN.matcher(c).find() && (SEEKS.matcher(c).find() || nothingShown && NAMES_ONE.matcher(c).find()) ? SEARCH_FIRST : null;
     }
 
     private static String withoutMarks(String s) {

@@ -10,7 +10,7 @@ A package uses only the ones below it.
 |---|---|
 | 9 | `affiliate` marketers who bring offices |
 | 8 | `admin` the Hidaa team's console |
-| 7 | `agent` the AI agent, `insights` numbers, `settings` the office's own, `ops, partners` scheduled jobs |
+| 7 | `agent` the AI agent, `insights` numbers, `settings` the office's own, `ops` scheduled jobs, `partners` offices working together |
 | 6 | `customers` who they are and writing to them, `booking`, `report` |
 | 5 | `listing`, `rental`, `calls`, `support`, `dev` |
 | 4 | `whatsapp`, `auth` |
@@ -22,6 +22,7 @@ When a lower package has to tell a higher one something, the lower one declares 
 
 - `billing.Referrals`: an invoice was paid or refunded. `affiliate` works out the marketer's share.
 - `conversation.IncomingText`: a customer wrote. `booking` reads a rating in it, `customers` and `report` read «إيقاف».
+- `conversation.Staff`: whose number is the office's own. `listing` answers from the marketers with the assistant.
 
 To react to a new message, write a component that implements `IncomingText`. Nothing else changes.
 

@@ -1,0 +1,14 @@
+# One image, keeping the layers of the build before it, so libraries are downloaded again only when they change.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - >-
+        docker buildx create --use --driver docker-container &&
+        docker buildx build --push -t "$_IMAGE"
+        --cache-from "type=registry,ref=$_CACHE"
+        --cache-to "type=registry,ref=$_CACHE,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true" .
+substitutions:
+  _IMAGE: ""
+  _CACHE: ""

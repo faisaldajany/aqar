@@ -1,0 +1,7 @@
+# Not sent to Cloud Build: the image makes its own.
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*

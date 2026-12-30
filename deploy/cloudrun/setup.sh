@@ -2,6 +2,7 @@
 # Hidaa on Google Cloud, scale to zero: Cloud Run (API + portal) + Cloud SQL + HTTPS load balancer + Cloud Scheduler.
 # Run in Google Cloud Shell from the repo root:  bash deploy/cloudrun/setup.sh
 # Safe to re-run: existing resources are kept, images are rebuilt and redeployed.
+# For a new version of the code only, release.sh does less and is quicker.
 # Full walkthrough: docs/deploy-cloud-run.md
 set -euo pipefail
 
@@ -30,18 +31,8 @@ if [ "$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEn
   exit 1
 fi
 # Re-running with another region would build a second copy of everything there, so follow the existing services.
-EXISTING_REGION="$(gcloud run services list --project "$PROJECT_ID" --format=json 2>/dev/null | python3 -c '
-import json, sys
-try:
-    items = json.load(sys.stdin)
-except Exception:
-    items = []
-for s in items:
-    m = s.get("metadata", {})
-    if m.get("name") == "hidaa-api":
-        print(m.get("labels", {}).get("cloud.googleapis.com/location", ""))
-        break
-' 2>/dev/null || true)"
+. deploy/cloudrun/images.sh
+EXISTING_REGION="$(service_region)"
 if [ -n "$EXISTING_REGION" ]; then
   if [ -n "$REGION_ASKED" ] && [ "$REGION_ASKED" != "$EXISTING_REGION" ]; then
     echo "$API already runs in $EXISTING_REGION, but REGION=$REGION_ASKED was given."
@@ -59,9 +50,6 @@ IMG="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO"
 SA_EMAIL="$SA@$PROJECT_ID.iam.gserviceaccount.com"
 
 step() { printf '\n== %s\n' "$*"; }
-# Whether a resource exists. Checked twice: a check that fails for a passing reason (a network blip in Cloud Shell)
-# would otherwise send the script on to create it, and stop with "already exists".
-exists() { "$@" >/dev/null 2>&1 || { sleep 3; "$@" >/dev/null 2>&1; }; }
 rand() { openssl rand -hex "${1:-24}"; }
 
 step "1/9 APIs"
@@ -114,29 +102,7 @@ JDBC="jdbc:postgresql:///waslah?cloudSqlInstance=$CONN&socketFactory=com.google.
 step "5/9 Build images (Cloud Build; a part that did not change is not built again)"
 exists gcloud artifacts repositories describe "$REPO" --location="$REGION" || \
   gcloud artifacts repositories create "$REPO" --repository-format=docker --location="$REGION"
-# An image is named after the content of its folder, so the same content is the same image. Uncommitted changes always build.
-tag_of() {
-  local tree
-  if tree="$(git rev-parse "HEAD:$1" 2>/dev/null)" && [ -z "$(git status --porcelain -- "$1" ':!*.tsbuildinfo')" ]; then
-    echo "${tree:0:12}"
-  else
-    date +%s
-  fi
-}
-build() { # folder, image
-  if exists gcloud artifacts docker images describe "$2"; then echo "$1: unchanged, using the image already built"; return; fi
-  echo "$1: building"
-  if gcloud builds submit "$1" --tag "$2" >"$LOGS/$1.log" 2>&1; then echo "$1: built"; else echo "$1: FAILED"; tail -40 "$LOGS/$1.log"; return 1; fi
-}
-API_IMG="$IMG/api:$(tag_of backend)"
-PORTAL_IMG="$IMG/portal:$(tag_of portal)"
-LOGS="$(mktemp -d)"
-build backend "$API_IMG" & api_build=$!
-build portal "$PORTAL_IMG" & portal_build=$!
-failed=0
-wait "$api_build" || failed=1
-wait "$portal_build" || failed=1
-[ "$failed" = 0 ] || { echo "Nothing was deployed."; exit 1; }
+build_images
 
 step "6/9 Deploy API and portal (min instances 0 = scale to zero)"
 # CPU stays allocated while an instance is up so agent replies finish after the webhook is acknowledged;

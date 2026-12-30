@@ -45,6 +45,8 @@ public class ConversationStore {
     /** Far-future pause used when an office takes over a conversation from the portal. */
     /** WhatsApp id of the office's own test chat ("جرّب الوكيل"): replies are stored, never sent to WhatsApp. */
     public static final String SANDBOX = "sandbox";
+    /** After "conversations c": only real customers who wrote, not the office's try-out, its marketers or its imported list. */
+    public static final String CUSTOMERS = " join contacts k on k.id = c.contact_id and k.wa_id <> '" + SANDBOX + "' and c.origin = 'CHAT' ";
 
     public static final Instant TAKEN_OVER = Instant.parse("2999-01-01T00:00:00Z");
 
@@ -105,14 +107,20 @@ public class ConversationStore {
     }
 
     /** Inserts a message; returns empty when this wa_message_id was already stored (webhook retry). */
+    /** WhatsApp dates messages to the second: those of the same second keep the order they came in. */
     public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId,
                                         Sender sender, String type, String body, String mediaId, String status, Instant at) {
         return jdbc.sql("""
                 insert into messages (office_id, conversation_id, wa_message_id, direction, sender, type, body, media_id, status, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                values (:office, :conversation, :wa, :direction, :sender, :type, :body, :media, :status, coalesce((
+                    select max(m.created_at) + interval '1 millisecond' from messages m
+                    where m.conversation_id = :conversation and m.direction = 'IN' and :direction = 'IN'
+                      and m.created_at >= cast(:at as timestamptz) and m.created_at < cast(:at as timestamptz) + interval '1 second'), cast(:at as timestamptz)))
                 on conflict (office_id, wa_message_id) do nothing
                 returning id""")
-                .params(officeId, conversationId, waMessageId, sender.direction(), sender.name(), type, body, mediaId, status, Timestamp.from(at))
+                .param("office", officeId).param("conversation", conversationId).param("wa", waMessageId).param("direction", sender.direction())
+                .param("sender", sender.name()).param("type", type).param("body", body).param("media", mediaId).param("status", status)
+                .param("at", Timestamp.from(at))
                 .query(UUID.class).optional();
     }
 
@@ -155,7 +163,17 @@ public class ConversationStore {
                 .optional();
     }
 
+    /** Newest first, without the marketers' chats and the imported customers nobody has written to. */
     public List<Map<String, Object>> list(int limit) {
+        return rows("c.origin = 'CHAT' or (c.origin = 'IMPORT' and c.last_message_at is not null)", null, limit);
+    }
+
+    /** One chat as in the list, however old it is and whether or not anything was said in it. */
+    public Optional<Map<String, Object>> one(UUID id) {
+        return rows("c.id = :id and c.origin <> 'STAFF'", id, 1).stream().findFirst();
+    }
+
+    private List<Map<String, Object>> rows(String which, UUID id, int limit) {
         return jdbc.sql("""
                 select c.id, k.wa_id, k.profile_name, c.last_message_at, c.last_inbound_at, c.agent_paused_until,
                        (select m.body from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_body,
@@ -163,10 +181,10 @@ public class ConversationStore {
                        a.id as number_id, coalesce(a.label, a.display_phone) as number_label
                 from conversations c join contacts k on k.id = c.contact_id
                 left join wa_accounts a on a.id = c.wa_account_id
-                where c.origin = 'CHAT' or (c.origin = 'IMPORT' and c.last_message_at is not null)
+                where %s
                 order by c.last_message_at desc nulls last
-                limit ?""")
-                .param(limit)
+                limit :limit""".formatted(which))
+                .param("id", id).param("limit", limit)
                 .query((rs, n) -> {
                     Instant paused = toInstant(rs.getTimestamp("agent_paused_until"));
                     Map<String, Object> m = new LinkedHashMap<>();

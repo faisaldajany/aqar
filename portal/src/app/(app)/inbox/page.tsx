@@ -18,6 +18,7 @@ function Inbox() {
   const [q, setQ] = useState("");
   const [number, setNumber] = useState("");
   const [list, setList] = useState<Conversation[]>([]);
+  const [older, setOlder] = useState<Conversation | null>(null); // opened from a link, not among the latest
   const [active, setActive] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
@@ -27,7 +28,9 @@ function Inbox() {
   const loadList = useCallback(async () => {
     const l = await api<Conversation[]>("/conversations");
     setList(l);
-    setActive((a) => a ?? params.get("c") ?? l[0]?.id ?? null);
+    const linked = params.get("c");
+    if (linked && !l.some((c) => c.id === linked)) setOlder(await api<Conversation>(`/conversations/${linked}`).catch(() => null));
+    setActive((a) => a ?? linked ?? l[0]?.id ?? null);
   }, [params]);
 
   const loadThread = useCallback(async (id: string) => {
@@ -49,7 +52,7 @@ function Inbox() {
 
   useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length]);
 
-  const conv = list.find((c) => c.id === active);
+  const conv = list.find((c) => c.id === active) ?? (older?.id === active ? older : undefined);
   const needle = q.trim();
   const numbers = [...new Map(list.filter((c) => c.numberId).map((c) => [c.numberId!, c.numberLabel ?? "واتساب"]))];
   const mine = number ? list.filter((c) => c.numberId === number) : list;
@@ -107,6 +110,7 @@ function Inbox() {
                 <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تول المحادثة" : "أعدها للوكيل"}</button>
               </div>
               <div className="msgs">
+                {messages.length === 0 && <p className="small muted">لا رسائل مع هذا العميل</p>}
                 {messages.map((m) => (
                   <div key={m.id} className={`msg m-${m.sender}`}>
                     <span className="who">{WHO[m.sender]}</span>

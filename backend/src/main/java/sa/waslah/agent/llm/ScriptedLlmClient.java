@@ -73,6 +73,7 @@ public class ScriptedLlmClient implements Llm.Client {
 
     public synchronized void reset() {
         transcripts.clear();
+        meanwhile = null;
         queue.clear();
         seen.clear();
         extractions.clear();
@@ -82,8 +83,19 @@ public class ScriptedLlmClient implements Llm.Client {
         return List.copyOf(seen);
     }
 
+    private Runnable meanwhile;
+
+    /** Something that happens once, while the model is writing its next answer. */
+    public synchronized ScriptedLlmClient whileWriting(Runnable what) {
+        meanwhile = what;
+        return this;
+    }
+
     @Override
     public synchronized Llm.Response generate(Llm.Request request) {
+        Runnable now = meanwhile;
+        meanwhile = null;
+        if (now != null) now.run();
         seen.add(request);
         Llm.Response next = queue.poll();
         if (next != null) {

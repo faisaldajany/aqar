@@ -38,6 +38,12 @@ public class ConversationController {
         return store.list(Math.min(Math.max(limit, 1), 200));
     }
 
+    /** For a link to a chat that is not among the latest. */
+    @GetMapping("/{id}")
+    Map<String, Object> one(@PathVariable UUID id) {
+        return store.one(id).orElseThrow(() -> ApiException.notFound("no_conversation", "المحادثة غير موجودة."));
+    }
+
     @GetMapping("/{id}/messages")
     List<Map<String, Object>> messages(@PathVariable UUID id, @RequestParam(defaultValue = "200") int limit) {
         requireExists(id);

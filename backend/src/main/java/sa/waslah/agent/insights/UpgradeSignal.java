@@ -5,6 +5,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.customers.NewListings;
 import sa.waslah.agent.customers.PriceDrops;
 
@@ -46,8 +47,7 @@ public class UpgradeSignal {
 
     /** Customers handed to the office in the last 7 days who waited over an hour for a person. */
     int slowThisWeek() {
-        return jdbc.sql("""
-                        select count(distinct h.conversation_id) from handoffs h
+        return jdbc.sql("select count(distinct h.conversation_id) from handoffs h join conversations c on c.id = h.conversation_id" + ConversationStore.CUSTOMERS + """
                         where h.created_at > now() - interval '7 days' and h.created_at < now() - interval '1 hour'
                           and (h.claimed_at is null or h.claimed_at > h.created_at + interval '1 hour')
                           and not exists (select 1 from messages m where m.conversation_id = h.conversation_id and m.sender = 'HUMAN'

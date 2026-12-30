@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -69,12 +70,29 @@ class AgentUnitTests {
 
         @Test
         void inventedLicenseFallsBackAndHandsOffOnce() {
-            ScriptedLlmClient llm = new ScriptedLlmClient().thenText("ترخيص ٧٢٠٠٠٠٠٠٠١");
+            ScriptedLlmClient llm = new ScriptedLlmClient().thenText("ترخيص ٧٢٠٠٠٠٠٠٠١").thenText("ترخيص ٧٢٠٠٠٠٠٠٠١").thenText("ترخيص ٧٢٠٠٠٠٠٠٠١");
             FakeTools tools = new FakeTools();
             AgentBrain.Outcome out = new AgentBrain(llm, JSON).respond("sys", List.of(new Llm.UserText("x")), tools, Set.of());
             assertThat(out.fallback()).isTrue();
             assertThat(out.failure()).startsWith("guard:unknown_license");
             assertThat(tools.called).containsExactly("handoff_to_marketer");
+        }
+
+        @Test
+        void inventedLicenseIsPutRightBySearching() {
+            ScriptedLlmClient llm = new ScriptedLlmClient().thenText("شقة ترخيص 7200395123")
+                    .thenCall("search_listings", "{}").thenText("فيلا ترخيص 7200418836");
+            FakeTools tools = new FakeTools();
+            AgentBrain.Outcome out = new AgentBrain(llm, JSON).respond("sys", List.of(new Llm.UserText("شقة إيجار")), tools, Set.of());
+            assertThat(out.fallback()).isFalse();
+            assertThat(out.reply()).contains("7200418836");
+            assertThat(tools.called).containsExactly("search_listings");
+        }
+
+        @Test
+        void aReplyTooLongIsWrittenAgainShorter() {
+            ScriptedLlmClient llm = new ScriptedLlmClient().thenText("هلا ".repeat(400)).thenText("هلا بك");
+            assertThat(new AgentBrain(llm, JSON).respond("sys", List.of(new Llm.UserText("x")), new FakeTools(), Set.of()).reply()).isEqualTo("هلا بك");
         }
 
         @Test
@@ -126,7 +144,17 @@ class AgentUnitTests {
         }
 
         @Test
+        void anOwnersPropertyIsNotClaimedWithoutBeingRecorded() {
+            assertThat(ReplyGuard.correction("تم، سجّلت عرض أرضك بالعارض", Set.of(), false)).isEqualTo(ReplyGuard.MUST_OFFER);
+            assertThat(ReplyGuard.correction("سجلت بيانات فيلتك، كم مساحتها؟", Set.of(), false)).isEqualTo(ReplyGuard.MUST_OFFER);
+            assertThat(ReplyGuard.correction("سجلت عرض أرضك", Set.of(AgentTools.OFFER), false)).isNull();
+            assertThat(ReplyGuard.correction("كم مساحة أرضك؟", Set.of(), false)).isNull();
+        }
+
+        @Test
         void correctsHandoffPromisesButNotOffers() {
+            assertThat(ReplyGuard.correction("أبشر، بيعطيك المسؤول خبر ويراجع معك طلبك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
+            assertThat(ReplyGuard.correction("بالنسبة للعقد بيححولك المسوّق المختص. دقيقة ويخدمك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("سأقوم بتحويلك فوراً للمسوّق.", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), false)).isEqualTo(ReplyGuard.OFFER_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), true)).isNull();
@@ -213,6 +241,19 @@ class AgentUnitTests {
             assertThat(((Llm.UserText) t.get(0)).text()).isEqualTo("السلام\nعندكم فلل؟");
             assertThat(((Llm.ModelText) t.get(1)).text()).contains("[رد من المسوّق]");
             assertThat(((Llm.UserText) t.get(2)).text()).isEqualTo("[رسالة صوتية]");
+        }
+
+        @Test
+        void whatIsWrittenDuringAReplyIsStillWaiting() {
+            Instant t = Instant.parse("2026-12-30T10:00:00Z");
+            ChatHistory.Msg first = msg("CUSTOMER", "text", "أبي فيلا"), second = msg("CUSTOMER", "text", "وبالنرجس"), reply = msg("AGENT", "text", "هلا بك");
+            List<ChatHistory.Dated> chat = List.of(new ChatHistory.Dated(first, t), new ChatHistory.Dated(second, t.plusSeconds(4)),
+                    new ChatHistory.Dated(reply, t.plusSeconds(6)));
+            assertThat(ChatHistory.asAnswered(chat, new ChatHistory.Turn(first.id(), t.plusSeconds(7)))).containsExactly(first, reply, second);
+            assertThat(ChatHistory.asAnswered(chat, new ChatHistory.Turn(second.id(), t.plusSeconds(7)))).containsExactly(first, second, reply);
+            // Answered by something else, after the agent's turn: a button, or «إيقاف».
+            assertThat(ChatHistory.asAnswered(chat, new ChatHistory.Turn(first.id(), t.plusSeconds(3)))).containsExactly(first, second, reply);
+            assertThat(ChatHistory.asAnswered(chat, null)).containsExactly(first, second, reply);
         }
 
         private ChatHistory.Msg msg(String sender, String type, String body) {

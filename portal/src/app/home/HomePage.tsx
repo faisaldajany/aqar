@@ -5,6 +5,7 @@ import { COPY } from "./copy";
 import { heroMessage } from "./messages";
 import s from "./home.module.css";
 import { Compare, Matches, Minutes, Pricing, Talk } from "./parts";
+import { PropertyChat } from "./PropertyChat";
 
 const them = s.i, us = s.o;
 /** How wide each set-up bar is on a phone, and when it is drawn. */
@@ -14,7 +15,6 @@ const BARS = [["22px", ".18s", "0s"], ["44px", ".4s", ".18s"], ["110px", "1.1s",
 export function HomePage({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const say = lang === "ar" ? heroMessage() : [c.hero.say];
-  const photo = <img src={villa.src} width={villa.width} height={villa.height} alt={c.villa} />;
   const start = <a className={s.btn} href="/signup">{c.cta}</a>;
   const demo = (look: string) => <a className={`${s.btn} ${look}`} href="/demo">{c.demo}</a>;
   return (
@@ -45,7 +45,7 @@ export function HomePage({ lang }: { lang: Lang }) {
               <div>
                 <div className={s.wa}>
                   <p className={us}>{c.hero.chat[0]}</p><p className={them}>{c.hero.chat[1]}</p>
-                  <p className={`${us} ${s.pic}`}>{photo}<span>{c.hero.chat[2]}</span></p>
+                  <p className={`${us} ${s.pic}`}><img src={villa.src} width={villa.width} height={villa.height} alt={c.villa} /><span>{c.hero.chat[2]}</span></p>
                 </div>
               </div>
             </div>
@@ -58,22 +58,7 @@ export function HomePage({ lang }: { lang: Lang }) {
             <Matches lang={lang} />
           </div></section>
 
-          <section className={s.chat}><div className={`${s.wrap} ${s.g}`}>
-            <div>
-              <h2>{c.chat.title}</h2>
-              <ul className={s.steps}>{c.chat.steps.map((x) => <li key={x}><b>{x}</b></li>)}</ul>
-            </div>
-            <div>
-              <div className={s.ph}>
-                <header><b>{c.chat.office}</b><span>{c.chat.by}</span></header>
-                <div className={s.wa}>
-                  <p className={them}>{c.chat.ask}</p>
-                  <p className={`${us} ${s.pic}`}>{photo}<span>{c.chat.villa[0]}<br />{c.chat.villa[1]}</span></p>
-                  <p className={us}>{c.chat.rest[0]}</p><p className={them}>{c.chat.rest[1]}</p><p className={us}>{c.chat.rest[2]}</p>
-                </div>
-              </div>
-            </div>
-          </div></section>
+          <section className={s.chat}><PropertyChat lang={lang} /></section>
 
           <section><div className={s.wrap}>
             <h2>{c.compare.title}</h2>

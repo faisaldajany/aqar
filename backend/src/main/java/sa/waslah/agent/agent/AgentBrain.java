@@ -81,15 +81,16 @@ public class AgentBrain {
                 // Correct the model, unseen by the customer, when its reply depends on a tool it did not call.
                 String correction = ReplyGuard.correction(r.text(), calledNames(calls), tools.handedOff());
                 if (correction == null && !tools.handedOff()) correction = ReplyGuard.haggling(asked, r.text());
+                Set<String> allowed = new HashSet<>(priorLicenses);
+                allowed.addAll(tools.licensesSeen());
+                ReplyGuard.Verdict v = ReplyGuard.check(r.text(), allowed);
+                if (correction == null) correction = v.correction();
                 if (correction != null && repairs < MAX_REPAIRS) {
                     repairs++;
                     turns.add(new Llm.ModelRaw(r.raw()));
                     turns.add(new Llm.UserText(correction));
                     continue;
                 }
-                Set<String> allowed = new HashSet<>(priorLicenses);
-                allowed.addAll(tools.licensesSeen());
-                ReplyGuard.Verdict v = ReplyGuard.check(r.text(), allowed);
                 if (v.ok() && correction == null) {
                     return new Outcome(r.text(), false, null, usage, calls, ms(start));
                 }

@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.customers.Sandbox;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
@@ -26,6 +27,7 @@ import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.listing.PropertyOffers;
 import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.llm.ScriptedLlmClient;
+import sa.waslah.agent.report.DailyReport;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.MockWhatsAppClient;
@@ -92,6 +94,33 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Test
+    void aMessageSentWhileTheAgentIsWritingIsAnsweredNext() throws Exception {
+        ((ScriptedLlmClient) llm).thenText("كم ميزانيتك؟").thenText("وكم غرفة تبي؟").whileWriting(() -> {
+            // WhatsApp's request comes on its own thread
+            Thread t = new Thread(() -> {
+                try {
+                    inbound("wamid.mid2", "وبحدود مليونين");
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            t.start();
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        inbound("wamid.mid1", "ابغى فيلا في النرجس");
+
+        await(() -> "وكم غرفة تبي؟".equals(lastSentText()) ? "yes" : null);
+        List<Llm.Turn> seen = ((ScriptedLlmClient) llm).requests().get(1).turns();
+        assertThat(seen).hasSize(3);
+        assertThat(seen.get(1).toString()).contains("كم ميزانيتك؟");
+        assertThat(seen.get(2)).isEqualTo(new Llm.UserText("وبحدود مليونين"));
+    }
+
+    @Test
     void aBidInTheChatWaitsForTheOffice() throws Exception {
         String id = TenantContext.call(office, () -> {
             jdbc.sql("update listings set price_type = 'BID', limit_price = 2222222").update();
@@ -130,7 +159,7 @@ class AgentFlowTest extends IntegrationTest {
 
     @Test
     void replyWithAnUnknownLicenseIsBlockedAndHandedOff() throws Exception {
-        ((ScriptedLlmClient) llm).thenText("فيلا ممتازة ترخيصها 7299999999");
+        for (int i = 0; i <= AgentBrain.MAX_REPAIRS; i++) ((ScriptedLlmClient) llm).thenText("فيلا ممتازة ترخيصها 7299999999");
         inbound("wamid.b1", "عندكم فلل؟");
 
         // The first reply of a conversation carries the introduction in front of the fallback.
@@ -296,6 +325,7 @@ class AgentFlowTest extends IntegrationTest {
                 .query(String.class).optional().orElse(null)));
         assertThat(reply).contains("المساعد الآلي");
         assertThat(((MockWhatsAppClient) whatsapp).sent()).as("nothing sent to WhatsApp").isEmpty();
+        assertThat(TenantContext.call(office, () -> dailyReport.build(Riyadh.today())).numbers()).as("trying it out is not a customer").containsEntry("inquiries", 0);
 
         TenantContext.run(office, () -> sandbox.reset());
         assertThat(TenantContext.call(office, () -> jdbc.sql(
@@ -303,6 +333,7 @@ class AgentFlowTest extends IntegrationTest {
     }
 
     @Autowired PropertyOffers offers;
+    @Autowired DailyReport dailyReport;
 
     @Test
     void anOwnerOffersTheirPropertyAndItBecomesAListing() throws Exception {

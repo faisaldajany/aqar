@@ -1,7 +1,7 @@
 import front from "@/assets/demo-front.jpg";
 import gate from "@/assets/demo-gate.jpg";
 import street from "@/assets/demo-street.jpg";
-import villa from "@/assets/villa.jpg";
+import { PICTURES, type PropertyType } from "@/lib/property-pictures";
 import {
   ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
@@ -68,7 +68,7 @@ function build() {
     L("4", "فيلا دوبلكس زاوية", "الياسمين", "فيلا", "SALE", 2_350_000, 320, 5, 143, { vacant: false }),
     L("5", "شقة عائلية قريبة من المدارس", "النرجس", "شقة", "RENT", 52_000, 135, 3, 188),
     L("6", "فيلا مودرن درج صالة", "القيروان", "فيلا", "SALE", 1_780_000, 300, 4, 7),
-    L("7", "دور أرضي بحوش", "حطين", "دور", "RENT", 95_000, 260, 4, 120),
+    L("7", "دور علوي بمدخل مستقل", "حطين", "دور", "RENT", 95_000, 260, 4, 120),
     L("8", "شقة غرفتين وصالة", "الصحافة", "شقة", "RENT", 48_000, 110, 2, 61),
     L("9", "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, 166, { uploadedPhotos: 1, priceType: "BID", limitPrice: 1_350_000 }),
     L("10", "مكتب بإطلالة على الشارع", "العليا", "مكتب", "RENT", 120_000, 180, null, 230, { uploadedPhotos: 0 }),
@@ -155,7 +155,7 @@ function build() {
   thread("c5", [["CUSTOMER", "عندكم فلل بالعارض؟"], ["AGENT", "حاليا ما عندنا بالعارض. أقرب شي عندنا فيلا في القيروان بـ 1,780,000 ريال، أرسلها لك؟"], ["CUSTOMER", "لا أبي العارض. أقدر أكلم أحد من المكتب؟"], ["AGENT", "أكيد، حولتك لخالد ومعه تفاصيل طلبك. وإذا توفر عقار بالعارض نرسله لك"]]);
   // Noura spoke instead of typing.
   threads.get("c5")![0].type = "audio";
-  thread("c6", [["CUSTOMER", "Hi, I'm looking for a ground floor to rent in Hittin, up to 100k"], ["AGENT", "Hello! We have a ground floor with a yard in Hittin, 260 m², at SAR 95,000 a year"], ["AGENT", listings[6]],
+  thread("c6", [["CUSTOMER", "Hi, I'm looking for an upper floor to rent in Hittin, up to 100k"], ["AGENT", "Hello! We have an upper floor with its own entrance in Hittin, 260 m², at SAR 95,000 a year"], ["AGENT", listings[6]],
     ["CUSTOMER", "Looks good, can I see it tomorrow?"], ["AGENT", "You're booked for tomorrow at 4:30 pm with Abdulaziz"], ["HUMAN", "Hi James, Abdulaziz here. I'll meet you at the gate"], ["CUSTOMER", "Great, thank you"]]);
 
   const booking = (id: string, c: string, l: string, when: number, status: Booking["status"], mode: Booking["mode"] = "WITH_MARKETER"): Booking => {
@@ -266,7 +266,8 @@ const office = () => (D ??= build());
 export function resetDemo() { D = null; resetGrowth(); }
 
 function photosOf(l: Listing): { id: string; url: string }[] {
-  const pictures = l.propertyType === "فيلا" ? [villa, front, gate, street] : [front, street, gate];
+  // An apartment is shown from inside, then from the street; a plot of land has nothing else to show.
+  const own = PICTURES[l.propertyType as PropertyType] ?? front, pictures = l.propertyType === "أرض" ? [own] : [own, front, gate, street];
   return pictures.slice(0, l.uploadedPhotos).map((p, i) => ({ id: `${l.id}-${i}`, url: p.src }));
 }
 
@@ -335,16 +336,18 @@ function analytics(days: 7 | 30 | 90): Analytics {
 
 const windowOpen = (c: Customer) => Date.now() - new Date(c.lastMessageAt).getTime() < DAY;
 
+function chatWith(c: Customer): Conversation {
+  const d = office(), last = threadOf(c).at(-1);
+  return {
+    id: c.conversationId, waId: `966${c.phone.slice(1)}`, name: c.name, lastMessageAt: c.lastMessageAt, lastInboundAt: c.lastMessageAt,
+    agentActive: !d.paused.has(c.conversationId), takenOver: d.paused.has(c.conversationId), lastBody: last?.body ?? "", lastSender: last?.sender ?? null,
+    numberId: c.numberId, numberLabel: numberName(c.numberId),
+  };
+}
+
 function conversations(): Conversation[] {
   const d = office();
-  const list = [...d.people].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).slice(0, 40).map((c): Conversation => {
-    const last = threadOf(c).at(-1);
-    return {
-      id: c.conversationId, waId: `966${c.phone.slice(1)}`, name: c.name, lastMessageAt: c.lastMessageAt, lastInboundAt: c.lastMessageAt,
-      agentActive: !d.paused.has(c.conversationId), takenOver: d.paused.has(c.conversationId), lastBody: last?.body ?? "", lastSender: last?.sender ?? null,
-      numberId: c.numberId, numberLabel: numberName(c.numberId),
-    };
-  });
+  const list = [...d.people].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).slice(0, 40).map(chatWith);
   const mine = d.chat.at(-1);
   return mine ? [{ id: "sandbox", waId: "تجربتك", name: "تجربة المكتب", lastMessageAt: mine.createdAt, lastInboundAt: mine.createdAt, agentActive: !d.paused.has("sandbox"), takenOver: false, lastBody: mine.body, lastSender: mine.sender, numberId: null, numberLabel: null }, ...list] : list;
 }
@@ -606,6 +609,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
   ["POST", /^\/customers\/([^/]+)\/stage$/, ({ id, b }) => Object.assign(person(id), { stage: b.stage, stageAuto: false, stageAt: iso(Date.now()), dealValue: b.stage === "WON" ? b.dealValue ?? null : null, lostReason: b.stage === "LOST" ? b.lostReason ?? null : null })],
   // conversations
   ["GET", /^\/conversations$/, conversations],
+  ["GET", /^\/conversations\/([^/]+)$/, ({ id }) => chatWith(person(id))],
   ["GET", /^\/conversations\/([^/]+)\/messages$/, ({ id }) => (id === "sandbox" ? visibleChat() : threadOf(person(id)))],
   ["POST", /^\/conversations\/([^/]+)\/messages$/, ({ id, b }) => {
     const d = office(), m = d.msg("HUMAN", str(b.text), Date.now());

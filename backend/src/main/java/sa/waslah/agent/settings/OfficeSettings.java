@@ -66,7 +66,7 @@ public class OfficeSettings {
         steps.add(step("booking", "راجع ساعات المعاينة", "/booking-settings",
                 exists("select 1 from booking_settings where reviewed_at is not null")));
         steps.add(step("report", "أضف جوالك للتقرير اليومي", "/settings", exists("select 1 from offices where owner_phone is not null")));
-        steps.add(step("test", "جرّب الوكيل بمحادثة تجريبية", "/try", exists("select 1 from conversations")));
+        steps.add(step("test", "جرّب الوكيل بمحادثة تجريبية", "/try", exists("select 1 from conversations where origin = 'CHAT'")));
         steps.add(step("subscribe", "فعّل الاشتراك", "/billing", sub.status() == SubscriptionStatus.ACTIVE));
         long done = steps.stream().filter(m -> Boolean.TRUE.equals(m.get("done"))).count();
         Map<String, Object> out = new LinkedHashMap<>();

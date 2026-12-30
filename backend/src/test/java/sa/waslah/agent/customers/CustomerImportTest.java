@@ -103,6 +103,9 @@ class CustomerImportTest extends IntegrationTest {
     void theOldListIsNotTodaysWorkUntilOneWrites() throws Exception {
         add(true);
         assertThat(as(() -> conversations.list(50))).as("nothing said yet, so not in the inbox").isEmpty();
+        UUID quiet = as(() -> jdbc.sql("select id from conversations where origin = 'IMPORT' limit 1").query(UUID.class).single());
+        assertThat(as(() -> conversations.one(quiet))).as("but a link from their name opens it").isPresent();
+        assertThat(as(() -> conversations.one(UUID.randomUUID()))).isEmpty();
         assertThat(as(() -> workspace.stats()).get("inquiriesToday")).isEqualTo(0);
         assertThat(as(() -> customers.list(null, null, null, null, null, null, null, null, null)).get("total")).isEqualTo(3);
 

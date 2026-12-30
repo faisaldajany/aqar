@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.listing.PropertyTypes;
 
 /** Writes down what the customer wants, a little at a time: what is not said keeps its last value. */
 @Component
@@ -42,7 +43,7 @@ class SaveLeadTool implements AgentTool {
                     updated_at    = now()""")
                 .param("c", run.conversation).param("o", run.office)
                 .param("name", a.text("customer_name")).param("purpose", a.text("purpose"))
-                .param("ptype", a.text("property_type")).param("districts", a.text("districts"))
+                .param("ptype", PropertyTypes.canonical(a.text("property_type"))).param("districts", a.text("districts"))
                 .param("bmin", a.number("budget_min")).param("bmax", a.number("budget_max"))
                 .param("payment", a.text("payment")).param("timeline", a.text("timeline"))
                 .param("notes", a.text("notes"))

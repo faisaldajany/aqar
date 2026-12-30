@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.listing.PropertyTypes;
 import sa.waslah.agent.listing.Purpose;
 
 /** Which customers a listing suits: what they asked for, where, and what they can pay. Only rules: it reads and sends nothing. */
@@ -86,13 +87,16 @@ final class Matching {
 
         Waiting(List<Candidate> all) {
             for (Candidate c : all) {
-                String type = key(c.type());
-                if (type.isEmpty()) continue;
-                Map<String, List<Candidate>> places = asked.computeIfAbsent(c.purpose(), k -> new HashMap<>()).computeIfAbsent(type, k -> new HashMap<>());
-                for (String d : PLACES.split(c.districts())) {
-                    String place = key(d);
-                    if (!place.isEmpty()) places.computeIfAbsent(place, k -> new ArrayList<>()).add(c);
-                }
+                for (String type : PropertyTypes.suiting(c.type())) add(key(type), c);
+            }
+        }
+
+        private void add(String type, Candidate c) {
+            if (type.isEmpty()) return;
+            Map<String, List<Candidate>> places = asked.computeIfAbsent(c.purpose(), k -> new HashMap<>()).computeIfAbsent(type, k -> new HashMap<>());
+            for (String d : PLACES.split(c.districts())) {
+                String place = key(d);
+                if (!place.isEmpty()) places.computeIfAbsent(place, k -> new ArrayList<>()).add(c);
             }
         }
 

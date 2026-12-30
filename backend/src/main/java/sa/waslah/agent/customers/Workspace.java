@@ -112,22 +112,20 @@ public class Workspace {
         Instant today = Riyadh.today().atStartOfDay(Riyadh.ZONE).toInstant();
         Instant week = today.minusSeconds(6 * 86400L);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("inquiriesToday", count("select count(*) from conversations where origin = 'CHAT' and created_at >= ?", today));
-        out.put("inquiriesWeek", count("select count(*) from conversations where origin = 'CHAT' and created_at >= ?", week));
-        out.put("qualifiedWeek", count("""
-                select count(*) from leads l join conversations c on c.id = l.conversation_id
-                where c.created_at >= ? and l.budget_max is not null and l.payment is not null""", week));
+        out.put("inquiriesToday", count("select count(*) from conversations c" + ConversationStore.CUSTOMERS + "where c.created_at >= ?", today));
+        out.put("inquiriesWeek", count("select count(*) from conversations c" + ConversationStore.CUSTOMERS + "where c.created_at >= ?", week));
+        out.put("qualifiedWeek", count("select count(*) from leads l join conversations c on c.id = l.conversation_id" + ConversationStore.CUSTOMERS
+                + "where c.created_at >= ? and l.budget_max is not null and l.payment is not null", week));
         out.put("bookingsToday", count("""
                 select count(*) from bookings where status in ('CONFIRMED','PENDING_APPROVAL','DONE')
                 and starts_at >= ? and starts_at < cast(? as timestamptz) + interval '1 day'""", today, today));
-        out.put("bookedWeek", count("select count(*) from bookings where created_at >= ?", week));
+        out.put("bookedWeek", count("select count(*) from bookings b join conversations c on c.id = b.conversation_id" + ConversationStore.CUSTOMERS + "where b.created_at >= ?", week));
         out.put("openHandoffs", jdbc.sql("select count(*) from handoffs where status = 'OPEN'").query(Integer.class).single());
-        out.put("afterHoursWeek", count("""
-                select count(*) from messages where direction = 'IN' and created_at >= ?
-                and (extract(hour from created_at at time zone 'Asia/Riyadh') >= 22 or extract(hour from created_at at time zone 'Asia/Riyadh') < 8)""", week));
-        List<Integer> p50 = jdbc.sql("""
-                select percentile_cont(0.5) within group (order by latency_ms)::int from agent_runs
-                where outcome = 'replied' and created_at >= ?""").param(Timestamp.from(week)).query(Integer.class).list();
+        out.put("afterHoursWeek", count("select count(*) from messages m join conversations c on c.id = m.conversation_id" + ConversationStore.CUSTOMERS + """
+                where m.direction = 'IN' and m.created_at >= ?
+                and (extract(hour from m.created_at at time zone 'Asia/Riyadh') >= 22 or extract(hour from m.created_at at time zone 'Asia/Riyadh') < 8)""", week));
+        List<Integer> p50 = jdbc.sql("select percentile_cont(0.5) within group (order by r.latency_ms)::int from agent_runs r join conversations c on c.id = r.conversation_id"
+                + ConversationStore.CUSTOMERS + "where r.outcome = 'replied' and r.created_at >= ?").param(Timestamp.from(week)).query(Integer.class).list();
         out.put("medianReplyMs", p50.isEmpty() ? null : p50.get(0));
         return out;
     }

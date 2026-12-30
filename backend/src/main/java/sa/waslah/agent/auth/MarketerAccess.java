@@ -16,6 +16,7 @@ final class MarketerAccess {
     private static final List<Pattern> ALLOWED = List.of(
             "GET /api/me",
             "GET /api/conversations",
+            "GET /api/conversations/" + ID,
             "GET /api/conversations/" + ID + "/(messages|details)",
             "POST /api/conversations/" + ID + "/(takeover|resume|messages)",
             "GET /api/handoffs",

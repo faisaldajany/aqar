@@ -14,6 +14,12 @@ public final class ReplyGuard {
 
     public record Verdict(boolean ok, String reason) {
         static final Verdict OK = new Verdict(true, null);
+
+        /** What to tell the model so it can put the reply right; null when there is nothing to tell. */
+        String correction() {
+            if (ok) return null;
+            return reason.startsWith("unknown_license") ? UNKNOWN_LICENSE : "too_long".equals(reason) ? TOO_LONG : null;
+        }
     }
 
     static final int MAX_CHARS = 1200;
@@ -51,7 +57,7 @@ public final class ReplyGuard {
             "فيل|فلل|فل[ةه]|شق[ةه]|شقق|أرض|ارض|أراضي|اراضي|دور|دوبلكس|عمار|محل|عقار|villa|apartment|land|shop",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern HANDOFF_PROMISE = Pattern.compile(
-            "أحو[ّ]?ل|احو[ّ]?ل|بحو[ّ]?ل|سأحو[ّ]?ل|محو[ّ]?لك|يحو[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|بيتواصل|بيكلمك|يكلمك|transfer|connect you",
+            "[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
             Pattern.CASE_INSENSITIVE);
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
@@ -79,6 +85,17 @@ public final class ReplyGuard {
     private static final Pattern BID_CLAIM = Pattern.compile(
             "(سجلت|سجلنا|رفعت|رفعنا|وصلت|قدمت|أرسلت|ارسلت|تم تسجيل|تم رفع)\\s+(لك\\s+)?(ال)?سوم|(recorded|placed|registered|submitted) your bid|your bid (has been|was|is) (recorded|placed|registered|submitted)",
             Pattern.CASE_INSENSITIVE);
+
+    /** Claims an owner's property was written down: "سجلت عرض أرضك". */
+    private static final Pattern OFFER_CLAIM = Pattern.compile(
+            "(سجلت|سجلنا|رفعت|رفعنا|وصلت|حفظت|استلمت|أضفت|اضفت|تم تسجيل|تم رفع|تم إضافة|تم حفظ)\\s+(لك\\s+)?((عرض|بيانات|معلومات|تفاصيل|طلب)\\s+)?"
+                    + "(عقارك|[أا]رضك|فيلتك|فلتك|شقتك|دورك|بيتك|عمارتك|محلك|مكتبك|استراحتك|مستودعك|دوبلكسك)");
+
+    static final String MUST_OFFER = "تنبيه داخلي لا يراه العميل: قلت إن عقار العميل سُجل لكنك لم تستدعِ save_property_offer في هذا الرد. "
+            + "استدعها الآن بما ذكره عن عقاره ثم أعد كتابة ردك حسب نتيجتها.";
+    static final String UNKNOWN_LICENSE = "تنبيه داخلي لا يراه العميل: ذكرت رقم ترخيص لم يأتِ من نتائج البحث، والعقار الذي وصفته غير موثوق. "
+            + "استدعِ search_listings الآن بمعلومات العميل ثم أعد كتابة ردك من نتائجها فقط، وانسخ رقم الترخيص كما هو.";
+    static final String TOO_LONG = "تنبيه داخلي لا يراه العميل: ردك أطول من المسموح. أعد كتابته للعميل بأقل من 600 حرف مع أهم عقارين أو ثلاثة فقط.";
 
     static final String MUST_BID = "تنبيه داخلي لا يراه العميل: قلت إن سومة العميل سُجلت لكنك لم تستدعِ place_bid. "
             + "استدعها الآن بمعرّف العقار والمبلغ ثم أعد كتابة ردك حسب نتيجتها.";
@@ -128,6 +145,9 @@ public final class ReplyGuard {
         }
         if (BID_CLAIM.matcher(withoutMarks(reply)).find() && !toolsCalled.contains(AgentTools.BID)) {
             return MUST_BID;
+        }
+        if (OFFER_CLAIM.matcher(withoutMarks(reply)).find() && !toolsCalled.contains(AgentTools.OFFER)) {
+            return MUST_OFFER;
         }
         if (!handedOff && hasQuestionOffer(reply)) {
             return OFFER_HANDOFF;

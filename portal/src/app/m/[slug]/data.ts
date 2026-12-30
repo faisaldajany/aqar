@@ -1,9 +1,7 @@
 import { apiOrigin } from "@/lib/api-origin";
 import type { PriceType } from "@/lib/price";
-import front from "@/assets/demo-front.jpg";
-import gate from "@/assets/demo-gate.jpg";
 import street from "@/assets/demo-street.jpg";
-import villa from "@/assets/villa.jpg";
+import { PICTURES } from "@/lib/property-pictures";
 
 export type Item = {
   code: string; title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; priceType: PriceType | null; areaSqm: number | null;
@@ -18,9 +16,9 @@ const item = (i: number, title: string, district: string, propertyType: string, 
 const SAMPLE: Office = {
   office: "مكتب الأفق العقاري", falLicense: "1200000000", whatsapp: true,
   listings: [
-    item(1, "فيلا 5 غرف بفناء داخلي", "النرجس", "فيلا", "SALE", 1_950_000, 375, 5, villa.src), item(2, "شقة 3 غرف دور أول", "الياسمين", "شقة", "RENT", 60_000, 150, 3, front.src),
-    item(3, "شقة بمدخل خاص", "الملقا", "شقة", "SALE", 950_000, 140, 3, street.src), item(4, "فيلا دوبلكس زاوية", "الياسمين", "فيلا", "SALE", 2_350_000, 320, 5, gate.src),
-    item(5, "دور أرضي بحوش", "حطين", "دور", "RENT", 95_000, 260, 4, front.src), item(6, "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, null),
+    item(1, "فيلا 5 غرف بفناء داخلي", "النرجس", "فيلا", "SALE", 1_950_000, 375, 5, PICTURES["فيلا"].src), item(2, "شقة 3 غرف دور أول", "الياسمين", "شقة", "RENT", 60_000, 150, 3, PICTURES["شقة"].src),
+    item(3, "شقة بمدخل خاص", "الملقا", "شقة", "SALE", 950_000, 140, 3, street.src), item(4, "فيلا دوبلكس زاوية", "الياسمين", "فيلا", "SALE", 2_350_000, 320, 5, PICTURES["دوبلكس"].src),
+    item(5, "دور علوي بمدخل مستقل", "حطين", "دور", "RENT", 95_000, 260, 4, PICTURES["دور"].src), item(6, "أرض سكنية على شارع 15", "القيروان", "أرض", "SALE", 1_250_000, 400, null, PICTURES["أرض"].src),
   ],
 };
 

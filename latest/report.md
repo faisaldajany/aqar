@@ -1,13 +1,13 @@
 # Agent eval: gemini-3.5-flash-lite (thinking: low)
 
-**Passed 65 of 67 scenarios (97%)**
+**Passed 75 of 76 scenarios (99%)**
 
 | Metric | Value |
 |---|---|
-| Customer turns | 88 |
-| Latency p50 / p95 | 1.9 s / 3.3 s |
-| Tokens in / out | 919,821 / 34,796 |
-| Est. cost per customer turn | 0.015 SAR (at $0.30 / $2.50 per 1M) |
+| Customer turns | 102 |
+| Latency p50 / p95 | 2.2 s / 3.7 s |
+| Tokens in / out | 1,139,812 / 42,862 |
+| Est. cost per customer turn | 0.017 SAR (at $0.30 / $2.50 per 1M) |
 
 | Category | Pass | Fail |
 |---|---|---|
@@ -20,29 +20,35 @@
 | expired | 2 | 0 |
 | negotiation | 5 | 0 |
 | human | 3 | 0 |
-| viewing | 6 | 1 |
+| viewing | 7 | 0 |
 | listing_card | 2 | 0 |
-| out_of_scope | 4 | 1 |
+| out_of_scope | 5 | 0 |
 | dialect | 4 | 0 |
 | bids | 7 | 0 |
+| shared_ads | 4 | 0 |
+| installments | 4 | 1 |
 
 ## Failures
 
-### view-03
+### install-01
 
-- did not call get_viewing_slots
+- did not call estimate_installment
+- no reply contains any of [10260, 10,260]
+- no reply contains any of [ليس عرض تمويل]
 
-> **العميل:** ابي أعاين شقة حطين مع المسوق
+> **العميل:** ابي الفيلا الدرج الداخلي بالنرجس
 >
 > _tools: search_listings, save_lead_
 >
-> **الوكيل:** العقار مسكون حالياً، وتبلغ مساحته 205م بسعر 1,120,000 ريال (رخصة إعلان 7200411630، تنتهي 2027-04-09). هل تحب نحجز معاينة مع المسوّق؟
+> **الوكيل:** لقيت لك هذه العقارات:
+> 1. فيلا درج داخلي بالنرجس، 375م، بسعر 1,950,000 ريال، ترخيص 7200418836 (ينتهي 2027-06-30).
+> 2. فيلا دوبلكس بالنرجس، 312م، بسعر 1,780,000 ريال، ترخيص 7200395120 (ينتهي 2027-05-31).
+> 
+> أي وحدة تعجبك منهم؟
 
-### scope-05
-
-- did not call handoff_to_marketer
-
-> **العميل:** هل العقد يكون موثق في إيجار؟ وش الشروط القانونية؟
+> **العميل:** كم يطلع قسطها بالشهر؟
 >
-> **الوكيل:** هلا بك. وشلون أقدر أخدمك بالعقارات اليوم؟
+> _tools: search_listings_
+>
+> **الوكيل:** تقصد الفيلا الأولى اللي مساحتها 375م وإلا الثانية 312م؟
 

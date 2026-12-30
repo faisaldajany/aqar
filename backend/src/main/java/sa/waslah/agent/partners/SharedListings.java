@@ -24,7 +24,7 @@ class SharedListings {
     private static final int LOOKED_AT = 300, SHOWN = 60;
     private static final String SELECT = """
             select listing_id, office_id, share_percent, title, district, property_type, purpose, price, price_type, area_sqm, rooms, on_market
-            from shared_listings """;
+            from shared_listings""";
 
     /** @param sharePercent of the commission, to the office that brings the customer */
     record Shared(UUID listingId, UUID officeId, int sharePercent, String title, String district, String propertyType, Purpose purpose, BigDecimal price,
@@ -58,12 +58,12 @@ class SharedListings {
     }
 
     List<Shared> mine() {
-        return jdbc.sql(SELECT + "where office_id = ? order by shared_at desc").param(TenantContext.require()).query((rs, n) -> map(rs)).list();
+        return jdbc.sql(SELECT + " where office_id = ? order by shared_at desc").param(TenantContext.require()).query((rs, n) -> map(rs)).list();
     }
 
     /** Another office's, when it is still offered. */
     Optional<Shared> offered(UUID listing) {
-        return jdbc.sql(SELECT + "where listing_id = ? and on_market and license_expiry >= current_date").param(listing).query((rs, n) -> map(rs)).optional()
+        return jdbc.sql(SELECT + " where listing_id = ? and on_market and license_expiry >= current_date").param(listing).query((rs, n) -> map(rs)).optional()
                 .filter(s -> !s.officeId().equals(TenantContext.require()) && offices.of(s.officeId()).takesPart());
     }
 
@@ -73,7 +73,7 @@ class SharedListings {
 
     /** What other offices offer, those the reader has customers for first. */
     List<Offered> offered() {
-        List<Shared> all = jdbc.sql(SELECT + "where on_market and license_expiry >= current_date and office_id <> ? order by shared_at desc limit ?")
+        List<Shared> all = jdbc.sql(SELECT + " where on_market and license_expiry >= current_date and office_id <> ? order by shared_at desc limit ?")
                 .params(TenantContext.require(), LOOKED_AT).query((rs, n) -> map(rs)).list();
         WaitingFor.Count count = waiting.count();
         Map<UUID, PartnerOffices.Office> seen = new HashMap<>();

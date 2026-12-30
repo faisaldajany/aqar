@@ -48,15 +48,17 @@ jobs:
           EVAL_ONLY: ${{ inputs.only }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then echo "::error::Add the GEMINI_API_KEY repository secret"; exit 1; fi
-          mvn -B -ntp test -Dtest=AgentEval -Dexcluded.groups=none -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee eval.log
-          line=$(grep -o 'EVAL_SUMMARY.*' eval.log | tail -1)
+          # "assistant" plays only the marketer assistant's scenarios.
+          tests='AssistantEval,AgentEval'; [ "$EVAL_ONLY" = assistant ] && tests=AssistantEval; [ -n "$EVAL_ONLY" ] && [ "$EVAL_ONLY" != assistant ] && tests=AgentEval
+          mvn -B -ntp test -Dtest="$tests" -Dexcluded.groups=none -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee eval.log
+          line=$(grep -o 'EVAL_SUMMARY.*' eval.log | paste -sd' ')
           [ -n "$line" ] && echo "::notice::$line" || { echo "::error::Eval did not produce a summary"; grep -E 'ERROR|Exception' eval.log | head -5 | sed 's/^/::error::/'; exit 1; }
       - name: Publish report to eval-results branch
         if: always()
         run: |
-          [ -f backend/target/eval/report.md ] || exit 0
+          ls backend/target/eval/*.* >/dev/null 2>&1 || exit 0
           stamp="$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
-          mkdir -p /tmp/out && cp backend/target/eval/report.md backend/target/eval/results.json /tmp/out/
+          mkdir -p /tmp/out && cp backend/target/eval/*.* /tmp/out/
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           if git fetch origin eval-results 2>/dev/null; then git checkout -B eval-results origin/eval-results; else git checkout --orphan eval-results && git rm -rqf .; fi

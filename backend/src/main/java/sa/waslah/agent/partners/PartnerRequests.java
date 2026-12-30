@@ -20,7 +20,7 @@ class PartnerRequests {
     }
 
     private static final String SELECT = """
-            select id, office_id, asking_office_id, listing_id, title, district, share_percent, customers, note, status, created_at from partner_requests """;
+            select id, office_id, asking_office_id, listing_id, title, district, share_percent, customers, note, status, created_at from partner_requests""";
 
     private final JdbcClient jdbc;
 
@@ -44,12 +44,12 @@ class PartnerRequests {
 
     /** Both ways, the last three months and whatever is open. */
     List<Request> all() {
-        return jdbc.sql(SELECT + "where status in ('PENDING', 'ACCEPTED') or created_at > now() - interval '90 days' order by created_at desc limit 200")
+        return jdbc.sql(SELECT + " where status in ('PENDING', 'ACCEPTED') or created_at > now() - interval '90 days' order by created_at desc limit 200")
                 .query((rs, n) -> map(rs)).list();
     }
 
     Optional<Request> find(UUID id) {
-        return jdbc.sql(SELECT + "where id = ?").param(id).query((rs, n) -> map(rs)).optional();
+        return jdbc.sql(SELECT + " where id = ?").param(id).query((rs, n) -> map(rs)).optional();
     }
 
     /** Whether it was still where the caller thought. */

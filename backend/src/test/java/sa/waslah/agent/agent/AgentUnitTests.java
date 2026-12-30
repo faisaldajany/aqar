@@ -299,11 +299,21 @@ class AgentUnitTests {
 
         @Test
         void sayingItWasHandedOverNeedsTheHandover() {
-            for (String said : List.of("نعتذر لك، وحوّلت موضوعك للمسوّق وبيواصل معك فورا.", "حولنا طلبك للمسوّق.")) {
+            for (String said : List.of("نعتذر لك، وحوّلت موضوعك للمسوّق وبيواصل معك فورا.", "حولنا طلبك للمسوّق.", "أبشر، بيتحول معك أحد الزملاء الحين.")) {
                 assertThat(ReplyGuard.correction(said, Set.of(), false)).as(said).isEqualTo(ReplyGuard.MUST_HANDOFF);
                 assertThat(ReplyGuard.correction(said, Set.of("handoff_to_marketer"), true)).as(said).isNull();
             }
             assertThat(ReplyGuard.correction("الفيلا محولة لمكتب من المالك", Set.of("search_listings"), false)).isNull();
+        }
+
+        @Test
+        void whoeverAsksForAPersonOrComplainsGetsOne() {
+            for (String c : List.of("ابغى أكلم موظف", "حولني على المسوق", "عطني رقم المسوق", "رحت المعاينة أمس وما أحد فتح لي الباب، وش هالتعامل", "ما احد حضر الموعد", "I want to talk to a human")) {
+                assertThat(ReplyGuard.nudge(c, Set.of())).as(c).isEqualTo(ReplyGuard.GIVE_PERSON);
+            }
+            for (String c : List.of("أبي أكلمكم عن شقة بحطين", "فيه أحد ساكن فيها؟", "ما أبي دور أول", "انت موظف ولا روبوت؟")) {
+                assertThat(ReplyGuard.nudge(c, Set.of())).as(c).isNull();
+            }
         }
 
         @Test

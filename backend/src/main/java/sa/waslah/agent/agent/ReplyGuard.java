@@ -57,7 +57,7 @@ public final class ReplyGuard {
             "فيل|فلل|فل[ةه]|شق[ةه]|شقق|أرض|ارض|أراضي|اراضي|دور|دوبلكس|عمار|محل|عقار|villa|apartment|land|shop",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern HANDOFF_PROMISE = Pattern.compile(
-            "(^|[^\\p{L}])و?حو[ّ]?ل(ت|نا)|بيواصل معك|[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|(سيتم|بيتم|راح يتم)\\s+(ال)?تواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
+            "(^|[^\\p{L}])و?حو[ّ]?ل(ت|نا)|بيواصل معك|بيتحو[ّ]?ل|[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|(سيتم|بيتم|راح يتم)\\s+(ال)?تواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
             Pattern.CASE_INSENSITIVE);
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
@@ -203,6 +203,11 @@ public final class ReplyGuard {
     private static final Pattern DEPOSIT = Pattern.compile("عربون");
     private static final Pattern LEGAL = Pattern.compile("قانوني|قانونا|(موثق|توثيق|يتوثق|توثقون)[^\\n]{0,25}(عقد|[إا]يجار)|(عقد|العقد)[^\\n]{0,25}(موثق|يتوثق|توثيق)");
     private static final Pattern WANTS_VIEWING = Pattern.compile("([أا]عاين|معاين[ةه]|[أا]شوف(ها|ه)?)[^\\n]{0,40}(مع (ال)?مسو+ق|لحالي|بنفسي|ذاتي)");
+    /** Asking for a person, or telling how a viewing went wrong. «أبي أكلمكم عن شقة» is neither. */
+    private static final Pattern WANTS_PERSON = Pattern.compile("([أا]كلم|[أا]تكلم مع|[أا]تواصل مع|حولني|حولوني|وصلني|كلموني)[^\\n]{0,12}(موظف|شخص|[إا]نسان|بشر|[أا]حد|مسو+ق|مدير|مسؤول|مسئول)"
+            + "|رقم (ال)?(مسو+ق|مدير|موظف|مسؤول)|(talk|speak) to (a |an )?(human|person|agent|someone)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COMPLAINS = Pattern.compile("(ما|محد|ما ?حد)\\s*([أا]?حد )?(حضر|جا|جاني|فتح|رد علي)|هالتعامل|(تعامل|تعاملكم|خدمة|خدمتكم) (سي|زفت|تعبان)|[أا]شتكي|شكوى|ت[أا]خروا علي");
+    static final String GIVE_PERSON = "تنبيه داخلي لا يراه العميل: العميل يطلب شخصا أو يشتكي. استدعِ handoff_to_marketer الآن دون أن تسأله، ثم أعد كتابة ردك.";
     static final String ASK_OFFICE = "تنبيه داخلي لا يراه العميل: سؤال العميل عن العربون أو العقد أو القانون، وجوابه عند المكتب. إذا كان جوابه مكتوبا في «معلومات من المكتب» "
             + "فأجبه منها، وإلا فاستدعِ handoff_to_marketer الآن ثم أعد كتابة ردك وأخبره أن المسوّق يتواصل معه.";
     static final String GIVE_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة وحدد نوعها، فلا تسأله إن كان يريدها. إذا كان عقار واحد يناسب طلبه فاستدعِ get_viewing_slots "
@@ -212,6 +217,7 @@ public final class ReplyGuard {
     static String nudge(String customer, Set<String> toolsCalled) {
         if (customer == null) return null;
         String c = withoutMarks(customer);
+        if (WANTS_PERSON.matcher(c).find() || COMPLAINS.matcher(c).find()) return GIVE_PERSON;
         if (DEPOSIT.matcher(c).find() || LEGAL.matcher(c).find()) return ASK_OFFICE;
         boolean gaveTimes = toolsCalled.contains(AgentTools.GET_SLOTS) || toolsCalled.contains(AgentTools.BOOK) || toolsCalled.contains(AgentTools.CANCEL);
         return !gaveTimes && toolsCalled.contains(AgentTools.SEARCH) && WANTS_VIEWING.matcher(c).find() ? GIVE_TIMES : null;

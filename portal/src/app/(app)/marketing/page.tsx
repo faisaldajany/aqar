@@ -98,12 +98,12 @@ function Ads() {
       <h2 id="ads-h">من وين يجي العميل</h2>
       {!has && <Upgrade feature="SOURCES" />}
       {list && list.length > 0 && (
-        <Table head={["الإعلان", "ضغطوا", "راسلوك", "عاينوا", "صفقات", "دفعت", "كلفك العميل", ""]}>
+        <Table head={["الإعلان", "راسلوك", "صفقات", "كلفك العميل", "عاينوا", "ضغطوا", "دفعت", ""]}>
           {list.map((a) => (
             <tr key={a.id}>
-              <td>{a.name}</td><td className="num">{fmt(a.clicks)}</td><td className="num">{fmt(a.funnel.customers)}</td><td className="num">{fmt(a.funnel.viewings)}</td>
-              <td className="num">{fmt(a.funnel.deals)}</td><td className="num">{a.cost == null ? "" : `${fmt(a.cost)} ريال`}</td>
-              <td className="num">{a.cost && a.funnel.customers ? `${fmt(Math.round(a.cost / a.funnel.customers))} ريال` : ""}</td>
+              <td>{a.name}</td><td className="num">{fmt(a.funnel.customers)}</td><td className="num"><b>{fmt(a.funnel.deals)}</b></td>
+              <td className="num">{a.cost && a.funnel.customers ? `${fmt(Math.round(a.cost / a.funnel.customers))} ريال` : "—"}</td><td className="num">{fmt(a.funnel.viewings)}</td>
+              <td className="num">{fmt(a.clicks)}</td><td className="num">{a.cost == null ? "—" : `${fmt(a.cost)} ريال`}</td>
               <td><span className="rowbtns"><Copy text={a.url} /><button type="button" className="btn" disabled={busy} onClick={() => void run(`/sources/${a.id}`, { method: "DELETE" })}>حذف</button></span></td>
             </tr>
           ))}

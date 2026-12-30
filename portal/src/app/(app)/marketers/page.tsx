@@ -53,14 +53,14 @@ export default function MarketersPage() {
     <>
       <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
-      <Table head={["الاسم", "واتساب", "الأحياء", canLogin && "دخول المسوق", assistant && "مساعد واتساب", ""]}>
+      <Table head={["الاسم", "واتساب", assistant && "مساعد واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
                 <td className="mono">{m.waPhone}</td>
+                {assistant && <td><label className="check"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
                 <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
                 {canLogin && <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>}
-                {assistant && <td><label className="check"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
                 <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
               </tr>
             ))}

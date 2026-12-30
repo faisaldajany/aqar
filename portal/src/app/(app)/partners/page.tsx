@@ -54,11 +54,11 @@ export default function PartnersPage() {
             <section className="card stacked" aria-labelledby="off-h">
               <h2 id="off-h">عقارات المكاتب الثانية</h2>
               {d.offered.length === 0 ? <p className="muted" style={{ margin: 0 }}>ما فيه مكتب شارك عقاراته لين الحين</p> : (
-                <Table head={["العقار", "المكتب", "السعر", "نصيبك من العمولة", "عملاؤك له", ""]}>
+                <Table head={["العقار", "السعر", "عملاؤك له", "نصيبك من العمولة", "المكتب", ""]}>
                   {d.offered.map(({ listing: l, office, customers }) => (
                     <tr key={l.listingId}>
-                      <td>{l.title}<div className="small muted">{l.district}</div></td><td>{office}</td><td>{facts(l)}</td><td className="num">{`${l.sharePercent}٪`}</td>
-                      <td>{customers > 0 ? <Status tone="ok">{customersAr(customers)}</Status> : <span className="muted">لا أحد الحين</span>}</td>
+                      <td>{l.title}<div className="small muted">{l.district}</div></td><td>{facts(l)}</td>
+                      <td>{customers > 0 ? <Status tone="ok">{customersAr(customers)}</Status> : <span className="muted">لا أحد الحين</span>}</td><td className="num">{`${l.sharePercent}٪`}</td><td>{office}</td>
                       <td>{asked.has(l.listingId) ? <Status>طلبته</Status> : <button type="button" className="btn" disabled={busy} onClick={() => void run("/requests", { method: "POST", json: { listingId: l.listingId } })}>عندي عميل</button>}</td>
                     </tr>
                   ))}
@@ -105,7 +105,7 @@ function Request({ r, busy, run }: { r: PartnerRequest; busy: boolean; run: Run 
       </div>
       <p className="listed" style={{ margin: 0 }}>
         <span>{r.district}</span><span>{r.incoming ? `نصيبهم ${r.sharePercent}٪ من العمولة` : `نصيبك ${r.sharePercent}٪ من العمولة`}</span>
-        {r.incoming && r.customers > 0 && <span>{`يناسب ${customersAr(r.customers)} عندهم`}</span>}<span>{`رخصة فال ${r.falLicense}`}</span>
+        {r.incoming && r.customers > 0 && <span>{`له ${customersAr(r.customers)} عندهم`}</span>}<span>{`رخصة فال ${r.falLicense}`}</span>
       </p>
       {r.note && <p className="muted" style={{ margin: 0 }}>{r.note}</p>}
       <div className="row">

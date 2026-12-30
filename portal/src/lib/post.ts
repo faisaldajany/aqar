@@ -120,7 +120,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   text(`ترخيص الإعلان ${l.adLicense}`, bottom, 25, "rgba(255,255,255,.75)", false, beside);
 }
 
-const waiting = (k: number) => (k === 1 ? "عندنا عميل يبي" : k === 2 ? "عندنا عميلين يبون" : k <= 10 ? `عندنا ${k} عملاء يبون` : `عندنا ${n(k)} عميل يبون`);
+const waiting = (k: number) => (k === 1 ? "عندنا عميل ينتظر" : k === 2 ? "عندنا عميلين ينتظرون" : k <= 10 ? `عندنا ${k} عملاء ينتظرون` : `عندنا ${n(k)} عميل ينتظرون`);
 const kind = (w: WantedItem) => `${w.type} ${w.purpose === "SALE" ? "للشراء" : "للإيجار"} في ${w.district}`;
 
 /** The same words under the picture, to paste with it. */
@@ -140,19 +140,23 @@ export async function drawWanted(canvas: HTMLCanvasElement, f: PostFormat, d: { 
   c.fillStyle = dark;
   c.fillRect(0, 0, f.w, f.h);
   const text = writer(c, f.w - pad, f.w - pad * 2, u), bottom = f.h - pad, q = (wide ? 300 : 260) * u;
-  let y = pad + (f.h > f.w ? f.h * 0.14 : 70 * u);
-  text("مطلوب", y, 64, bright, true);
-  y += 150 * u;
-  text(kind(w), y, 104, "#fff", true);
-  y += 130 * u;
-  text(waiting(w.customers), y, 60, "#fff", false, wide ? f.w - pad * 3 - q : undefined);
+  // The kind and the place on lines of their own: read from across a feed, and larger on the tall one.
+  const tall = f.h > f.w, k = tall ? 1.3 : 1;
+  let y = tall ? f.h * 0.24 : pad + 50 * u;
+  text("مطلوب", y, 64 * k, bright, true);
+  y += 142 * u * k;
+  text(`${w.type} ${w.purpose === "SALE" ? "للشراء" : "للإيجار"}`, y, 118 * k, "#fff", true);
+  y += 132 * u * k;
+  text(`في ${w.district}`, y, 118 * k, "#fff", true);
+  y += 118 * u * k;
+  text(waiting(w.customers), y, 52 * k, "#fff", false, wide ? f.w - pad * 3 - q : undefined);
   if (w.budget) {
-    y += 84 * u;
-    text(`ميزانيتهم حول ${n(w.budget)} ريال${w.purpose === "RENT" ? " بالسنة" : ""}`, y, 46, "rgba(255,255,255,.75)", false, wide ? f.w - pad * 3 - q : undefined);
+    y += 74 * u * k;
+    text(`ميزانيتهم حول ${n(w.budget)} ريال${w.purpose === "RENT" ? " بالسنة" : ""}`, y, 42 * k, "rgba(255,255,255,.75)", false, wide ? f.w - pad * 3 - q : undefined);
   }
   c.drawImage(qr, pad, bottom - q, q, q);
   const beside = f.w - pad * 3 - q;
-  text("عندك وحدة؟ صور الرمز وراسلنا", bottom - 190 * u, 44, bright, true, beside);
+  text("عندك مثل هذا العقار؟ صور الرمز", bottom - 190 * u, 44, bright, true, beside);
   text(d.office, bottom - 118 * u, 40, "#fff", true, beside);
   text(`رخصة فال ${d.fal}`, bottom - 72 * u, 28, "rgba(255,255,255,.75)", false, beside);
   text("التصميم من حداء، hidaaco.com", bottom - 8 * u, 26, "rgba(255,255,255,.6)", false, beside);

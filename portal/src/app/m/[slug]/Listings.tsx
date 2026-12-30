@@ -23,7 +23,7 @@ export function Listings({ all, ad }: { all: Item[]; ad: string }) {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="الحي أو نوع العقار" aria-label="ابحث في العقارات" />
         <div role="group" aria-label="بيع أو إيجار">{PURPOSES.map(([k, t]) => <button key={k} type="button" aria-pressed={purpose === k} onClick={() => setPurpose(k)}>{t}</button>)}</div>
       </div>
-      <p className="sr" role="status">{`${shown.length} عقار`}</p>
+      <p className={s.count} role="status">{`${shown.length} عقار`}</p>
       {shown.length === 0 ? <p className={s.none}>ما فيه عقار بهذا الوصف، راسل المكتب وقل له وش تدور</p> : (
         <ul className={s.grid}>
           {shown.map((l, i) => (

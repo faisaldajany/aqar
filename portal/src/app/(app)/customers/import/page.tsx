@@ -66,12 +66,17 @@ export default function ImportCustomers() {
       <div className="row" style={{ justifyContent: "space-between" }}><h1>أضف عملاءك القدام</h1><Link className="btn" href="/customers">رجوع للعملاء</Link></div>
       {!has && <Upgrade feature="OLD_CUSTOMERS" />}
       <section className="card stacked">
-        <label className="f" htmlFor="old-file">ملف Excel أو CSV
-          <input id="old-file" type="file" accept=".xlsx,.xls,.csv" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void look(f, null); }} />
-        </label>
+        <div className="row">
+          <label className={p ? "btn pickfile" : "btn primary pickfile"}>{p ? "ملف ثاني" : "اختر ملف Excel أو CSV"}
+            <input id="old-file" className="sr-only" type="file" accept=".xlsx,.xls,.csv" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void look(f, null); }} />
+          </label>
+          {file && <bdi className="muted">{file.name}</bdi>}
+        </div>
         {p && (
           <>
-            <div className="grid3">
+            <details open={columns.PHONE == null}>
+              <summary>أعمدة الملف</summary>
+              <div className="grid3">
               {p.fields.map((f) => (
                 <label key={f.field} className="f" htmlFor={`col-${f.field}`}>{f.label}
                   <select id={`col-${f.field}`} value={columns[f.field] ?? ""} disabled={busy}
@@ -81,7 +86,8 @@ export default function ImportCustomers() {
                   </select>
                 </label>
               ))}
-            </div>
+              </div>
+            </details>
             <Table head={["الاسم", "الجوال", "الطلب", ""]} kind="glance">
               {p.rows.map((r) => (
                 <tr key={r.row}>

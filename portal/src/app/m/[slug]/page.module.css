@@ -10,7 +10,7 @@ a.cta:active { transform: scale(.98); }
 
 /* Stays in reach while the list scrolls. */
 .find { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; padding: 10px 0; background: var(--surface); }
-.find input { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.find input[type="search"] { flex: 1 1 auto; min-width: 0; height: 48px; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .find > div { display: flex; flex: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .find button { min-height: 46px; padding: 0 16px; border: 0; background: none; cursor: pointer; }
 .find button + button { border-inline-start: 1px solid var(--line); }
@@ -26,6 +26,7 @@ a.cta:active { transform: scale(.98); }
 .title { font-weight: 700; }
 .facts { color: var(--muted); font-size: .92rem; }
 .license { color: var(--muted); font-size: .8rem; }
+.count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .none { margin: 40px 0; text-align: center; color: var(--muted); }
 .foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: .85rem; }
 .foot a { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }

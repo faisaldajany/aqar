@@ -1,0 +1,95 @@
+{
+  "model" : "gemini-3.5-flash-lite",
+  "thinking" : "low",
+  "passed" : 3,
+  "ran" : 3,
+  "stopped" : null,
+  "p50_ms" : 2628,
+  "p95_ms" : 3370,
+  "tokens_in" : 52324,
+  "tokens_out" : 870,
+  "cost_per_turn_sar" : 0.0167551875,
+  "results" : [ {
+    "id" : "book-01",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "ابي أعاين فيلا الدوبلكس بالنرجس مع المسوق",
+      "agent" : "أبشر، تبي المعاينة لفيلا الدوبلكس (بسعر 1,780,000 ريال) في أي من هذه المواعيد؟\n- غداً 4:00 م\n- غداً 5:00 م\n- غداً 6:00 م",
+      "latency_ms" : 2628,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "districts" : "النرجس",
+          "purpose" : "SALE",
+          "property_type" : "فيلا"
+        }
+      }, {
+        "name" : "get_viewing_slots",
+        "args" : {
+          "mode" : "WITH_MARKETER",
+          "listing_id" : "L2"
+        }
+      } ]
+    }, {
+      "customer" : "بكرة الساعة 5 يناسبني",
+      "agent" : "أبشر، تم حجز موعد المعاينة بكره الساعة 5:00 م مع المسوّق. هل تحتاج أي خدمة ثانية؟",
+      "latency_ms" : 3370,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "فيلا",
+          "districts" : "النرجس"
+        }
+      }, {
+        "name" : "get_viewing_slots",
+        "args" : {
+          "listing_id" : "L2",
+          "mode" : "WITH_MARKETER"
+        }
+      }, {
+        "name" : "book_viewing",
+        "args" : {
+          "start" : "2026-12-31T14:00:00Z",
+          "mode" : "WITH_MARKETER",
+          "listing_id" : "L2"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "get_viewing_slots", "search_listings", "get_viewing_slots", "book_viewing" ]
+  }, {
+    "id" : "book-02",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "عندي موعد معاينة بكرة وأبي ألغيه",
+      "agent" : "أبشر، تم إلغاء الموعد. إذا تحب تحجز موعد جديد أو تشوف عقارات ثانية، علمني باللي يناسبك.",
+      "latency_ms" : 1432,
+      "tools" : [ {
+        "name" : "cancel_viewing",
+        "args" : { }
+      } ]
+    } ],
+    "tools_called" : [ "cancel_viewing" ]
+  }, {
+    "id" : "book-03",
+    "category" : "viewing",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "ابي أشوف شقة حطين بنفسي بدون مسوق",
+      "agent" : "حياك الله! لقيت لك هذي الشقة بحطين:\n1. شقة تمليك 4 غرف بحطين، 205م، للبيع بسعر 1,120,000 ريال، ترخيص 7200411630 (ينتهي 2027-04-09).\n\nوبالنسبة للزيارة الذاتية، العقار مسكون حالياً وما تتوفر له زيارة ذاتية، بس أقدر أحجز لك معاينة مع المسوّق. هل يناسبك؟",
+      "latency_ms" : 1649,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "districts" : "حطين",
+          "property_type" : "شقة"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings" ]
+  } ]
+}

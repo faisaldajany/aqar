@@ -3,8 +3,6 @@ package sa.waslah.agent.conversation;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -24,7 +23,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @RestController
 public class WorkspaceController {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record Assign(UUID marketerId, String note) {
     }
@@ -122,7 +120,7 @@ public class WorkspaceController {
     /** Numbers for the dashboard: today (Riyadh) and the last 7 days. */
     @GetMapping("/api/stats")
     Map<String, Object> stats() {
-        Instant today = LocalDate.now(RIYADH).atStartOfDay(RIYADH).toInstant();
+        Instant today = Riyadh.today().atStartOfDay(Riyadh.ZONE).toInstant();
         Instant week = today.minusSeconds(6 * 86400L);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("inquiriesToday", count("select count(*) from conversations where created_at >= ?", today));

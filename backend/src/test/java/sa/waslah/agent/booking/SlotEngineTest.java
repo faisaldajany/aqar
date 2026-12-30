@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import sa.waslah.agent.common.Riyadh;
 
 class SlotEngineTest {
 
@@ -16,7 +17,7 @@ class SlotEngineTest {
     }
 
     // Monday 2026-10-26 10:00 Riyadh
-    static final Instant MONDAY_10 = LocalDate.of(2026, 10, 26).atTime(10, 0).atZone(SlotEngine.RIYADH).toInstant();
+    static final Instant MONDAY_10 = LocalDate.of(2026, 10, 26).atTime(10, 0).atZone(Riyadh.ZONE).toInstant();
 
     @Test
     void slotsFollowHoursStepAndDays() {
@@ -27,11 +28,11 @@ class SlotEngineTest {
 
     @Test
     void respectsLeadTimeAndBusyWithBuffer() {
-        Instant at1630 = LocalDate.of(2026, 10, 26).atTime(15, 30).atZone(SlotEngine.RIYADH).toInstant();
+        Instant at1630 = LocalDate.of(2026, 10, 26).atTime(15, 30).atZone(Riyadh.ZONE).toInstant();
         assertThat(SlotEngine.free(settings(List.of(1)), false, at1630, List.of(), LocalDate.of(2026, 10, 26), 1, 10))
                 .extracting(SlotEngine.Slot::label).containsExactly("اليوم 5:00 م");
 
-        Instant b1 = LocalDate.of(2026, 10, 26).atTime(16, 50).atZone(SlotEngine.RIYADH).toInstant();
+        Instant b1 = LocalDate.of(2026, 10, 26).atTime(16, 50).atZone(Riyadh.ZONE).toInstant();
         List<SlotEngine.Interval> busy = List.of(new SlotEngine.Interval(b1, b1.plusSeconds(1800)));
         assertThat(SlotEngine.free(settings(List.of(1)), false, MONDAY_10, busy, LocalDate.of(2026, 10, 26), 1, 10))
                 .as("16:00 ends 16:45 + 15 buffer touches 16:50 busy; 17:00 overlaps")

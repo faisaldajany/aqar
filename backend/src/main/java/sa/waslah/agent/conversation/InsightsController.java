@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.common.Riyadh;
 
 /**
  * The office's home dashboard: what came in over the last 7, 30 or 90 days, day by day, against the period before,
@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class InsightsController {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final String DAY = "(%s at time zone 'Asia/Riyadh')::date";
     /** Joined to conversations c: customers only, not the office's test chat. */
     static final String CUSTOMERS = " join contacts k on k.id = c.contact_id and k.wa_id <> '" + ConversationStore.SANDBOX + "' ";
@@ -39,10 +38,10 @@ public class InsightsController {
     @GetMapping("/api/insights")
     Map<String, Object> insights(@RequestParam(defaultValue = "30") int days) {
         int n = days <= 7 ? 7 : days <= 30 ? 30 : 90;
-        LocalDate today = LocalDate.now(RIYADH);
+        LocalDate today = Riyadh.today();
         LocalDate first = today.minusDays(n - 1L);
-        Instant from = first.atStartOfDay(RIYADH).toInstant();
-        Instant prevFrom = first.minusDays(n).atStartOfDay(RIYADH).toInstant();
+        Instant from = first.atStartOfDay(Riyadh.ZONE).toInstant();
+        Instant prevFrom = first.minusDays(n).atStartOfDay(Riyadh.ZONE).toInstant();
 
         Map<LocalDate, Map<String, Integer>> byDay = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) {

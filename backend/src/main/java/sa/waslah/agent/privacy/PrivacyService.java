@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +17,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
-import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.office.Offices;
 
 /**
  * PDPL: erase one customer's personal data on request, and delete old chat content on a schedule.
@@ -27,14 +29,16 @@ public class PrivacyService {
 
     private static final Logger log = LoggerFactory.getLogger(PrivacyService.class);
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final int messageDays;
     private final int webhookDays;
 
-    public PrivacyService(JdbcClient jdbc, TransactionTemplate tx,
+    public PrivacyService(Offices offices, JdbcClient jdbc, TransactionTemplate tx,
                           @Value("${waslah.privacy.message-retention-days:730}") int messageDays,
                           @Value("${waslah.privacy.webhook-retention-days:30}") int webhookDays) {
+        this.offices = offices;
         this.jdbc = jdbc;
         this.tx = tx;
         this.messageDays = messageDays;
@@ -71,18 +75,12 @@ public class PrivacyService {
         return Map.of("erased", true);
     }
 
-    @Scheduled(cron = "0 30 3 * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 30 3 * * *", zone = Riyadh.ID)
     public void retention() {
         Timestamp webhookCutoff = Timestamp.from(Instant.now().minus(Duration.ofDays(webhookDays)));
         int raw = jdbc.sql("delete from webhook_events where received_at < ?").param(webhookCutoff).update();
-        int msgs = 0;
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                msgs += TenantContext.call(office, () -> purge(Instant.now()));
-            } catch (RuntimeException e) {
-                log.warn("Retention failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        AtomicInteger msgs = new AtomicInteger();
+        offices.each("Retention", office -> msgs.addAndGet(purge(Instant.now())));
         log.info("Retention: {} webhook payloads and {} messages deleted", raw, msgs);
     }
 

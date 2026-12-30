@@ -2,19 +2,17 @@ package sa.waslah.agent.report;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.billing.PlanLimits;
-import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppClient;
@@ -27,12 +25,10 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 @Component
 public class DailyReport {
 
-    private static final Logger log = LoggerFactory.getLogger(DailyReport.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
-
     public record Report(LocalDate date, String text, List<String> templateParams, Map<String, Integer> numbers) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final PlanLimits plans;
     private final WaAccounts accounts;
@@ -41,8 +37,9 @@ public class DailyReport {
 
     private final WaTemplates templates;
 
-    public DailyReport(JdbcClient jdbc, PlanLimits plans, WaAccounts accounts, WhatsAppClient whatsapp, ReportProperties props,
+    public DailyReport(Offices offices, JdbcClient jdbc, PlanLimits plans, WaAccounts accounts, WhatsAppClient whatsapp, ReportProperties props,
                        WaTemplates templates) {
+        this.offices = offices;
         this.templates = templates;
         this.jdbc = jdbc;
         this.plans = plans;
@@ -51,19 +48,12 @@ public class DailyReport {
         this.props = props;
     }
 
-    @Scheduled(cron = "0 0 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 0 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        ZonedDateTime now = ZonedDateTime.now(RIYADH);
-        List<UUID> offices = jdbc.sql("select distinct office_id from users").query(UUID.class).list();
-        for (UUID office : offices) {
-            try {
-                TenantContext.run(office, () -> {
-                    if (due(now.getHour(), now.toLocalDate())) send(office, now.toLocalDate());
-                });
-            } catch (RuntimeException e) {
-                log.warn("Daily report failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        ZonedDateTime now = Riyadh.now();
+        offices.each("Daily report", office -> {
+            if (due(now.getHour(), now.toLocalDate())) send(office, now.toLocalDate());
+        });
     }
 
     /** Must run under the office's tenant. */
@@ -109,9 +99,9 @@ public class DailyReport {
 
     /** Must run under the office's tenant. */
     public Report build(LocalDate date) {
-        Timestamp from = Timestamp.from(date.atStartOfDay(RIYADH).toInstant());
-        Timestamp to = Timestamp.from(date.plusDays(1).atStartOfDay(RIYADH).toInstant());
-        Timestamp to2 = Timestamp.from(date.plusDays(2).atStartOfDay(RIYADH).toInstant());
+        Timestamp from = Timestamp.from(date.atStartOfDay(Riyadh.ZONE).toInstant());
+        Timestamp to = Timestamp.from(date.plusDays(1).atStartOfDay(Riyadh.ZONE).toInstant());
+        Timestamp to2 = Timestamp.from(date.plusDays(2).atStartOfDay(Riyadh.ZONE).toInstant());
         int inquiries = count("select count(*) from conversations where created_at >= ? and created_at < ?", from, to);
         int qualified = count("""
                 select count(*) from leads where updated_at >= ? and updated_at < ?

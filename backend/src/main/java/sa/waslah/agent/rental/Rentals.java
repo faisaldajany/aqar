@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +24,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
@@ -40,7 +40,6 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 public class Rentals {
 
     private static final Logger log = LoggerFactory.getLogger(Rentals.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar"));
 
     public record Input(String title, String tenantName, String tenantPhone, String ownerName, String ownerPhone,
@@ -53,6 +52,7 @@ public class Rentals {
     record Due(UUID id, String title, String name, String phone, LocalDate endsOn) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final WaAccounts accounts;
     private final WhatsAppClient whatsapp;
@@ -61,8 +61,9 @@ public class Rentals {
     private final OfficeAlerts alerts;
     private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public Rentals(JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
+    public Rentals(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
             sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.accounts = accounts;
@@ -73,17 +74,11 @@ public class Rentals {
     }
 
     /** Cloud Scheduler: the daily-report job. */
-    @Scheduled(cron = "0 15 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 15 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        int hour = ZonedDateTime.now(RIYADH).getHour();
+        int hour = Riyadh.now().getHour();
         if (hour < 10 || hour >= 20) return;
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> remind(LocalDate.now(RIYADH)));
-            } catch (RuntimeException e) {
-                log.warn("Rent reminders failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Rent reminders", office -> remind(Riyadh.today()));
     }
 
     /** Runs as the office. Returns how many messages went out. */

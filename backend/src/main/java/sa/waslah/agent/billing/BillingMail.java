@@ -2,7 +2,6 @@ package sa.waslah.agent.billing;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +16,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.common.Money;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -29,7 +30,6 @@ import sa.waslah.agent.tenant.TenantContext;
 public class BillingMail {
 
     private static final Logger log = LoggerFactory.getLogger(BillingMail.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar-SA-u-nu-latn-ca-gregory"));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d MMMM yyyy، h:mm a", Locale.forLanguageTag("ar-SA-u-nu-latn-ca-gregory"));
 
@@ -75,8 +75,8 @@ public class BillingMail {
         List<String> text = new ArrayList<>(List.of("فاتورة جديدة لمكتب «" + o.name() + "» جاهزة للدفع."));
         if (o.test()) text.add(TEST_NOTE);
         List<Email.Line> lines = lines(inv, false);
-        send(o, "فاتورة حداء " + inv.number() + ": " + money(inv.totalHalalas()), o2 -> new Email(
-                "فاتورة " + inv.number() + " بمبلغ " + money(inv.totalHalalas()), null, text, null,
+        send(o, "فاتورة حداء " + inv.number() + ": " + Money.fromHalalas(inv.totalHalalas()), o2 -> new Email(
+                "فاتورة " + inv.number() + " بمبلغ " + Money.fromHalalas(inv.totalHalalas()), null, text, null,
                 new Email.Button("ادفع الفاتورة", portal("/billing")), "الدفع عبر صفحة ميسّر الآمنة (مدى، فيزا، ماستركارد، Apple Pay).", lines));
     }
 
@@ -97,15 +97,15 @@ public class BillingMail {
                         .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3),
                                 rs.getTimestamp(4) == null ? null : rs.getTimestamp(4).toInstant().toString()}).single();
                 String paidUntil = jdbc.sql("select paid_until from offices").query(Timestamp.class).optional()
-                        .map(t -> DAY.format(t.toInstant().atZone(RIYADH))).orElse(null);
+                        .map(t -> DAY.format(t.toInstant().atZone(Riyadh.ZONE))).orElse(null);
                 List<String> text = new ArrayList<>(List.of("وصلتنا دفعتك، شكراً لك. هذا إيصال الدفع لمكتب «" + o.name() + "»."));
                 if ("SUBSCRIPTION".equals(inv.kind()) && paidUntil != null) text.add("اشتراكك فعّال حتى " + paidUntil + ".");
                 if (o.test()) text.add(TEST_NOTE);
                 List<Email.Line> lines = lines(inv, true);
                 lines.add(new Email.Line("طريقة الدفع", method(how[0], how[1])));
                 if (how[2] != null) lines.add(new Email.Line("MANUAL".equals(how[0]) ? "مرجع التحويل" : "مرجع العملية", how[2]));
-                if (how[3] != null) lines.add(new Email.Line("تاريخ الدفع", TIME.format(Instant.parse(how[3]).atZone(RIYADH))));
-                deliver(o, "إيصال دفع حداء " + inv.number(), new Email("إيصال الدفع " + inv.number() + ": " + money(inv.totalHalalas()), null,
+                if (how[3] != null) lines.add(new Email.Line("تاريخ الدفع", TIME.format(Instant.parse(how[3]).atZone(Riyadh.ZONE))));
+                deliver(o, "إيصال دفع حداء " + inv.number(), new Email("إيصال الدفع " + inv.number() + ": " + Money.fromHalalas(inv.totalHalalas()), null,
                         text, null, new Email.Button("عرض الإيصال", portal("/receipt/" + inv.id())),
                         "تجد كل الإيصالات في صفحة الاشتراك في لوحة حداء.", lines));
             } catch (RuntimeException e) {
@@ -127,9 +127,9 @@ public class BillingMail {
         List<Email.Line> lines = new ArrayList<>(List.of(
                 new Email.Line("الفاتورة", inv.number()),
                 new Email.Line("البيان", inv.description()),
-                new Email.Line("مبلغ الفاتورة", money(inv.totalHalalas())),
-                new Email.Line("المسترد", money(r.refundedHalalas()), true)));
-        send(o, "استرداد من حداء: " + money(r.refundedHalalas()), o2 -> new Email("استرداد " + money(r.refundedHalalas()), null, text,
+                new Email.Line("مبلغ الفاتورة", Money.fromHalalas(inv.totalHalalas())),
+                new Email.Line("المسترد", Money.fromHalalas(r.refundedHalalas()), true)));
+        send(o, "استرداد من حداء: " + Money.fromHalalas(r.refundedHalalas()), o2 -> new Email("استرداد " + Money.fromHalalas(r.refundedHalalas()), null, text,
                 null, new Email.Button("صفحة الاشتراك", portal("/billing")), null, lines));
     }
 
@@ -145,15 +145,15 @@ public class BillingMail {
             l.add(new Email.Line("الفترة", DAY.format(inv.periodStart()) + " – " + DAY.format(inv.periodEnd())));
         }
         if (inv.discountHalalas() > 0) {
-            l.add(new Email.Line("الخصم" + (inv.promoCode() == null ? "" : " (" + inv.promoCode() + ")"), "− " + money(inv.discountHalalas())));
+            l.add(new Email.Line("الخصم" + (inv.promoCode() == null ? "" : " (" + inv.promoCode() + ")"), "− " + Money.fromHalalas(inv.discountHalalas())));
         }
         // No VAT lines while Hidaa adds no VAT (not registered yet).
         if (inv.vatHalalas() > 0) {
-            l.add(new Email.Line("المبلغ قبل الضريبة", money(inv.subtotalHalalas())));
+            l.add(new Email.Line("المبلغ قبل الضريبة", Money.fromHalalas(inv.subtotalHalalas())));
             l.add(new Email.Line("ضريبة القيمة المضافة " + Math.round(inv.vatHalalas() * 100.0 / Math.max(1, inv.subtotalHalalas())) + "٪",
-                    money(inv.vatHalalas())));
+                    Money.fromHalalas(inv.vatHalalas())));
         }
-        l.add(new Email.Line(paid ? "المدفوع" : "الإجمالي المستحق", money(inv.totalHalalas()), true));
+        l.add(new Email.Line(paid ? "المدفوع" : "الإجمالي المستحق", Money.fromHalalas(inv.totalHalalas()), true));
         return l;
     }
 
@@ -171,10 +171,6 @@ public class BillingMail {
             default -> method;
         };
         return last4 == null ? name : name + " •••• " + last4;
-    }
-
-    static String money(long halalas) {
-        return String.format(Locale.ROOT, "%,.2f", halalas / 100.0) + " ريال";
     }
 
     private String portal(String path) {

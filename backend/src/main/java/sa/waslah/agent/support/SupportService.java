@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -31,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.SecurityConfig;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.tenant.TenantFilter;
@@ -265,7 +265,7 @@ public class SupportService {
             h.setTo(forwardTo);
             if (m.get("email") != null) h.setReplyTo((String) m.get("email"));
             h.setSubject("[حداء دعم] " + m.get("topic") + " — " + m.get("name") + " #" + id.toString().substring(0, 8).toUpperCase());
-            String when = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Riyadh")).format((Instant) m.get("at"));
+            String when = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(Riyadh.ZONE).format((Instant) m.get("at"));
             h.setText("الاسم: " + m.get("name")
                     + "\nالبريد: " + (m.get("email") == null ? "—" : m.get("email"))
                     + "\nالجوال: " + (m.get("phone") == null ? "—" : m.get("phone"))

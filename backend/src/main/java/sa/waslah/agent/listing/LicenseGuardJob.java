@@ -1,16 +1,17 @@
 package sa.waslah.agent.listing;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.OfficeAlerts;
-import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.office.Offices;
 
 /**
  * Feature 9 (حارس ترخيص الإعلان): search already hides listings whose ad license has expired.
@@ -21,31 +22,24 @@ import sa.waslah.agent.tenant.TenantContext;
 public class LicenseGuardJob {
 
     private static final Logger log = LoggerFactory.getLogger(LicenseGuardJob.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     static final int WARN_DAYS = 7;
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final OfficeAlerts alerts;
 
-    public LicenseGuardJob(JdbcClient jdbc, OfficeAlerts alerts) {
+    public LicenseGuardJob(Offices offices, JdbcClient jdbc, OfficeAlerts alerts) {
+        this.offices = offices;
         this.jdbc = jdbc;
         this.alerts = alerts;
     }
 
-    @Scheduled(cron = "0 0 6 * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 0 6 * * *", zone = Riyadh.ID)
     public void daily() {
-        LocalDate today = LocalDate.now(RIYADH);
-        // users is outside RLS: it is the list of offices; each office is then processed under its own tenant.
-        List<UUID> offices = jdbc.sql("select distinct office_id from users").query(UUID.class).list();
-        int raised = 0;
-        for (UUID office : offices) {
-            try {
-                raised += TenantContext.call(office, () -> runFor(office, today));
-            } catch (RuntimeException e) {
-                log.warn("License check failed for office {}: {}", office, e.getMessage());
-            }
-        }
-        log.info("License guard: {} offices checked, {} alerts raised", offices.size(), raised);
+        LocalDate today = Riyadh.today();
+        AtomicInteger raised = new AtomicInteger();
+        int checked = offices.each("License check", office -> raised.addAndGet(runFor(office, today)));
+        log.info("License guard: {} offices checked, {} alerts raised", checked, raised);
     }
 
     /** Must run under the office's tenant. Returns the number of new alerts. */

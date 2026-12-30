@@ -3,12 +3,8 @@ package sa.waslah.agent.listing;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -22,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Money;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
@@ -35,7 +32,6 @@ import sa.waslah.agent.whatsapp.OutboundMessageService;
 public class Bids {
 
     private static final Logger log = LoggerFactory.getLogger(Bids.class);
-    private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     /** Over this many times the bid reached, it is a slip of the tongue or of the transcript. */
     private static final BigDecimal TOO_FAR = BigDecimal.valueOf(2);
 
@@ -84,9 +80,9 @@ public class Bids {
 
     /** Writes down a customer's bid for the office to decide. A second one from them replaces the first. */
     public Placed place(UUID office, UUID conversation, UUID listing, BigDecimal amount, String customer) {
-        ListingStore.Listing l = listings.find(listing).filter(x -> "ACTIVE".equals(x.status()) && x.licenseValid(LocalDate.now(RIYADH))).orElse(null);
+        ListingStore.Listing l = listings.find(listing).filter(ListingStore.Listing::available).orElse(null);
         if (l == null) return new Placed(Outcome.NOT_AVAILABLE, null, null);
-        PriceType type = PriceType.of(l.priceType());
+        PriceType type = l.pricing();
         if (type != PriceType.BID) return new Placed(Outcome.NOT_FOR_BIDS, type, l.price());
         Outcome o = judge(amount, l.price());
         if (o != Outcome.PLACED) return new Placed(o, type, l.price());
@@ -95,8 +91,8 @@ public class Bids {
                         on conflict (listing_id, conversation_id) where status = 'PENDING' do update set amount = excluded.amount, created_at = now()""")
                 .params(office, listing, conversation, amount).update();
         boolean reached = l.limitPrice() != null && amount.compareTo(l.limitPrice()) >= 0;
-        alerts.raise(office, "BID", listing, "سومة جديدة على «" + l.title() + "»: " + money(amount) + " من " + customer
-                + (reached ? "، ووصلت الحد" : "، والسوم الحالي " + money(l.price())), "bid-" + listing + "-" + conversation + "-" + amount.toBigInteger());
+        alerts.raise(office, "BID", listing, "سومة جديدة على «" + l.title() + "»: " + Money.riyals(amount) + " من " + customer
+                + (reached ? "، ووصلت الحد" : "، والسوم الحالي " + Money.riyals(l.price())), "bid-" + listing + "-" + conversation + "-" + amount.toBigInteger());
         return new Placed(Outcome.PLACED, type, l.price());
     }
 
@@ -139,7 +135,7 @@ public class Bids {
         ListingStore.Listing l = listings.find(b.listing()).orElseThrow();
         boolean told = false;
         try {
-            outbound.sendText(b.conversation(), "أبشر، اعتمد المكتب سومتك على " + l.title() + " في " + l.district() + ": " + money(b.amount()), Sender.AGENT);
+            outbound.sendText(b.conversation(), "أبشر، اعتمد المكتب سومتك على " + l.title() + " في " + l.district() + ": " + Money.riyals(b.amount()), Sender.AGENT);
             told = true;
         } catch (RuntimeException e) {
             log.info("Bid {} accepted, customer not told: {}", id, e.getMessage());
@@ -168,9 +164,5 @@ public class Bids {
         if (done == 0) throw ApiException.conflict("bid_low", "السوم الحالي أعلى من هذا المبلغ، أو العقار ما هو على السوم");
         jdbc.sql("update listing_bids set status = 'OUTBID', decided_at = now() where listing_id = ? and status = 'PENDING' and amount < ?")
                 .params(listing, amount).update();
-    }
-
-    static String money(BigDecimal v) {
-        return String.format(Locale.ROOT, "%,d", v.setScale(0, RoundingMode.HALF_UP).longValue()) + " ريال";
     }
 }

@@ -3,12 +3,12 @@ package sa.waslah.agent.billing;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.common.Riyadh;
 
 /**
  * Plans from the home page: priced per conversation. A conversation is one customer the agent answered,
@@ -116,7 +116,6 @@ public class PlanLimits {
 
     /** Agent outcomes that mean a customer got an answer. */
     static final String COUNTED = "('replied', 'fallback', 'voice_note')";
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     private final JdbcClient jdbc;
 
@@ -163,20 +162,20 @@ public class PlanLimits {
     }
 
     public Usage usageThisMonth() {
-        LocalDate start = LocalDate.now(RIYADH).withDayOfMonth(1);
-        return usageBetween(start, LocalDate.now(RIYADH).plusDays(1));
+        LocalDate start = Riyadh.today().withDayOfMonth(1);
+        return usageBetween(start, Riyadh.today().plusDays(1));
     }
 
     public Usage usageSince(LocalDate start) {
-        return usageBetween(start, LocalDate.now(RIYADH).plusDays(1));
+        return usageBetween(start, Riyadh.today().plusDays(1));
     }
 
     /** Conversations started from {@code start} (inclusive) to {@code end} (exclusive), Riyadh days. */
     public Usage usageBetween(LocalDate start, LocalDate end) {
         Plan p = access().plan();
-        ZonedDateTime from = start.atStartOfDay(RIYADH);
+        ZonedDateTime from = start.atStartOfDay(Riyadh.ZONE);
         int n = jdbc.sql("select count(*) from agent_sessions where started_at >= greatest(?, (select counted_from from offices)) and started_at < ?")
-                .params(Timestamp.from(from.toInstant()), Timestamp.from(end.atStartOfDay(RIYADH).toInstant()))
+                .params(Timestamp.from(from.toInstant()), Timestamp.from(end.atStartOfDay(Riyadh.ZONE).toInstant()))
                 .query(Integer.class).single();
         int over = p.handsOverAtLimit() ? 0 : Math.max(0, n - p.includedConversations);
         BigDecimal sar = p.handsOverAtLimit() ? BigDecimal.ZERO : p.overagePerConversationSar.multiply(BigDecimal.valueOf(over));
@@ -185,7 +184,7 @@ public class PlanLimits {
 
     /** Agent replies to one conversation since midnight Riyadh time (abuse cap). */
     public int repliesTodayInConversation(UUID conversationId) {
-        ZonedDateTime from = LocalDate.now(RIYADH).atStartOfDay(RIYADH);
+        ZonedDateTime from = Riyadh.today().atStartOfDay(Riyadh.ZONE);
         return jdbc.sql("select count(*) from agent_runs where conversation_id = ? and outcome in " + COUNTED + " and created_at >= ?")
                 .params(conversationId, Timestamp.from(from.toInstant()))
                 .query(Integer.class).single();

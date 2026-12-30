@@ -3,8 +3,6 @@ package sa.waslah.agent.agent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +19,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
@@ -30,8 +29,8 @@ import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.OutboundMessageService;
 import sa.waslah.agent.whatsapp.WaAccounts;
-import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Answers new customer messages. Runs off the webhook thread, under the message's office.
@@ -41,8 +40,8 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 public class AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
-    private static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
+    private final WhatsAppSender sender;
     private final WaslahProperties props;
     private final AgentBrain brain;
     private final ConversationStore conversations;
@@ -65,27 +64,25 @@ public class AgentService {
     private final sa.waslah.agent.booking.BookingStore bookingStore;
     private final sa.waslah.agent.office.OfficeAlerts alerts;
     private final sa.waslah.agent.billing.Subscription subscription;
-    private final WaTemplates templates;
     private final sa.waslah.agent.report.OwnerReports ownerReports;
     private final sa.waslah.agent.rental.Rentals rentals;
     private final sa.waslah.agent.booking.ViewingRatings ratings;
     private final sa.waslah.agent.listing.PropertyOffers offers;
     private final sa.waslah.agent.listing.Bids bids;
 
-    public AgentService(WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
+    public AgentService(WhatsAppSender sender, WaslahProperties props, AgentBrain brain, ConversationStore conversations, ListingStore listings,
                         MarketerStore marketers, OutboundMessageService outbound, WaAccounts accounts,
                         WhatsAppClient whatsapp, JdbcClient jdbc, ObjectMapper json,
                         sa.waslah.agent.billing.PlanLimits plans, sa.waslah.agent.office.OfficeAlerts alerts,
                         sa.waslah.agent.booking.BookingService bookingService, sa.waslah.agent.booking.BookingStore bookingStore,
-                        sa.waslah.agent.billing.Subscription subscription, WaTemplates templates,
-                        sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
+                        sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.rental.Rentals rentals,
                         sa.waslah.agent.booking.ViewingRatings ratings, sa.waslah.agent.listing.PropertyOffers offers, sa.waslah.agent.listing.Bids bids) {
+        this.sender = sender;
         this.rentals = rentals;
         this.ratings = ratings;
         this.offers = offers;
         this.bids = bids;
         this.ownerReports = ownerReports;
-        this.templates = templates;
         this.subscription = subscription;
         this.bookingService = bookingService;
         this.bookingStore = bookingStore;
@@ -155,7 +152,7 @@ public class AgentService {
             alerts.raise(e.officeId(), "AGENT_STOPPED", null, state.suspendedAt() != null
                             ? "الوكيل متوقف لأن حساب المكتب موقوف من فريق حداء، ورسائل العملاء تنتظر ردكم في واتساب المكتب. تواصل مع الدعم: support@hidaaco.com"
                             : "الوكيل متوقف لأن الاشتراك غير فعّال، ورسائل العملاء تنتظر ردكم في المحادثات. فعّل الاشتراك من صفحة الاشتراك.",
-                    "stopped-" + LocalDate.now(RIYADH));
+                    "stopped-" + Riyadh.today());
             return;
         }
         List<Msg> history = recent(e.conversationId(), props.agent().historyLimit());
@@ -186,7 +183,7 @@ public class AgentService {
             send(e.conversationId(), AgentPrompt.VOICE_NOTE_REPLY);
             alerts.raise(e.officeId(), "VOICE_NOTE", e.conversationId(),
                     "عميل أرسل رسالة صوتية لم يفهمها حداء، وطلب منه يعيدها أو يكتب طلبه. تقدر تسمعها وترد من واتساب المكتب",
-                    "voice-" + e.conversationId() + "-" + LocalDate.now(RIYADH));
+                    "voice-" + e.conversationId() + "-" + Riyadh.today());
             recordRun(e, "none", heard, 0, json.createArrayNode(), "voice_note", null);
             return;
         }
@@ -212,7 +209,7 @@ public class AgentService {
 
         List<AgentPrompt.Fact> facts = jdbc.sql("select question, answer from agent_facts order by created_at limit 40")
                 .query((rs, n) -> new AgentPrompt.Fact(rs.getString(1), rs.getString(2))).list();
-        AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, LocalDate.now(RIYADH), facts), turns, tools, prior);
+        AgentBrain.Outcome out = brain.respond(AgentPrompt.system(officeName, fal, Riyadh.today(), facts), turns, tools, prior);
         boolean firstReply = history.stream().noneMatch(m -> "AGENT".equals(m.sender()));
         send(e.conversationId(), AgentPrompt.withIntro(out.reply(), firstReply, officeName, fal));
 
@@ -312,7 +309,7 @@ public class AgentService {
      */
     private boolean limited(InboundMessageEvent e, List<Msg> history) {
         if (plans.mustHandOver(e.conversationId())) {
-            String month = LocalDate.now(RIYADH).toString().substring(0, 7);
+            String month = Riyadh.today().toString().substring(0, 7);
             alerts.raise(e.officeId(), "PLAN_LIMIT", null,
                     "وصلت حد محادثات باقة البداية هذا الشهر، فصار حداء يحوّل لك المحادثات الجديدة. رقِّ الباقة ليكمل الرد عنك.",
                     "plan-limit-" + month);
@@ -322,7 +319,7 @@ public class AgentService {
         }
         int cap = props.agent().dailyReplyCap();
         if (cap > 0 && plans.repliesTodayInConversation(e.conversationId()) >= cap) {
-            String key = "cap-" + e.conversationId() + "-" + LocalDate.now(RIYADH);
+            String key = "cap-" + e.conversationId() + "-" + Riyadh.today();
             if (alerts.raise(e.officeId(), "REPLY_CAP", e.conversationId(),
                     "عميل تجاوز " + cap + " رداً آلياً اليوم؛ توقف الوكيل في محادثته حتى الغد.", key)) {
                 handoffQuietly(e, "تجاوز العميل الحد اليومي للردود الآلية (" + cap + "). راجع المحادثة.");
@@ -460,17 +457,7 @@ public class AgentService {
         if (conv.waAccountId() == null || ConversationStore.SANDBOX.equals(conv.waId())) {
             return;
         }
-        try {
-            WaAccounts.Account acct = accounts.forTemplates(conv.waAccountId()).orElse(null);
-            if (acct == null) return;
-            Optional<WaTemplates.Resolved> template = templates.resolve(acct.id(), WaTemplates.Kind.HANDOFF);
-            if (template.isEmpty()) return;
-            // Template parameters cannot contain line breaks or runs of spaces.
-            whatsapp.sendTemplate(accounts.credentials(acct), m.waPhone(), template.get().name(), template.get().language(),
-                    List.of(customer, summary.replaceAll("\\s+", " ").trim()));
-        } catch (RuntimeException ex) {
-            log.warn("Could not alert marketer {}: {}", m.id(), ex.getMessage());
-        }
+        sender.toMarketer(conv.waAccountId(), m.waPhone(), customer, summary);
     }
 
     private void recordRun(InboundMessageEvent e, String model, Llm.Usage usage, long latencyMs, ArrayNode calls,

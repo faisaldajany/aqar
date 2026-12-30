@@ -225,7 +225,7 @@ class DbAgentTools implements AgentTools {
             return error("listing_id must be an id returned by search_listings");
         }
         Optional<ListingStore.Listing> l = listings.find(id);
-        if (l.isEmpty() || !"ACTIVE".equals(l.get().status()) || !l.get().licenseValid(java.time.LocalDate.now())) {
+        if (l.isEmpty() || !l.get().available()) {
             return error("listing not available");
         }
         licenses.add(l.get().adLicense());

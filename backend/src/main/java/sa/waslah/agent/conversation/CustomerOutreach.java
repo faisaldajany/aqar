@@ -1,21 +1,16 @@
 package sa.waslah.agent.conversation;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -26,14 +21,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
-import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.common.Money;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.PriceType;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.MessagingWindowPolicy;
-import sa.waslah.agent.whatsapp.OutboundMessageService;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Messages to past customers, never to anyone who answered «إيقاف»:
@@ -50,10 +46,8 @@ import sa.waslah.agent.whatsapp.WaTemplates;
 public class CustomerOutreach {
 
     private static final Logger log = LoggerFactory.getLogger(CustomerOutreach.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     /** A customer who got a listing message less than this ago is not ticked by default. */
     static final Duration RECENT_ALERT = Duration.ofDays(3);
-    static final BigDecimal OVER_BUDGET = new BigDecimal("1.10");
     static final int MAX_SEND = 100;
     static final int CHECKINS_PER_RUN = 30;
 
@@ -70,35 +64,28 @@ public class CustomerOutreach {
     public record Result(UUID conversationId, boolean sent, String via, String error) {
     }
 
-    record Candidate(UUID conversationId, String name, String waId, String purpose, String type, String districts,
-                     BigDecimal budgetMin, BigDecimal budgetMax, String payment, String timeline, Instant lastInboundAt,
-                     UUID waAccountId, Instant lastAlertAt) {
-    }
-
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final ListingStore listings;
-    private final OutboundMessageService outbound;
+    private final WhatsAppSender sender;
     private final WaTemplates templates;
-    private final WaAccounts accounts;
-    private final ConversationStore conversations;
     private final MessagingWindowPolicy window;
     private final sa.waslah.agent.billing.PlanLimits plans;
     private final sa.waslah.agent.billing.Subscription subscription;
     private final sa.waslah.agent.office.OfficeAlerts alerts;
 
-    public CustomerOutreach(JdbcClient jdbc, ListingStore listings, OutboundMessageService outbound, WaTemplates templates,
-                            WaAccounts accounts, ConversationStore conversations, MessagingWindowPolicy window,
+    public CustomerOutreach(Offices offices, JdbcClient jdbc, ListingStore listings, WhatsAppSender sender, WaTemplates templates,
+                            MessagingWindowPolicy window,
                             sa.waslah.agent.billing.Subscription subscription, sa.waslah.agent.office.OfficeAlerts alerts,
             sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.subscription = subscription;
         this.alerts = alerts;
         this.jdbc = jdbc;
         this.listings = listings;
-        this.outbound = outbound;
+        this.sender = sender;
         this.templates = templates;
-        this.accounts = accounts;
-        this.conversations = conversations;
         this.window = window;
     }
 
@@ -112,19 +99,19 @@ public class CustomerOutreach {
     public List<Match> matches(UUID listingId) {
         ListingStore.Listing l = listings.find(listingId)
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود."));
-        return matches(l, new Waiting(candidates()));
+        return matches(l, new Matching.Waiting(candidates()));
     }
 
-    private List<Match> matches(ListingStore.Listing l, Waiting waiting) {
-        List<Candidate> asked = waiting.wanting(l).customers();
+    private List<Match> matches(ListingStore.Listing l, Matching.Waiting waiting) {
+        List<Matching.Candidate> asked = waiting.wanting(l).customers();
         if (asked.isEmpty()) return List.of();
         Set<UUID> sent = Set.copyOf(jdbc.sql("select conversation_id from listing_alerts where listing_id = ? and status = 'SENT'")
                 .param(l.id()).query(UUID.class).list());
         Instant now = Instant.now();
         // Only a dozen ranks exist, so putting each customer with their rank takes the place of a sort.
         Map<Integer, List<Match>> byRank = new TreeMap<>();
-        for (Candidate c : asked) {
-            List<String> why = why(c, l);
+        for (Matching.Candidate c : asked) {
+            List<String> why = Matching.why(c, l);
             if (why == null) continue;
             boolean already = sent.contains(c.conversationId());
             boolean recent = c.lastAlertAt() != null && c.lastAlertAt().isAfter(now.minus(RECENT_ALERT));
@@ -145,18 +132,18 @@ public class CustomerOutreach {
     /** For the listings page: how many customers each active listing fits and have not been told yet. */
     public Map<UUID, Integer> counts() {
         Map<UUID, Integer> out = new LinkedHashMap<>();
-        List<Candidate> all = candidates();
+        List<Matching.Candidate> all = candidates();
         if (all.isEmpty()) return out;
-        Waiting waiting = new Waiting(all);
+        Matching.Waiting waiting = new Matching.Waiting(all);
         Map<UUID, Set<UUID>> told = new HashMap<>();
         jdbc.sql("select listing_id, conversation_id from listing_alerts where status = 'SENT'").query((rs, n) ->
                 told.computeIfAbsent(rs.getObject(1, UUID.class), k -> new HashSet<>()).add(rs.getObject(2, UUID.class))).list();
         for (ListingStore.Listing l : listings.all()) {
-            if (!"ACTIVE".equals(l.status())) continue;
+            if (!l.active()) continue;
             Set<UUID> heard = told.getOrDefault(l.id(), Set.of());
             int n = 0;
-            for (Candidate c : waiting.wanting(l).customers()) {
-                if (affords(c, l) && !heard.contains(c.conversationId())) n++;
+            for (Matching.Candidate c : waiting.wanting(l).customers()) {
+                if (Matching.affords(c, l) && !heard.contains(c.conversationId())) n++;
             }
             if (n > 0) out.put(l.id(), n);
         }
@@ -170,8 +157,8 @@ public class CustomerOutreach {
         if (conversationIds.size() > MAX_SEND) throw ApiException.badRequest("too_many", "حتى " + MAX_SEND + " عميل في المرة.");
         ListingStore.Listing l = listings.find(listingId)
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود."));
-        if (!"ACTIVE".equals(l.status())) throw ApiException.conflict("not_active", "العقار غير معروض الآن.");
-        return send(l, matches(l, new Waiting(candidates())), conversationIds);
+        if (!l.active()) throw ApiException.conflict("not_active", "العقار غير معروض الآن.");
+        return send(l, matches(l, new Matching.Waiting(candidates())), conversationIds);
     }
 
     private List<Result> send(ListingStore.Listing l, List<Match> matches, List<UUID> conversationIds) {
@@ -188,7 +175,7 @@ public class CustomerOutreach {
                 out.add(new Result(id, false, null, "أُرسل له هذا العقار من قبل."));
                 continue;
             }
-            Result r = deliverListing(l, m);
+            Result r = result(id, sender.toCustomer(id, newListing(l, firstName(m.name()))));
             jdbc.sql("""
                             insert into listing_alerts (office_id, listing_id, conversation_id, status, via, error)
                             values (?, ?, ?, ?, ?, ?)
@@ -200,54 +187,39 @@ public class CustomerOutreach {
         return out;
     }
 
-    private Result deliverListing(ListingStore.Listing l, Match m) {
-        String name = m.name() == null ? null : m.name().split("\\s+")[0];
-        PriceType type = PriceType.of(l.priceType());
-        if (m.windowOpen()) {
-            StringBuilder text = new StringBuilder("أهلاً").append(name == null ? "" : " " + name)
-                    .append("، وصلنا عقار قد يناسب طلبك: ").append(l.title()).append(" في ").append(l.district())
-                    .append(" ").append(type.phrase(money(l.price())));
-            if (l.areaSqm() != null) text.append("، المساحة ").append(l.areaSqm().stripTrailingZeros().toPlainString()).append(" م²");
-            if (l.rooms() != null) text.append("، ").append(l.rooms()).append(" غرف");
-            text.append(". تحب أرسل لك الصور والموقع، أو أحجز لك موعد معاينة؟");
-            try {
-                outbound.sendText(m.conversationId(), text.toString(), Sender.AGENT);
-                return new Result(m.conversationId(), true, "TEXT", null);
-            } catch (RuntimeException e) {
-                return new Result(m.conversationId(), false, "TEXT", e.getMessage());
-            }
-        }
-        String price = type.amount(money(l.price())); // the template Meta approved says «بسعر» itself
-        String text = "أهلاً " + (name == null ? "عميلنا العزيز" : name) + "، وصلنا عقار قد يناسب طلبك: " + l.title()
-                + " في " + l.district() + " بسعر " + price + ".";
-        return template(m.conversationId(), WaTemplates.Kind.NEW_LISTING,
-                List.of(name == null ? "عميلنا العزيز" : name, l.title(), l.district(), price), text);
+    private static WhatsAppSender.Message newListing(ListingStore.Listing l, String name) {
+        PriceType type = l.pricing();
+        String money = Money.riyals(l.price()), what = "، وصلنا عقار قد يناسب طلبك: " + l.title() + " في " + l.district();
+        StringBuilder text = new StringBuilder("أهلاً").append(name == null ? "" : " " + name).append(what).append(" ").append(type.phrase(money));
+        if (l.areaSqm() != null) text.append("، المساحة ").append(l.areaSqm().stripTrailingZeros().toPlainString()).append(" م²");
+        if (l.rooms() != null) text.append("، ").append(l.rooms()).append(" غرف");
+        text.append(". تحب أرسل لك الصور والموقع، أو أحجز لك موعد معاينة؟");
+        String price = type.amount(money), to = orDear(name); // the template Meta approved says «بسعر» itself
+        return new WhatsAppSender.Message(text.toString(), WaTemplates.Kind.NEW_LISTING, List.of(to, l.title(), l.district(), price),
+                "أهلاً " + to + what + " بسعر " + price + ".");
     }
 
-    /** An approved template outside the 24-hour window, stored in the chat so the office and the agent see it. */
-    private Result template(UUID conversationId, WaTemplates.Kind kind, List<String> params, String shown) {
-        ConversationStore.ConversationRef conv = conversations.find(conversationId).orElse(null);
-        WaAccounts.Account a = conv == null || conv.waAccountId() == null ? null : accounts.forTemplates(conv.waAccountId()).orElse(null);
-        if (a == null) {
-            return new Result(conversationId, false, "TEMPLATE", "لا يوجد رقم واتساب مربوط بهذه المحادثة.");
-        }
-        Optional<WaTemplates.Resolved> t = templates.resolve(a.id(), kind);
-        if (t.isEmpty()) {
-            return new Result(conversationId, false, "TEMPLATE",
-                    "مضى أكثر من 24 ساعة على آخر رسالة منه، وقالب «" + (kind == WaTemplates.Kind.NEW_LISTING ? "عقار جديد" : kind == WaTemplates.Kind.PRICE_DROP ? "نزول السعر" : "المتابعة")
-                            + "» لم تعتمده Meta بعد. تابع حالته في صفحة ربط واتساب.");
-        }
-        try {
-            List<String> clean = params.stream().map(p -> p == null ? "" : p.replaceAll("\\s+", " ").trim()).toList();
-            String wamid = outbound.client().sendTemplate(accounts.credentials(a), conv.waId(), t.get().name(), t.get().language(), clean);
-            Instant now = Instant.now();
-            conversations.insertMessage(a.officeId(), conversationId, wamid, "OUT", Sender.SYSTEM, "template", shown, null, "sent", now);
-            conversations.touchOutbound(conversationId, now);
-            return new Result(conversationId, true, "TEMPLATE", null);
-        } catch (RuntimeException e) {
-            log.warn("{} template to conversation {} not sent: {}", kind, conversationId, e.getMessage());
-            return new Result(conversationId, false, "TEMPLATE", "رفض واتساب الإرسال: " + e.getMessage());
-        }
+    private static WhatsAppSender.Message priceDrop(ListingStore.Listing l, BigDecimal was, String name) {
+        String to = orDear(name), before = Money.riyals(was), now = Money.riyals(l.price());
+        String text = "أهلاً " + to + "، نزل سعر " + l.title() + " في " + l.district() + " من " + before + " إلى " + now;
+        return new WhatsAppSender.Message(text + ". تحب أحجز لك معاينة؟", WaTemplates.Kind.PRICE_DROP, List.of(to, l.title(), l.district(), before, now), text);
+    }
+
+    private static WhatsAppSender.Message checkIn(String need, String name) {
+        String to = orDear(name);
+        return new WhatsAppSender.Message(null, WaTemplates.Kind.CHECKIN, List.of(to, need), "أهلاً " + to + "، ما زلت تبحث عن " + need + "؟ (متابعة تلقائية)");
+    }
+
+    private static String firstName(String name) {
+        return name == null ? null : name.split("\\s+")[0];
+    }
+
+    private static String orDear(String firstName) {
+        return firstName == null ? "عميلنا العزيز" : firstName;
+    }
+
+    private static Result result(UUID conversation, WhatsAppSender.Sent s) {
+        return new Result(conversation, s.ok(), s.via(), s.error());
     }
 
     // ---- Quiet customers ----
@@ -283,27 +255,20 @@ public class CustomerOutreach {
     }
 
     /** Hourly (Cloud Scheduler: the daily-report job). Check-ins only in the daytime, Riyadh. */
-    @Scheduled(cron = "0 10 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 10 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        int hour = ZonedDateTime.now(RIYADH).getHour();
+        int hour = Riyadh.now().getHour();
         if (hour < 10 || hour >= 20) return;
         everyOffice();
     }
 
     void everyOffice() {
-        // The offices table shows nothing outside an office (row-level security), so the list comes from users.
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> {
-                    if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
-                    newListings();
-                    priceDrops();
-                    checkIns();
-                });
-            } catch (RuntimeException e) {
-                log.warn("Customer messages failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Customer messages", office -> {
+            if (!subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT)) return;
+            newListings();
+            priceDrops();
+            checkIns();
+        });
     }
 
     // ---- Price drops ----
@@ -336,7 +301,7 @@ public class CustomerOutreach {
     }
 
     /** Of those who saw the old price, the ones it still fits, best first. */
-    private List<Match> waitingForPrice(ListingStore.Listing l, Set<UUID> saw, Waiting waiting) {
+    private List<Match> waitingForPrice(ListingStore.Listing l, Set<UUID> saw, Matching.Waiting waiting) {
         return saw == null ? List.of() : matches(l, waiting).stream().filter(m -> saw.contains(m.conversationId())).toList();
     }
 
@@ -354,14 +319,14 @@ public class CustomerOutreach {
                 .query((rs, n) -> new Drop(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).list();
         if (drops.isEmpty()) return out;
         Map<UUID, Set<UUID>> saw = sawOldPrice(drops.stream().map(Drop::id).toList());
-        Waiting waiting = saw.isEmpty() ? null : new Waiting(candidates());
+        Matching.Waiting waiting = saw.isEmpty() ? null : new Matching.Waiting(candidates());
         Map<UUID, ListingStore.Listing> byId = new HashMap<>();
         if (waiting != null) for (ListingStore.Listing l : listings.all()) byId.put(l.id(), l);
         for (Drop d : drops) {
             Set<UUID> who = saw.getOrDefault(d.id(), Set.of());
             ListingStore.Listing l = byId.get(d.id());
             long n = who.isEmpty() || l == null ? 0
-                    : waiting.wanting(l).customers().stream().filter(c -> who.contains(c.conversationId()) && affords(c, l)).count();
+                    : waiting.wanting(l).customers().stream().filter(c -> who.contains(c.conversationId()) && Matching.affords(c, l)).count();
             out.put(d.id(), Map.of("was", d.was(), "waiting", (int) n));
         }
         return out;
@@ -371,7 +336,7 @@ public class CustomerOutreach {
     public Map<String, Object> sendPriceDrop(UUID listing) {
         plans.require(sa.waslah.agent.billing.PlanLimits.Feature.REACH_OUT);
         ListingStore.Listing l = listings.find(listing).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
-        List<Result> results = sendPriceDrop(l, waitingForPrice(l, sawOldPrice(List.of(listing)).get(listing), new Waiting(candidates()))
+        List<Result> results = sendPriceDrop(l, waitingForPrice(l, sawOldPrice(List.of(listing)).get(listing), new Matching.Waiting(candidates()))
                 .stream().limit(MAX_SEND).toList());
         Map<String, Object> out = new LinkedHashMap<>();
         long sent = results.stream().filter(Result::sent).count();
@@ -387,19 +352,7 @@ public class CustomerOutreach {
                 .query(BigDecimal.class).optional().orElseThrow(() -> ApiException.conflict("no_drop", "سعر العقار ما نزل"));
         List<Result> out = new ArrayList<>();
         for (Match m : to) {
-            String name = m.name() == null ? "عميلنا العزيز" : m.name().split("\\s+")[0];
-            String text = "أهلاً " + name + "، نزل سعر " + l.title() + " في " + l.district() + " من " + money(was) + " إلى " + money(l.price());
-            Result r;
-            if (m.windowOpen()) {
-                try {
-                    outbound.sendText(m.conversationId(), text + ". تحب أحجز لك معاينة؟", Sender.AGENT);
-                    r = new Result(m.conversationId(), true, "TEXT", null);
-                } catch (RuntimeException e) {
-                    r = new Result(m.conversationId(), false, "TEXT", e.getMessage());
-                }
-            } else {
-                r = template(m.conversationId(), WaTemplates.Kind.PRICE_DROP, List.of(name, l.title(), l.district(), money(was), money(l.price())), text);
-            }
+            Result r = result(m.conversationId(), sender.toCustomer(m.conversationId(), priceDrop(l, was, firstName(m.name()))));
             jdbc.sql("""
                             insert into listing_alerts (office_id, listing_id, conversation_id, kind, status, via, error)
                             values (?, ?, ?, 'PRICE', ?, ?, ?)
@@ -426,7 +379,7 @@ public class CustomerOutreach {
         int total = 0, left = leftToday();
         Instant recent = Instant.now().minus(RECENT_ALERT);
         Map<UUID, Set<UUID>> saw = sawOldPrice(dropped.stream().map(Fresh::id).toList());
-        Waiting waiting = new Waiting(candidates());
+        Matching.Waiting waiting = new Matching.Waiting(candidates());
         Set<UUID> toldNow = new HashSet<>(); // one message a customer, also within this run
         for (Fresh l : dropped) {
             if (left <= 0) break;
@@ -494,7 +447,7 @@ public class CustomerOutreach {
         int left = leftToday();
         int total = 0;
         Set<UUID> withPerson = withPerson();
-        Waiting waiting = new Waiting(candidates());
+        Matching.Waiting waiting = new Matching.Waiting(candidates());
         Set<UUID> toldNow = new HashSet<>(); // one listing a customer, also within this run
         for (Fresh l : fresh) {
             if (left <= 0) break;
@@ -531,7 +484,7 @@ public class CustomerOutreach {
     int checkIns() {
         Integer days = jdbc.sql("select quiet_followup_days from offices").query(Integer.class).optional().orElse(null);
         if (days == null) return 0;
-        List<Candidate> quiet = jdbc.sql(CANDIDATES + """
+        List<Matching.Candidate> quiet = jdbc.sql(CANDIDATES + """
                           and l.stage in ('NEW', 'CONTACTED', 'VIEWING')
                           and c.last_inbound_at < now() - make_interval(days => :d)
                           and c.last_inbound_at > now() - make_interval(days => :d + 14)
@@ -543,15 +496,12 @@ public class CustomerOutreach {
                 .param("sandbox", ConversationStore.SANDBOX).param("d", days).param("max", CHECKINS_PER_RUN * 3)
                 .query(CustomerOutreach::candidate).list();
         int sent = 0;
-        for (Candidate c : quiet) {
+        for (Matching.Candidate c : quiet) {
             if (sent >= CHECKINS_PER_RUN) break;
             String t = WorkspaceController.temperature(c.purpose(), c.budgetMax(), c.payment(), c.timeline());
             if ("COLD".equals(t)) continue;
-            String name = c.name() == null ? null : c.name().split("\\s+")[0];
-            String need = need(c);
-            Result r = template(c.conversationId(), WaTemplates.Kind.CHECKIN, List.of(name == null ? "عميلنا العزيز" : name, need),
-                    "أهلاً " + (name == null ? "عميلنا العزيز" : name) + "، ما زلت تبحث عن " + need + "؟ (متابعة تلقائية)");
-            if (!r.sent()) {
+            WhatsAppSender.Sent r = sender.template(c.conversationId(), checkIn(need(c), firstName(c.name())));
+            if (!r.ok()) {
                 // Usually the template is not approved yet: the same for everyone, so stop until the next run.
                 log.info("Check-ins for office {} paused: {}", TenantContext.require(), r.error());
                 break;
@@ -576,7 +526,7 @@ public class CustomerOutreach {
               and l.purpose is not null and l.property_type is not null and l.districts is not null
             """;
 
-    private List<Candidate> candidates() {
+    private List<Matching.Candidate> candidates() {
         return jdbc.sql(CANDIDATES + """
                           and l.stage not in ('WON', 'LOST')
                           and coalesce(c.last_message_at, c.created_at) > now() - interval '180 days'
@@ -584,18 +534,11 @@ public class CustomerOutreach {
                 .param("sandbox", ConversationStore.SANDBOX).query(CustomerOutreach::candidate).list();
     }
 
-    private static Candidate candidate(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+    private static Matching.Candidate candidate(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         Timestamp in = rs.getTimestamp(11), alert = rs.getTimestamp(13);
-        return new Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+        return new Matching.Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getString(10),
                 in == null ? null : in.toInstant(), rs.getObject(12, UUID.class), alert == null ? null : alert.toInstant());
-    }
-
-    /**
-     * The listing's price against what customers wanting one like it said they can pay (the last 180 days of chats): how
-     * many asked, how many gave a budget, how many of those are under the price, and the middle budget.
-     */
-    public record Advice(int asked, int withBudget, int below, BigDecimal median) {
     }
 
     /** Fewer budgets than this say nothing about a price. */
@@ -604,12 +547,12 @@ public class CustomerOutreach {
     /** For every active listing at least {@link #ENOUGH} customers gave a budget for. Without the plan, only how many asked. */
     public Map<UUID, Map<String, Object>> priceAdvice() {
         boolean full = plans.has(sa.waslah.agent.billing.PlanLimits.Feature.PRICE_ADVICE);
-        Waiting waiting = new Waiting(candidates());
+        Matching.Waiting waiting = new Matching.Waiting(candidates());
         Map<UUID, Map<String, Object>> out = new LinkedHashMap<>();
         for (ListingStore.Listing l : listings.all()) {
             // A bid (سوم) is not what the owner asks, so budgets say nothing about it.
-            if (!"ACTIVE".equals(l.status()) || l.price() == null || "BID".equals(l.priceType())) continue;
-            Advice a = advice(l, waiting);
+            if (!l.active() || l.price() == null || l.pricing() == PriceType.BID) continue;
+            Matching.Advice a = Matching.advice(l, waiting);
             if (a.withBudget() < ENOUGH) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("asked", a.asked());
@@ -621,125 +564,8 @@ public class CustomerOutreach {
         return out;
     }
 
-    static Advice advice(ListingStore.Listing l, Waiting waiting) {
-        // The same customers as for matching, whatever their budget.
-        Waiting.Group g = waiting.wanting(l);
-        BigDecimal[] budgets = g.budgets();
-        int lo = 0, hi = budgets.length; // how many are under the price
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (budgets[mid].compareTo(l.price()) < 0) lo = mid + 1;
-            else hi = mid;
-        }
-        return new Advice(g.customers().size(), budgets.length, lo, budgets.length == 0 ? null : budgets[budgets.length / 2]);
-    }
-
-    /**
-     * Customers by what they asked for. A listing is held against the few different (purpose, type, district) asked for,
-     * not against every customer, and listings of the same kind in the same district share the answer.
-     */
-    static final class Waiting {
-
-        /** @param budgets the budgets they gave, smallest first; worked out once, when first needed */
-        static final class Group {
-            private final List<Candidate> customers;
-            private BigDecimal[] budgets;
-
-            Group(List<Candidate> customers) {
-                this.customers = customers;
-            }
-
-            List<Candidate> customers() {
-                return customers;
-            }
-
-            BigDecimal[] budgets() {
-                if (budgets == null) {
-                    budgets = customers.stream().map(Candidate::budgetMax).filter(b -> b != null && b.signum() > 0).sorted().toArray(BigDecimal[]::new);
-                }
-                return budgets;
-            }
-        }
-
-        record Kind(String purpose, String type, String district) {
-        }
-
-        /** purpose → type → district → customers, in the words' {@link #key} form. */
-        private final Map<String, Map<String, Map<String, List<Candidate>>>> asked = new HashMap<>();
-        private final Map<Kind, Group> found = new HashMap<>();
-
-        Waiting(List<Candidate> all) {
-            for (Candidate c : all) {
-                String type = key(c.type());
-                if (type.isEmpty()) continue;
-                Map<String, List<Candidate>> places = asked.computeIfAbsent(c.purpose(), k -> new HashMap<>()).computeIfAbsent(type, k -> new HashMap<>());
-                for (String d : PLACES.split(c.districts())) {
-                    String place = key(d);
-                    if (!place.isEmpty()) places.computeIfAbsent(place, k -> new ArrayList<>()).add(c);
-                }
-            }
-        }
-
-        /** Customers who want a property of this purpose and type in this district, whatever their budget. */
-        Group wanting(ListingStore.Listing l) {
-            if (l.purpose() == null) return new Group(List.of());
-            return found.computeIfAbsent(new Kind(l.purpose(), key(l.propertyType()), key(l.district())), k -> {
-                if (k.type().isEmpty() || k.district().isEmpty()) return new Group(List.of());
-                Map<UUID, Candidate> in = new LinkedHashMap<>(); // someone who named two places near it counts once
-                asked.getOrDefault(k.purpose(), Map.of()).forEach((type, places) -> {
-                    if (!same(type, k.type())) return;
-                    places.forEach((place, customers) -> {
-                        if (same(place, k.district())) for (Candidate c : customers) in.put(c.conversationId(), c);
-                    });
-                });
-                return new Group(List.copyOf(in.values()));
-            });
-        }
-
-        private static boolean same(String a, String b) {
-            return a.contains(b) || b.contains(a);
-        }
-    }
-
-    private static final Pattern PLACES = Pattern.compile("[،,;/]");
-    private static final BigDecimal UNDER_BUDGET = new BigDecimal("0.7");
-
-    /** Within the customer's budget or a little over, and not far under what they are after. */
-    static boolean affords(Candidate c, ListingStore.Listing l) {
-        BigDecimal price = l.price();
-        if (price == null) return true;
-        if (c.budgetMax() != null && c.budgetMax().signum() > 0 && price.compareTo(c.budgetMax().multiply(OVER_BUDGET)) > 0) return false;
-        // A bid still goes up, so a low one rules nobody out.
-        return c.budgetMin() == null || "BID".equals(l.priceType()) || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
-    }
-
-    /** Why the listing fits a customer who wants one like it, or null if their budget rules it out. */
-    private static List<String> why(Candidate c, ListingStore.Listing l) {
-        if (!affords(c, l)) return null;
-        List<String> why = new ArrayList<>(2);
-        why.add("يريد " + c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + " في " + l.district());
-        BigDecimal price = l.price();
-        if (price == null || c.budgetMax() == null || c.budgetMax().signum() <= 0) why.add("لم يذكر ميزانيته");
-        else if (price.compareTo(c.budgetMax()) <= 0) why.add("ضمن ميزانيته (" + money(c.budgetMax()) + ")");
-        else why.add("أعلى من ميزانيته بـ" + price.subtract(c.budgetMax()).multiply(BigDecimal.valueOf(100))
-                    .divide(c.budgetMax(), 0, RoundingMode.CEILING) + "٪");
-        return why;
-    }
-
-    private static final Pattern AL = Pattern.compile("^ال"), SPACE_AL = Pattern.compile("\\s+ال");
-
-    /** For comparing places and types: spelling variants, «حي», and a leading «ال» do not matter. */
-    static String key(String s) {
-        return SPACE_AL.matcher(AL.matcher(CustomersController.norm(s)).replaceFirst("")).replaceAll(" ").trim();
-    }
-
-    private static String need(Candidate c) {
+    private static String need(Matching.Candidate c) {
         String first = c.districts() == null ? "" : c.districts().split("[،,;/]")[0].trim();
         return c.type() + ("SALE".equals(c.purpose()) ? " للشراء" : " للإيجار") + (first.isEmpty() ? "" : " في " + first);
-    }
-
-    static String money(BigDecimal v) {
-        if (v == null) return "";
-        return String.format(Locale.ROOT, "%,d", v.setScale(0, RoundingMode.HALF_UP).longValue()) + " ريال";
     }
 }

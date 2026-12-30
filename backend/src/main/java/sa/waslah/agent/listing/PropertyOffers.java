@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WhatsAppClient;
@@ -42,6 +43,7 @@ public class PropertyOffers {
     public record Accept(UUID listingId) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final OfficeAlerts alerts;
     private final WaAccounts accounts;
@@ -49,8 +51,9 @@ public class PropertyOffers {
     private final ListingStore listings;
     private final sa.waslah.agent.billing.PlanLimits plans;
 
-    public PropertyOffers(JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
+    public PropertyOffers(Offices offices, JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
             sa.waslah.agent.billing.PlanLimits plans) {
+        this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.alerts = alerts;
@@ -115,15 +118,9 @@ public class PropertyOffers {
     /** Every 5 minutes (Cloud Scheduler: the bookings job). */
     @Scheduled(fixedDelay = 300_000, initialDelay = 90_000)
     public void tick() {
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> jdbc.sql("""
-                                select id from property_offers where status = 'OPEN' and updated_at > now() - interval '7 days'""")
-                        .query(UUID.class).list().forEach(this::collect));
-            } catch (RuntimeException e) {
-                log.warn("Offer photos not collected for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Offer photos", office -> jdbc.sql("""
+                        select id from property_offers where status = 'OPEN' and updated_at > now() - interval '7 days'""")
+                .query(UUID.class).list().forEach(this::collect));
     }
 
     /** Fetches the photos not fetched yet. Runs as the office. */

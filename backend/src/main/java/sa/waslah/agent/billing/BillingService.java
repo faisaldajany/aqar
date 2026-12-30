@@ -5,7 +5,6 @@ import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.affiliate.AffiliateLedger;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.OfficeAlerts;
 
 /** Invoices and payments. Everything except {@link #officeForProviderRef} runs under the office's tenant. */
@@ -23,7 +23,6 @@ import sa.waslah.agent.office.OfficeAlerts;
 public class BillingService {
 
     private static final Logger log = LoggerFactory.getLogger(BillingService.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record Invoice(UUID id, String number, String kind, String plan, String cycle, String description,
                           LocalDate periodStart, LocalDate periodEnd, long subtotalHalalas, long vatHalalas,
@@ -280,7 +279,7 @@ public class BillingService {
                            LocalDate to, long subtotal, long discount, UUID promoId, String promoCode, boolean withPayPage) {
         long vat = Math.round(subtotal * props.vatPercent() / 100.0);
         UUID id = UUID.randomUUID();
-        String number = "W" + LocalDate.now(RIYADH).toString().replace("-", "").substring(2) + "-"
+        String number = "W" + Riyadh.today().toString().replace("-", "").substring(2) + "-"
                 + id.toString().substring(0, 6).toUpperCase();
         jdbc.sql("""
                 insert into invoices (id, office_id, number, kind, plan, cycle, description, period_start, period_end,

@@ -30,7 +30,9 @@ import sa.waslah.agent.common.ClientIp;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.RateLimiter;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.WaTemplates;
@@ -69,6 +71,7 @@ public class OpsController {
     public record Active(Boolean active) {
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final OpsAuth ops;
     private final PlanLimits plans;
@@ -84,9 +87,10 @@ public class OpsController {
     private final EmbeddedSignupService signup;
     private final OfficeDeletion deletion;
 
-    public OpsController(OfficeDeletion deletion, JdbcClient jdbc, OpsAuth ops, PlanLimits plans, OfficeAlerts alerts, BillingService billing,
+    public OpsController(Offices offices, OfficeDeletion deletion, JdbcClient jdbc, OpsAuth ops, PlanLimits plans, OfficeAlerts alerts, BillingService billing,
                          PromoService promos, PasswordResetService resets, SessionGuard sessions, Mailer mailer,
                          WaTemplates templates, PaymentGateways gateways, WhatsAppSetup waSetup, EmbeddedSignupService signup) {
+        this.offices = offices;
         this.deletion = deletion;
         this.waSetup = waSetup;
         this.signup = signup;
@@ -452,7 +456,6 @@ public class OpsController {
         return Map.of("id", id, "active", on);
     }
 
-    static final java.time.ZoneId RIYADH_ZONE = java.time.ZoneId.of("Asia/Riyadh");
 
     static Map<String, Object> promoView(PromoService.Promo p) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -476,8 +479,8 @@ public class OpsController {
         m.put("durationPeriods", p.durationPeriods());
         m.put("plans", p.plans());
         m.put("cycles", p.cycles());
-        m.put("startsOn", p.startsAt() == null ? null : p.startsAt().atZone(RIYADH_ZONE).toLocalDate().toString());
-        m.put("expiresOn", p.expiresAt() == null ? null : p.expiresAt().atZone(RIYADH_ZONE).toLocalDate().minusDays(1).toString());
+        m.put("startsOn", p.startsAt() == null ? null : p.startsAt().atZone(Riyadh.ZONE).toLocalDate().toString());
+        m.put("expiresOn", p.expiresAt() == null ? null : p.expiresAt().atZone(Riyadh.ZONE).toLocalDate().minusDays(1).toString());
         return m;
     }
 
@@ -515,7 +518,7 @@ public class OpsController {
 
     private List<Map<String, Object>> allOffices() {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
+        for (UUID office : offices.ids()) {
             summary(office).ifPresent(out::add);
         }
         out.sort((a, b) -> String.valueOf(b.get("createdAt")).compareTo(String.valueOf(a.get("createdAt"))));

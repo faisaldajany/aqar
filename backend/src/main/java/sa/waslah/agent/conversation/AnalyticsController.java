@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import sa.waslah.agent.common.Riyadh;
 
 /**
  * The analytics page, about the customers who first wrote in the last 7, 30 or 90 days: how far they got (serious, a
@@ -64,9 +65,9 @@ public class AnalyticsController {
     @GetMapping("/api/analytics")
     Map<String, Object> analytics(@RequestParam(defaultValue = "30") int days) {
         int n = days <= 7 ? 7 : days <= 30 ? 30 : 90;
-        LocalDate first = LocalDate.now(InsightsController.RIYADH).minusDays(n - 1L);
-        Instant from = first.atStartOfDay(InsightsController.RIYADH).toInstant();
-        Instant before = first.minusDays(n).atStartOfDay(InsightsController.RIYADH).toInstant();
+        LocalDate first = Riyadh.today().minusDays(n - 1L);
+        Instant from = first.atStartOfDay(Riyadh.ZONE).toInstant();
+        Instant before = first.minusDays(n).atStartOfDay(Riyadh.ZONE).toInstant();
         List<Row> all = rows(before);
         List<Row> now = all.stream().filter(r -> !r.createdAt().isBefore(from)).toList();
         List<Row> then = all.stream().filter(r -> r.createdAt().isBefore(from)).toList();
@@ -170,7 +171,7 @@ public class AnalyticsController {
 
     private List<Listed> listed() {
         return jdbc.sql("select district, property_type, purpose, price from listings where status = 'ACTIVE' and license_expiry >= ?")
-                .param(java.sql.Date.valueOf(LocalDate.now(InsightsController.RIYADH)))
+                .param(java.sql.Date.valueOf(Riyadh.today()))
                 .query((rs, i) -> new Listed(InsightsController.norm(rs.getString(1)), InsightsController.norm(rs.getString(2)),
                         rs.getString(3), rs.getBigDecimal(4)))
                 .list();

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -52,7 +53,7 @@ public class Commissions {
     Map<String, Object> month(@RequestParam(required = false) String month) {
         YearMonth m;
         try {
-            m = month == null || month.isBlank() ? YearMonth.now(CustomersController.RIYADH) : YearMonth.parse(month);
+            m = month == null || month.isBlank() ? YearMonth.now(Riyadh.ZONE) : YearMonth.parse(month);
         } catch (DateTimeException e) {
             throw ApiException.badRequest("bad_month", "اختر الشهر");
         }
@@ -80,8 +81,8 @@ public class Commissions {
                         left join deal_commissions d on d.conversation_id = l.conversation_id
                         where l.stage = 'WON' and l.stage_at >= ? and l.stage_at < ? and k.erased_at is null
                         order by l.stage_at desc""")
-                .params(Timestamp.from(m.atDay(1).atStartOfDay(CustomersController.RIYADH).toInstant()),
-                        Timestamp.from(m.plusMonths(1).atDay(1).atStartOfDay(CustomersController.RIYADH).toInstant()))
+                .params(Timestamp.from(m.atDay(1).atStartOfDay(Riyadh.ZONE).toInstant()),
+                        Timestamp.from(m.plusMonths(1).atDay(1).atStartOfDay(Riyadh.ZONE).toInstant()))
                 .query((rs, n) -> {
                     UUID marketer = rs.getObject(5, UUID.class);
                     BigDecimal value = rs.getBigDecimal(3), commission = rs.getBigDecimal(6), share = rs.getBigDecimal(7);

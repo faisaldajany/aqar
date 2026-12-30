@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -18,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.tenant.TenantContext;
@@ -31,7 +31,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @Service
 public class WhatsAppSetup {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
     /** Meta connects a WhatsApp Business app number only after about a week of real use in the app. */
     static final int ACTIVE_DAYS = 7;
     static final LocalDate EARLIEST = LocalDate.of(2018, 1, 1); // WhatsApp Business launched in 2018
@@ -78,7 +77,7 @@ public class WhatsAppSetup {
     }
 
     public Map<String, Object> state() {
-        return state(LocalDate.now(RIYADH));
+        return state(Riyadh.today());
     }
 
     Map<String, Object> state(LocalDate today) {
@@ -155,7 +154,7 @@ public class WhatsAppSetup {
 
     /** The owner confirms a step; the number and the registration date are checked first. */
     public Map<String, Object> confirm(String key, String value) {
-        return confirm(key, value, LocalDate.now(RIYADH));
+        return confirm(key, value, Riyadh.today());
     }
 
     Map<String, Object> confirm(String key, String value, LocalDate today) {

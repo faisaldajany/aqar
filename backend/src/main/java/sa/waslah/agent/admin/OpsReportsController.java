@@ -5,9 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,7 +25,9 @@ import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.ClientIp;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -38,7 +38,6 @@ import sa.waslah.agent.tenant.TenantContext;
 @RestController
 public class OpsReportsController {
 
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record ManualPayment(UUID officeId, String note) {
     }
@@ -54,6 +53,7 @@ public class OpsReportsController {
         }
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final OpsAuth ops;
     private final BillingService billing;
@@ -62,10 +62,11 @@ public class OpsReportsController {
     private final BigDecimal outputUsdPerMillion;
     private final BigDecimal usdToSar;
 
-    public OpsReportsController(JdbcClient jdbc, OpsAuth ops, BillingService billing, PaymentGateways gateways,
+    public OpsReportsController(Offices offices, JdbcClient jdbc, OpsAuth ops, BillingService billing, PaymentGateways gateways,
                                 @Value("${waslah.ops.llm-input-usd-per-million:0.10}") BigDecimal inputUsdPerMillion,
                                 @Value("${waslah.ops.llm-output-usd-per-million:0.40}") BigDecimal outputUsdPerMillion,
                                 @Value("${waslah.ops.usd-to-sar:3.75}") BigDecimal usdToSar) {
+        this.offices = offices;
         this.jdbc = jdbc;
         this.ops = ops;
         this.billing = billing;
@@ -81,14 +82,14 @@ public class OpsReportsController {
     @GetMapping("/api/ops/revenue")
     Map<String, Object> revenue(HttpServletRequest http) {
         ops.require(http);
-        YearMonth now = YearMonth.now(RIYADH);
+        YearMonth now = YearMonth.now(Riyadh.ZONE);
         Map<YearMonth, Map<String, BigDecimal>> months = new LinkedHashMap<>();
         for (int i = 11; i >= 0; i--) {
             Map<String, BigDecimal> m = new LinkedHashMap<>();
             for (String k : List.of("SUBSCRIPTION", "OVERAGE", "SETUP", "vat", "refunds")) m.put(k, BigDecimal.ZERO);
             months.put(now.minusMonths(i), m);
         }
-        Instant since = now.minusMonths(11).atDay(1).atStartOfDay(RIYADH).toInstant();
+        Instant since = now.minusMonths(11).atDay(1).atStartOfDay(Riyadh.ZONE).toInstant();
         List<Map<String, Object>> invoices = new ArrayList<>();
         BigDecimal mrr = BigDecimal.ZERO, unpaid = BigDecimal.ZERO;
         int paying = 0, unpaidCount = 0;
@@ -142,7 +143,7 @@ public class OpsReportsController {
                 // Collected in the month it was paid; a refund comes off in the month it was refunded (a credit note).
                 if (("PAID".equals(r.get("status")) || "REFUNDED".equals(r.get("status"))) && r.get("paidAt") != null) {
                     Instant paid = Instant.parse((String) r.get("paidAt"));
-                    Map<String, BigDecimal> m = paid.isBefore(since) ? null : months.get(YearMonth.from(paid.atZone(RIYADH)));
+                    Map<String, BigDecimal> m = paid.isBefore(since) ? null : months.get(YearMonth.from(paid.atZone(Riyadh.ZONE)));
                     if (m != null) {
                         String kind = (String) r.get("kind");
                         if (m.containsKey(kind)) m.merge(kind, (BigDecimal) r.get("subtotal"), BigDecimal::add);
@@ -151,7 +152,7 @@ public class OpsReportsController {
                 }
                 if (r.get("refundedAt") != null) {
                     Instant at = Instant.parse((String) r.get("refundedAt"));
-                    Map<String, BigDecimal> m = at.isBefore(since) ? null : months.get(YearMonth.from(at.atZone(RIYADH)));
+                    Map<String, BigDecimal> m = at.isBefore(since) ? null : months.get(YearMonth.from(at.atZone(Riyadh.ZONE)));
                     if (m != null) {
                         m.merge("refunds", (BigDecimal) r.get("refundedSubtotal"), BigDecimal::add);
                         m.merge("vat", ((BigDecimal) r.get("refundedVat")).negate(), BigDecimal::add);
@@ -213,12 +214,12 @@ public class OpsReportsController {
         ops.require(http);
         YearMonth ym;
         try {
-            ym = month == null || month.isBlank() ? YearMonth.now(RIYADH) : YearMonth.parse(month);
+            ym = month == null || month.isBlank() ? YearMonth.now(Riyadh.ZONE) : YearMonth.parse(month);
         } catch (RuntimeException e) {
             throw ApiException.badRequest("bad_month", "الشهر بصيغة 2026-11.");
         }
-        Timestamp from = Timestamp.from(ym.atDay(1).atStartOfDay(RIYADH).toInstant());
-        Timestamp to = Timestamp.from(ym.plusMonths(1).atDay(1).atStartOfDay(RIYADH).toInstant());
+        Timestamp from = Timestamp.from(ym.atDay(1).atStartOfDay(Riyadh.ZONE).toInstant());
+        Timestamp to = Timestamp.from(ym.plusMonths(1).atDay(1).atStartOfDay(Riyadh.ZONE).toInstant());
         List<Map<String, Object>> rows = new ArrayList<>();
         long conv = 0, replies = 0, errors = 0, in = 0, outTok = 0;
         BigDecimal cost = BigDecimal.ZERO, revenue = BigDecimal.ZERO;
@@ -293,7 +294,7 @@ public class OpsReportsController {
     @GetMapping("/api/ops/funnel")
     Map<String, Object> funnel(HttpServletRequest http, @RequestParam(defaultValue = "90") int days) {
         ops.require(http);
-        Instant since = days <= 0 ? Instant.EPOCH : LocalDate.now(RIYADH).minusDays(days - 1L).atStartOfDay(RIYADH).toInstant();
+        Instant since = days <= 0 ? Instant.EPOCH : Riyadh.today().minusDays(days - 1L).atStartOfDay(Riyadh.ZONE).toInstant();
         int signedUp = 0, whatsapp = 0, listings = 0, conversation = 0, paid = 0;
         List<Map<String, Object>> stuck = new ArrayList<>();
         for (Office o : offices()) {
@@ -339,7 +340,7 @@ public class OpsReportsController {
 
     private List<Office> offices() {
         List<Office> out = new ArrayList<>();
-        for (UUID id : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
+        for (UUID id : offices.ids()) {
             TenantContext.call(id, () -> jdbc.sql("""
                             select name, subscription_status, plan, billing_cycle, suspended_at, created_at from offices""")
                     .query((rs, n) -> new Office(id, rs.getString(1), rs.getString(2), PlanLimits.Plan.valueOf(rs.getString(3)),

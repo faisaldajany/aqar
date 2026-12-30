@@ -12,22 +12,15 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
-import sa.waslah.agent.config.WaslahProperties;
-import sa.waslah.agent.conversation.ConversationStore;
-import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeAlerts;
-import sa.waslah.agent.whatsapp.MessagingWindowPolicy;
-import sa.waslah.agent.whatsapp.OutboundMessageService;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
-import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * Viewings: free slots, booking from the agent, office approval of self-visits, and the messages
@@ -37,7 +30,6 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 @Service
 public class BookingService {
 
-    private static final Logger log = LoggerFactory.getLogger(BookingService.class);
     public static final String WITH_MARKETER = "WITH_MARKETER";
     public static final String SELF_VISIT = "SELF_VISIT";
     static final Map<String, String> ACCESS_LABELS = Map.of("LOCK", "رمز قفل ذكي", "GUARD", "الحارس أو المالك في الموقع", "KEY", "استلام المفتاح");
@@ -55,38 +47,25 @@ public class BookingService {
     public record Booked(UUID id, String status, String label, String marketerFirstName) {
     }
 
+    private final WhatsAppSender sender;
     private final BookingStore bookings;
     private final BookingSettings.Store settings;
     private final ListingStore listings;
     private final MarketerStore marketers;
-    private final ConversationStore conversations;
-    private final OutboundMessageService outbound;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
-    private final MessagingWindowPolicy window;
     private final OfficeAlerts alerts;
     private final JdbcClient jdbc;
-    private final WaslahProperties props;
-    private final WaTemplates templates;
     private final SecureRandom random = new SecureRandom();
 
-    public BookingService(BookingStore bookings, BookingSettings.Store settings, ListingStore listings,
-                          MarketerStore marketers, ConversationStore conversations, OutboundMessageService outbound,
-                          WaAccounts accounts, WhatsAppClient whatsapp, MessagingWindowPolicy window, OfficeAlerts alerts,
-                          JdbcClient jdbc, WaslahProperties props, WaTemplates templates) {
-        this.templates = templates;
+    public BookingService(WhatsAppSender sender, BookingStore bookings, BookingSettings.Store settings, ListingStore listings,
+                          MarketerStore marketers, OfficeAlerts alerts,
+                          JdbcClient jdbc) {
+        this.sender = sender;
         this.bookings = bookings;
         this.settings = settings;
         this.listings = listings;
         this.marketers = marketers;
-        this.conversations = conversations;
-        this.outbound = outbound;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
-        this.window = window;
         this.alerts = alerts;
         this.jdbc = jdbc;
-        this.props = props;
     }
 
     // ---- slots -----------------------------------------------------------------------------
@@ -118,7 +97,7 @@ public class BookingService {
 
         List<SlotEngine.Slot> free = SlotEngine.free(s, self, now,
                 bookings.busy(self ? null : m.id(), l.id(), now, now.plus(Duration.ofDays(15))),
-                start.atZone(SlotEngine.RIYADH).toLocalDate(), 1, 100);
+                start.atZone(Riyadh.ZONE).toLocalDate(), 1, 100);
         SlotEngine.Slot slot = free.stream().filter(x -> x.start().equals(start)).findFirst()
                 .orElseThrow(() -> new BookingRefused("slot_unavailable",
                         "هذا الموعد غير متاح. استدعِ get_viewing_slots واعرض على العميل المواعيد المتاحة."));
@@ -204,9 +183,9 @@ public class BookingService {
 
     private void confirm(UUID officeId, BookingStore.Booking b, ListingStore.Listing l, BookingSettings s, String method, String code) {
         boolean self = SELF_VISIT.equals(b.mode());
-        LocalDate today = LocalDate.now(SlotEngine.RIYADH);
-        ZonedDateTime start = b.startsAt().atZone(SlotEngine.RIYADH);
-        ZonedDateTime end = b.endsAt().atZone(SlotEngine.RIYADH);
+        LocalDate today = Riyadh.today();
+        ZonedDateTime start = b.startsAt().atZone(Riyadh.ZONE);
+        ZonedDateTime end = b.endsAt().atZone(Riyadh.ZONE);
         Map<String, String> v = new HashMap<>();
         v.put("العميل", b.customerName() == null || b.customerName().isBlank() ? "حياك الله" : b.customerName());
         v.put("العقار", l.title());
@@ -247,31 +226,9 @@ public class BookingService {
         };
     }
 
-    /** Free text inside the 24-hour window; otherwise the approved template if configured. Returns false if nothing was sent. */
-    boolean sendToCustomer(UUID conversationId, String text, WaTemplates.Kind templateOutsideWindow, List<String> templateParams) {
-        ConversationStore.ConversationRef conv = conversations.find(conversationId).orElseThrow();
-        if (window.isOpen(conv.lastInboundAt(), Instant.now())) {
-            outbound.sendText(conversationId, text, Sender.AGENT);
-            return true;
-        }
-        if (conv.waAccountId() == null) {
-            return false;
-        }
-        try {
-            WaAccounts.Account a = accounts.forTemplates(conv.waAccountId()).orElse(null);
-            if (a == null) return false;
-            java.util.Optional<WaTemplates.Resolved> template = templates.resolve(a.id(), templateOutsideWindow);
-            if (template.isEmpty()) return false;
-            List<String> params = templateParams.stream().map(p -> p == null ? "" : p.replaceAll("\\s+", " ").trim()).toList();
-            String wamid = whatsapp.sendTemplate(accounts.credentials(a), conv.waId(), template.get().name(),
-                    template.get().language(), params);
-            conversations.insertMessage(a.officeId(), conversationId, wamid, "OUT", Sender.SYSTEM, "template", text, null,
-                    "sent", Instant.now());
-            return true;
-        } catch (RuntimeException e) {
-            log.warn("Template send failed: {}", e.getMessage());
-            return false;
-        }
+    /** @param template for a customer whose 24 hours are over; null when there is none for it. Whether it went out. */
+    boolean sendToCustomer(UUID conversationId, String text, WaTemplates.Kind template, List<String> params) {
+        return sender.toCustomer(conversationId, new WhatsAppSender.Message(text, template, params, text)).ok();
     }
 
     private void checkSelfVisitAllowed(BookingSettings s, ListingStore.Listing l, UUID conversationId) {
@@ -304,7 +261,7 @@ public class BookingService {
     private ListingStore.Listing listing(UUID id) {
         ListingStore.Listing l = listings.find(id)
                 .orElseThrow(() -> new BookingRefused("no_listing", "العقار غير موجود؛ استخدم معرّفاً من search_listings."));
-        if (!"ACTIVE".equals(l.status()) || !l.licenseValid(LocalDate.now(SlotEngine.RIYADH))) {
+        if (!l.available()) {
             throw new BookingRefused("listing_unavailable", "العقار غير متاح للحجز حالياً.");
         }
         return l;

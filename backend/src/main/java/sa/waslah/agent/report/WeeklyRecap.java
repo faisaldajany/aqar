@@ -5,15 +5,12 @@ import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +22,9 @@ import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -34,9 +33,6 @@ import sa.waslah.agent.tenant.TenantContext;
  */
 @RestController
 public class WeeklyRecap {
-
-    private static final Logger log = LoggerFactory.getLogger(WeeklyRecap.class);
-    static final ZoneId RIYADH = ZoneId.of("Asia/Riyadh");
 
     public record Switch(boolean enabled) {
     }
@@ -53,12 +49,14 @@ public class WeeklyRecap {
         }
     }
 
+    private final Offices offices;
     private final JdbcClient jdbc;
     private final Mailer mailer;
     private final BillingProperties billing;
     private final Subscription subscription;
 
-    public WeeklyRecap(JdbcClient jdbc, Mailer mailer, BillingProperties billing, Subscription subscription) {
+    public WeeklyRecap(Offices offices, JdbcClient jdbc, Mailer mailer, BillingProperties billing, Subscription subscription) {
+        this.offices = offices;
         this.jdbc = jdbc;
         this.mailer = mailer;
         this.billing = billing;
@@ -95,17 +93,11 @@ public class WeeklyRecap {
     }
 
     /** Cloud Scheduler: the daily-report job. */
-    @Scheduled(cron = "0 25 * * * *", zone = "Asia/Riyadh")
+    @Scheduled(cron = "0 25 * * * *", zone = Riyadh.ID)
     public void hourly() {
-        ZonedDateTime now = ZonedDateTime.now(RIYADH);
+        ZonedDateTime now = Riyadh.now();
         if (now.getDayOfWeek() != DayOfWeek.SUNDAY || now.getHour() < 9 || now.getHour() >= 13 || !mailer.configured()) return;
-        for (UUID office : jdbc.sql("select distinct office_id from users").query(UUID.class).list()) {
-            try {
-                TenantContext.run(office, () -> email(now.toLocalDate()));
-            } catch (RuntimeException e) {
-                log.warn("Weekly recap failed for office {}: {}", office, e.getMessage());
-            }
-        }
+        offices.each("Weekly recap", office -> email(now.toLocalDate()));
     }
 
     /** Runs as the office. Returns whether it was this run that sent the week's email. */

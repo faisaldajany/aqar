@@ -1,0 +1,103 @@
+{
+  "model" : "gemini-3.5-flash-lite",
+  "thinking" : "low",
+  "passed" : 4,
+  "ran" : 4,
+  "stopped" : null,
+  "p50_ms" : 2812,
+  "p95_ms" : 3218,
+  "tokens_in" : 55032,
+  "tokens_out" : 1770,
+  "cost_per_turn_sar" : 0.019626187499999996,
+  "results" : [ {
+    "id" : "shared-01",
+    "category" : "shared_ads",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "[image] إعلان: فيلا للبيع في النرجس، 1,950,000 ريال، 375م، 5 غرف، ترخيص 7200418836\nهذي لسا موجودة؟",
+      "agent" : "هلا بك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). إيه نعم، الفيلا موجودة بسعر 1,950,000 ريال، مساحتها 375م و5 غرف بالنرجس، ترخيص 7200418836 (ينتهي 2027-06-30). أرسلت لك موقعها وصورها على واتساب، هل تبي تحجز معاينة لها؟",
+      "latency_ms" : 3218,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "ad_license" : "7200418836"
+        }
+      }, {
+        "name" : "save_lead",
+        "args" : {
+          "districts" : "النرجس",
+          "property_type" : "فيلا",
+          "purpose" : "SALE"
+        }
+      }, {
+        "name" : "send_listing_card",
+        "args" : {
+          "listing_id" : "L1"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "save_lead", "send_listing_card" ]
+  }, {
+    "id" : "shared-02",
+    "category" : "shared_ads",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "[image] إعلان: شقة للإيجار في الملقا، 68,000 ريال، 150م، 3 غرف، ترخيص 7200999123\nعندكم مثلها؟",
+      "agent" : "هلا بك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال 1100012345). الإعلان اللي أرسلته مو من عقاراتنا، بس عندنا شقة مشابهة بالملقا:\n1. شقة 3 غرف بالملقا، 160م، 65,000 ريال سنوياً، ترخيص 7200402271 (ينتهي 2027-04-30).\n\nتبي نرسل لك موقعها ومعلوماتها؟",
+      "latency_ms" : 2095,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "property_type" : "شقة",
+          "purpose" : "RENT",
+          "ad_license" : "7200999123",
+          "districts" : "الملقا"
+        }
+      }, {
+        "name" : "save_lead",
+        "args" : {
+          "purpose" : "RENT",
+          "districts" : "الملقا",
+          "property_type" : "شقة"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings", "save_lead" ]
+  }, {
+    "id" : "shared-03",
+    "category" : "shared_ads",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "[الرابط إعلان: فيلا للبيع في النرجس]\nعندكم زي كذا؟",
+      "agent" : "هلا فيك، أنا المساعد الآلي لمكتب الأفق العقاري (رخصة فال: 1100012345). إيه نعم، عندنا فلل للبيع في النرجس:\n\n1. فيلا دوبلكس بالنرجس، 312م، بسعر 1,780,000 ريال، ترخيص 7200395120 (ينتهي 2027-05-31).\n2. فيلا درج داخلي بالنرجس، 375م، بسعر 1,950,000 ريال، ترخيص 7200418836 (ينتهي 2027-06-30).\n\nتبي تفاصيل أكثر عن وحدة منها؟",
+      "latency_ms" : 2358,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : {
+          "districts" : "النرجس",
+          "property_type" : "فيلا",
+          "purpose" : "SALE"
+        }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings" ]
+  }, {
+    "id" : "shared-04",
+    "category" : "shared_ads",
+    "pass" : true,
+    "failures" : [ ],
+    "transcript" : [ {
+      "customer" : "[رابط لا يفتح]\nوش رايك بهذا؟",
+      "agent" : "هلا فيك، أنا المساعد الآلي لمكتب الأفق العقاري للوساطة العقارية (رخصة فال: 1100012345). ما قدرت أقرأ الرابط للأسف، وش نوع العقار والحي اللي تدوره عشان أبحث لك عنه؟",
+      "latency_ms" : 2812,
+      "tools" : [ {
+        "name" : "search_listings",
+        "args" : { }
+      } ]
+    } ],
+    "tools_called" : [ "search_listings" ]
+  } ]
+}

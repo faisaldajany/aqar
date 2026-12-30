@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
-import sa.waslah.agent.agent.llm.Llm;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * The actions the agent can take. The production implementation reads and writes the office's
- * data (DbAgentTools); the eval harness uses an in-memory fixture with the same rules.
+ * data ({@link AgentToolbox}); the eval harness uses an in-memory fixture with the same rules.
  */
 public interface AgentTools {
 

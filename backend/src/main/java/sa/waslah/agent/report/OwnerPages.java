@@ -7,24 +7,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
  * A property owner's private page: each of their properties with the office, how many customers saw it, and when its
  * viewings are. It never says who the customers are, what they offered or what they thought of it.
  */
-@RestController
+@Service
 public class OwnerPages {
 
     private static final String ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -43,8 +38,7 @@ public class OwnerPages {
     }
 
     /** The owner's link, made the first time. {@code renew}: a new one, and the old one stops working. */
-    @PostMapping("/api/listings/{id}/owner/link")
-    Map<String, Object> link(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean renew) {
+    Map<String, Object> link(UUID id, boolean renew) {
         plans.require(PlanLimits.Feature.OWNER_REPORTS);
         String phone = jdbc.sql("select owner_phone from listings where id = ? and owner_phone is not null").param(id).query(String.class).optional()
                 .orElseThrow(() -> ApiException.badRequest("no_owner", "أضف جوال المالك أولا"));
@@ -68,15 +62,14 @@ public class OwnerPages {
     record Link(UUID office, String phone) {
     }
 
-    @GetMapping("/api/public/o/{code}")
-    ResponseEntity<Map<String, Object>> page(@PathVariable String code) {
+    Map<String, Object> page(String code) {
         Link k = code == null || !code.matches("[a-z0-9]{24}") ? null
                 : jdbc.sql("select office_id, owner_phone from owner_links where code = ?").param(code)
                         .query((rs, n) -> new Link(rs.getObject(1, UUID.class), rs.getString(2))).optional().orElse(null);
         if (k == null) throw gone();
         Map<String, Object> body = TenantContext.call(k.office(), () -> build(k.phone()));
         jdbc.sql("update owner_links set last_viewed_at = now() where code = ?").param(code).update();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+        return body;
     }
 
     private Map<String, Object> build(String phone) {
@@ -100,7 +93,7 @@ public class OwnerPages {
                     m.put("purpose", rs.getString(4));
                     m.put("price", rs.getBigDecimal(5));
                     m.put("priceType", rs.getString(9));
-                    m.put("sold", "SOLD".equals(rs.getString(6)));
+                    m.put("sold", ListingStatus.valueOf(rs.getString(6)) == ListingStatus.SOLD);
                     m.put("since", rs.getTimestamp(7).toInstant().toString());
                     m.put("licenseExpiry", rs.getDate(8).toLocalDate().toString());
                     m.put("id", id);
@@ -112,10 +105,10 @@ public class OwnerPages {
             m.put("week", reports.counts(List.of(id), 7));
             m.put("month", reports.counts(List.of(id), 30));
             m.put("viewings", jdbc.sql("""
-                            select starts_at, status from bookings where listing_id = ? and status in ('CONFIRMED', 'DONE') and starts_at > ?
+                            select starts_at, status = 'DONE' from bookings where listing_id = ? and status in ('CONFIRMED', 'DONE') and starts_at > ?
                             order by starts_at desc limit 12""")
                     .params(id, Timestamp.from(Instant.now().minusSeconds(30 * 86400L)))
-                    .query((rs, n) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant().toString(), "done", "DONE".equals(rs.getString(2)))).list());
+                    .query((rs, n) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant().toString(), "done", rs.getBoolean(2))).list());
         }
         out.put("properties", list);
         return out;

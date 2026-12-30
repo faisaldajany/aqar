@@ -12,10 +12,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.office.Offices;
@@ -24,7 +22,7 @@ import sa.waslah.agent.office.Offices;
  * PDPL: erase one customer's personal data on request, and delete old chat content on a schedule.
  * Counts the office relies on (conversations, bookings, billing replies) survive without personal content.
  */
-@RestController
+@Service
 public class PrivacyService {
 
     private static final Logger log = LoggerFactory.getLogger(PrivacyService.class);
@@ -46,8 +44,7 @@ public class PrivacyService {
     }
 
     /** The office erases a customer (e.g. the customer asked on WhatsApp). Must run under the office's tenant. */
-    @DeleteMapping("/api/conversations/{id}/personal-data")
-    public Map<String, Object> erase(@PathVariable UUID id) {
+    public Map<String, Object> erase(UUID id) {
         UUID contact = jdbc.sql("select contact_id from conversations where id = ?").param(id).query(UUID.class)
                 .optional().orElseThrow(() -> ApiException.notFound("no_conversation", "المحادثة غير موجودة."));
         tx.executeWithoutResult(s -> {

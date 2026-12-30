@@ -13,7 +13,9 @@ import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.Purpose;
 import sa.waslah.agent.tenant.TenantContext;
 
 class OfficesTest extends IntegrationTest {
@@ -54,7 +56,7 @@ class OfficesTest extends IntegrationTest {
     }
 
     static ListingStore.Listing listing(String status, LocalDate expiry) {
-        return new ListingStore.Listing(UUID.randomUUID(), "عقار", "الملقا", "فيلا", "SALE", BigDecimal.TEN, null, null, "7", expiry, true, status, null,
+        return new ListingStore.Listing(UUID.randomUUID(), "عقار", "الملقا", "فيلا", Purpose.SALE, BigDecimal.TEN, null, null, "7", expiry, true, ListingStatus.valueOf(status), null,
                 null, null, null, List.of(), 0, null, "MANUAL", null, List.of(), null, null, null, "FIXED", null);
     }
 }

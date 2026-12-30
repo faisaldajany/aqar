@@ -13,20 +13,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
+import sa.waslah.agent.common.Words;
 import sa.waslah.agent.conversation.ConversationStore;
+import sa.waslah.agent.conversation.IncomingText;
+import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WaTemplates;
-import sa.waslah.agent.whatsapp.WhatsAppClient;
+import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /**
  * A short weekly WhatsApp message to a property's owner: how many customers saw it, how many got its photos, how many
@@ -34,9 +36,8 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
  * none in a week when nothing happened. It never says who the customers are. Everything but {@link #hourly} runs as the office.
  */
 @Component
-public class OwnerReports {
+public class OwnerReports implements IncomingText {
 
-    private static final Logger log = LoggerFactory.getLogger(OwnerReports.class);
     /** How long after a report a message from that phone counts as an answer to it. */
     static final Duration ANSWER = Duration.ofHours(72);
 
@@ -51,10 +52,7 @@ public class OwnerReports {
 
         /** The message as the owner reads it. */
         public String text() {
-            String t = WaTemplates.Kind.OWNER_REPORT.body;
-            List<String> p = params();
-            for (int i = 0; i < p.size(); i++) t = t.replace("{{" + (i + 1) + "}}", p.get(i));
-            return t;
+            return WaTemplates.Kind.OWNER_REPORT.fill(params());
         }
     }
 
@@ -63,20 +61,16 @@ public class OwnerReports {
 
     private final Offices offices;
     private final JdbcClient jdbc;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
-    private final WaTemplates templates;
+    private final WhatsAppSender sender;
     private final Subscription subscription;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
-    public OwnerReports(Offices offices, JdbcClient jdbc, WaAccounts accounts, WhatsAppClient whatsapp, WaTemplates templates, Subscription subscription,
-            sa.waslah.agent.billing.PlanLimits plans) {
+    public OwnerReports(Offices offices, JdbcClient jdbc, WhatsAppSender sender, Subscription subscription,
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
-        this.templates = templates;
+        this.sender = sender;
         this.subscription = subscription;
     }
 
@@ -93,7 +87,7 @@ public class OwnerReports {
         List<String> phones = jdbc.sql("""
                         select distinct owner_phone from listings
                         where owner_weekly and owner_phone is not null and status = 'ACTIVE' order by 1""").query(String.class).list();
-        if (phones.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS)) return 0;
+        if (phones.isEmpty() || !subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.OWNER_REPORTS)) return 0;
         int sent = 0;
         for (String phone : phones) {
             Report r = build(phone);
@@ -105,7 +99,7 @@ public class OwnerReports {
 
     /** The office sends it now, at most once a day per owner. Returns why it did not go out, or null. */
     public String sendNow(UUID listing) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS);
+        plans.require(PlanLimits.Feature.OWNER_REPORTS);
         String phone = jdbc.sql("select owner_phone from listings where id = ?").param(listing).query(String.class).optional().orElse(null);
         if (phone == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
         boolean today = jdbc.sql("""
@@ -129,17 +123,7 @@ public class OwnerReports {
                         returning id""")
                 .params(TenantContext.require(), phone, Date.valueOf(week), r.text(), again).query(UUID.class).optional();
         if (claim.isEmpty()) return "أرسل هذا الأسبوع";
-        String error = null;
-        try {
-            WaAccounts.Account a = accounts.main().orElse(null);
-            Optional<WaTemplates.Resolved> t = a == null ? Optional.empty() : templates.resolve(a.id(), WaTemplates.Kind.OWNER_REPORT);
-            if (a == null) error = "اربط رقم واتساب أولا";
-            else if (t.isEmpty()) error = "قالب «تقرير المالك» لم تعتمده Meta بعد";
-            else whatsapp.sendTemplate(accounts.credentials(a), phone, t.get().name(), t.get().language(), r.params());
-        } catch (RuntimeException e) {
-            log.warn("Owner report not sent for office {}: {}", TenantContext.require(), e.getMessage());
-            error = "رفض واتساب الإرسال";
-        }
+        String error = sender.toPhone(phone, WaTemplates.Kind.OWNER_REPORT, r.params()).error();
         jdbc.sql("update owner_reports set status = ?, error = ? where id = ?")
                 .params(error == null ? "SENT" : "FAILED", error, claim.get()).update();
         return error;
@@ -152,9 +136,9 @@ public class OwnerReports {
                 .param(phone).query((rs, n) -> new Owned(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).list();
         Counts n = counts(owned.stream().map(Owned::id).toList(), 7);
         String name = owned.stream().map(Owned::ownerName).filter(x -> x != null && !x.isBlank()).findFirst().orElse("مالكنا العزيز");
-        String label = owned.isEmpty() ? "" : owned.size() == 1 ? "«" + oneLine(owned.get(0).title()) + "»"
-                : "«" + oneLine(owned.get(0).title()) + "» و" + (owned.size() == 2 ? "عقار آخر" : (owned.size() - 1) + " عقارات أخرى");
-        return new Report(oneLine(name), label, n.customers(), n.cards(), n.viewings());
+        String label = owned.isEmpty() ? "" : owned.size() == 1 ? "«" + Words.oneLine(owned.get(0).title()) + "»"
+                : "«" + Words.oneLine(owned.get(0).title()) + "» و" + (owned.size() == 2 ? "عقار آخر" : (owned.size() - 1) + " عقارات أخرى");
+        return new Report(Words.oneLine(name), label, n.customers(), n.cards(), n.viewings());
     }
 
     /** Customers the agent showed these listings to, customers who got their photos or location, and viewings booked. */
@@ -179,9 +163,10 @@ public class OwnerReports {
         return new Counts(seen[0], seen[1], viewings);
     }
 
-    /** Meta refuses a parameter with a line break. */
-    private static String oneLine(String s) {
-        return s.replaceAll("\\s+", " ").trim();
+    /** The owner may write «إيقاف» to stop their weekly report. */
+    @Override
+    public void received(Text t) {
+        if (t.asksToStop()) jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(t.from()).update();
     }
 
     /** The property, if this phone belongs to an owner who got a report lately. */
@@ -195,10 +180,10 @@ public class OwnerReports {
     // ---- The owner's box on a listing ----
 
     public Map<String, Object> owner(UUID listing) {
-        record Row(String name, String phone, boolean weekly, String status) {
+        record Row(String name, String phone, boolean weekly, ListingStatus status) {
         }
         Row o = jdbc.sql("select owner_name, owner_phone, owner_weekly, status from listings where id = ?").param(listing)
-                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getString(4))).optional()
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3), ListingStatus.valueOf(rs.getString(4)))).optional()
                 .orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", o.name());
@@ -207,7 +192,7 @@ public class OwnerReports {
         out.put("preview", null);
         out.put("last", null);
         if (o.phone() != null) {
-            if ("ACTIVE".equals(o.status())) {
+            if (o.status() == ListingStatus.ACTIVE) {
                 Report r = build(o.phone());
                 out.put("preview", Map.of("text", r.text(), "empty", r.empty()));
             }
@@ -227,8 +212,8 @@ public class OwnerReports {
         String n = name == null || name.isBlank() ? null : name.trim();
         String p = phone == null || phone.isBlank() ? null : phone.trim();
         if (n != null && n.length() > 80) throw ApiException.badRequest("bad_name", "اسم المالك حتى 80 حرفا");
-        if (p != null && !p.matches("9665\\d{8}")) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
-        if (weekly) plans.require(sa.waslah.agent.billing.PlanLimits.Feature.OWNER_REPORTS);
+        if (p != null && !SaudiNumbers.isMobile(p)) throw ApiException.badRequest("bad_phone", "جوال المالك يبدأ بـ05 ويتكون من 10 أرقام");
+        if (weekly) plans.require(PlanLimits.Feature.OWNER_REPORTS);
         if (weekly && p == null) throw ApiException.badRequest("no_owner", "أضف جوال المالك أولا");
         int done = jdbc.sql("update listings set owner_name = ?, owner_phone = ?, owner_weekly = ? where id = ?")
                 .params(n, p, weekly, listing).update();

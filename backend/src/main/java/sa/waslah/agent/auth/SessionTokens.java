@@ -10,7 +10,6 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
-import sa.waslah.agent.config.SecurityConfig;
 import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantFilter;
 
@@ -28,7 +27,7 @@ public class SessionTokens {
         this.props = props;
     }
 
-    public String issue(UUID userId, UUID officeId, String role) {
+    public String issue(UUID userId, UUID officeId, Role role) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("waslah")
@@ -36,7 +35,7 @@ public class SessionTokens {
                 .issuedAt(now)
                 .expiresAt(now.plus(TTL))
                 .claim(TenantFilter.OFFICE_CLAIM, officeId.toString())
-                .claim("role", role)
+                .claim("role", role.name())
                 // "iat" is whole seconds; the exact time lets SessionGuard tell a session from a password change.
                 .claim(ISSUED_MS, now.toEpochMilli())
                 .build();

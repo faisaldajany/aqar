@@ -5,11 +5,17 @@ import java.util.Locale;
 /** What a listing's price is, in the market's own words. */
 public enum PriceType {
     /** سعر: what the owner asks. */
-    FIXED,
+    FIXED("السعر"),
     /** السوم: the bid reached so far. Customers bid over it. Sales only. */
-    BID,
+    BID("السوم"),
     /** الحد: the owner's last price. */
-    FINAL;
+    FINAL("الحد");
+
+    public final String label;
+
+    PriceType(String label) {
+        this.label = label;
+    }
 
     public static PriceType of(String s) {
         if (s == null || s.isBlank()) return FIXED;

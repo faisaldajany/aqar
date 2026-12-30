@@ -20,8 +20,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.billing.BillingService;
+import sa.waslah.agent.billing.Cycle;
+import sa.waslah.agent.billing.Invoice;
+import sa.waslah.agent.billing.Invoices;
+import sa.waslah.agent.billing.NewPromo;
 import sa.waslah.agent.billing.PaymentGateways;
 import sa.waslah.agent.billing.PlanLimits;
+import sa.waslah.agent.billing.Promo;
+import sa.waslah.agent.billing.PromoCodes;
 import sa.waslah.agent.billing.PromoService;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.tenant.TenantContext;
@@ -35,8 +41,11 @@ class AffiliateTest extends IntegrationTest {
 
     @Autowired AuthService auth;
     @Autowired PromoService promos;
+    @Autowired PromoCodes codes;
     @Autowired BillingService billing;
-    @Autowired AffiliateService affiliates;
+    @Autowired Invoices invoices;
+    @Autowired Affiliates affiliates;
+    @Autowired AffiliatePage pages;
     @Autowired AffiliateLedger ledger;
     @Autowired PartnerAuth partnerAuth;
     @Autowired JdbcClient jdbc;
@@ -44,14 +53,14 @@ class AffiliateTest extends IntegrationTest {
 
     String tag;
     UUID marketer;
-    PromoService.Promo code;
+    Promo code;
 
     @BeforeEach
     void setUp() {
         tag = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-        marketer = affiliates.create(new AffiliateService.NewAffiliate("مسوّق " + tag, tag.toLowerCase() + "@partner.sa", "0550000000",
+        marketer = affiliates.create(new Affiliates.NewAffiliate("مسوّق " + tag, tag.toLowerCase() + "@partner.sa", "0550000000",
                 new BigDecimal("20"), null, null));
-        code = promos.create(new PromoService.NewPromo("MK" + tag, "PERCENT", 10, null, null, null, List.of(), List.of(),
+        code = codes.create(new NewPromo("MK" + tag, "PERCENT", 10, null, null, null, List.of(), List.of(),
                 true, null, null, null, null, marketer));
     }
 
@@ -60,14 +69,14 @@ class AffiliateTest extends IntegrationTest {
         return auth.signup(new AuthService.Signup("مكتب " + t, "1100012345", "مالك", t + "@aff.sa", "password123", promo)).officeId();
     }
 
-    BillingService.Invoice pay(UUID office) {
-        BillingService.Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+    Invoice pay(UUID office) {
+        Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         TenantContext.call(office, () -> billing.mockPay(inv.id()));
-        return TenantContext.call(office, () -> billing.find(inv.id()).orElseThrow());
+        return TenantContext.call(office, () -> invoices.find(inv.id()).orElseThrow());
     }
 
     Map<String, Object> page() {
-        return affiliates.page(marketer, false);
+        return pages.of(marketer, false);
     }
 
     static Map<String, Object> totals(Map<String, Object> page) {
@@ -85,7 +94,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void aPaymentWithTheCodeEarnsTheMarketerTheirRate() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         assertThat(inv.subtotalHalalas()).as("499 SAR less 10%").isEqualTo(44_910);
 
         Map<String, Object> p = page();
@@ -113,29 +122,29 @@ class AffiliateTest extends IntegrationTest {
     void switchingTheCodeOffHidesTheClientAndStopsCommission() {
         UUID office = officeWith(code.code());
         pay(office);
-        promos.setActive(code.id(), false);
+        codes.setActive(code.id(), false);
 
         Map<String, Object> p = page();
         assertThat(list(p, "clients")).isEmpty();
         assertThat(list(p, "ledger").get(0).get("client")).as("a former client has no name").isNull();
         assertThat(totals(p).get("pendingHalalas")).as("what was earned stays").isEqualTo(8_982L);
-        assertThat(list(affiliates.page(marketer, true), "clients")).singleElement()
+        assertThat(list(pages.of(marketer, true), "clients")).singleElement()
                 .satisfies(c -> assertThat(c.get("visibleToMarketer")).isEqualTo(false));
 
         pay(office);
         assertThat(rows()).as("no commission while the code is off").isEqualTo(1);
 
-        promos.setActive(code.id(), true);
+        codes.setActive(code.id(), true);
         assertThat(list(page(), "clients")).hasSize(1);
     }
 
     @Test
     void anotherCodeEndsTheAttribution() {
         UUID office = officeWith(code.code());
-        PromoService.Promo other = promos.create(new PromoService.NewPromo("OT" + tag, "PERCENT", 5, null, null, null, List.of(),
+        Promo other = codes.create(new NewPromo("OT" + tag, "PERCENT", 5, null, null, null, List.of(),
                 List.of(), true, null, null, null, null, null));
         TenantContext.call(office, () -> promos.apply(other.code()));
-        assertThat(list(affiliates.page(marketer, true), "clients")).isEmpty();
+        assertThat(list(pages.of(marketer, true), "clients")).isEmpty();
         pay(office);
         assertThat(rows()).isZero();
     }
@@ -144,13 +153,13 @@ class AffiliateTest extends IntegrationTest {
     void removingTheCodeEndsTheAttribution() {
         UUID office = officeWith(code.code());
         TenantContext.run(office, () -> promos.remove());
-        assertThat(list(affiliates.page(marketer, true), "clients")).isEmpty();
+        assertThat(list(pages.of(marketer, true), "clients")).isEmpty();
     }
 
     @Test
     void aMarketersTrialCodeMakesTheOfficeTheirs() {
-        promos.setActive(code.id(), false); // one active code per marketer
-        PromoService.Promo trial = promos.create(new PromoService.NewPromo("TR" + tag, "TRIAL_DAYS", null, null, 16, null, List.of(),
+        codes.setActive(code.id(), false); // one active code per marketer
+        Promo trial = codes.create(new NewPromo("TR" + tag, "TRIAL_DAYS", null, null, 16, null, List.of(),
                 List.of(), true, null, null, null, null, marketer));
         UUID office = officeWith(trial.code());
         assertThat(list(page(), "clients")).singleElement().satisfies(c -> assertThat(c.get("status")).isEqualTo("TRIAL"));
@@ -160,18 +169,18 @@ class AffiliateTest extends IntegrationTest {
 
     @Test
     void aMarketerHasOneActiveCodeAtATime() {
-        PromoService.NewPromo second = new PromoService.NewPromo("MK2" + tag, "PERCENT", 15, null, null, null, List.of(), List.of(),
+        NewPromo second = new NewPromo("MK2" + tag, "PERCENT", 15, null, null, null, List.of(), List.of(),
                 true, null, null, null, null, marketer);
-        assertThatThrownBy(() -> promos.create(second)).isInstanceOf(ApiException.class).hasMessageContaining(code.code());
+        assertThatThrownBy(() -> codes.create(second)).isInstanceOf(ApiException.class).hasMessageContaining(code.code());
 
-        promos.setActive(code.id(), false);
-        PromoService.Promo replacement = promos.create(second);
-        assertThatThrownBy(() -> promos.setActive(code.id(), true)).as("the old one cannot come back while the new one is on")
+        codes.setActive(code.id(), false);
+        Promo replacement = codes.create(second);
+        assertThatThrownBy(() -> codes.setActive(code.id(), true)).as("the old one cannot come back while the new one is on")
                 .isInstanceOf(ApiException.class).hasMessageContaining(replacement.code());
 
-        PromoService.Promo plain = promos.create(new PromoService.NewPromo("PL" + tag, "PERCENT", 5, null, null, null, List.of(),
+        Promo plain = codes.create(new NewPromo("PL" + tag, "PERCENT", 5, null, null, null, List.of(),
                 List.of(), true, null, null, null, null, null));
-        assertThatThrownBy(() -> promos.update(plain.id(), new PromoService.NewPromo(plain.code(), "PERCENT", 5, null, null, null,
+        assertThatThrownBy(() -> codes.update(plain.id(), new NewPromo(plain.code(), "PERCENT", 5, null, null, null,
                 List.of(), List.of(), true, null, null, null, null, marketer))).as("nor by giving them another code")
                 .isInstanceOf(ApiException.class);
     }
@@ -180,22 +189,22 @@ class AffiliateTest extends IntegrationTest {
     void anotherMarketerTakesOverTheCodesClients() {
         UUID office = officeWith(code.code());
         pay(office);
-        UUID other = affiliates.create(new AffiliateService.NewAffiliate("ثاني " + tag, "o" + tag.toLowerCase() + "@partner.sa", null,
+        UUID other = affiliates.create(new Affiliates.NewAffiliate("ثاني " + tag, "o" + tag.toLowerCase() + "@partner.sa", null,
                 BigDecimal.TEN, null, null));
-        promos.update(code.id(), new PromoService.NewPromo(code.code(), "PERCENT", 10, null, null, null, List.of(), List.of(), true,
+        codes.update(code.id(), new NewPromo(code.code(), "PERCENT", 10, null, null, null, List.of(), List.of(), true,
                 null, null, null, null, other));
 
         assertThat(list(page(), "clients")).isEmpty();
         assertThat(totals(page()).get("pendingHalalas")).as("what the first marketer earned stays theirs").isEqualTo(8_982L);
-        assertThat(list(affiliates.page(other, false), "clients")).hasSize(1);
+        assertThat(list(pages.of(other, false), "clients")).hasSize(1);
         pay(office);
-        assertThat(totals(affiliates.page(other, false)).get("pendingHalalas")).as("10% of 449.10").isEqualTo(4_491L);
+        assertThat(totals(pages.of(other, false)).get("pendingHalalas")).as("10% of 449.10").isEqualTo(4_491L);
     }
 
     @Test
     void refundsTakeTheCommissionBack() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         TenantContext.call(office, () -> billing.refunded(inv.id(), inv.totalHalalas() / 2));
         long kept = Math.round(44_910.0 * (inv.totalHalalas() - inv.totalHalalas() / 2) / inv.totalHalalas());
         assertThat(totals(page()).get("pendingHalalas")).isEqualTo(AffiliateLedger.share(kept, new BigDecimal("20")));
@@ -210,7 +219,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void aPayoutSettlesWhatIsPending() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = pay(office);
+        Invoice inv = pay(office);
         Map<String, Object> out = affiliates.payout(marketer, "TRX-1", null);
         assertThat(out.get("amountHalalas")).isEqualTo(8_982L);
 
@@ -230,7 +239,7 @@ class AffiliateTest extends IntegrationTest {
     @Test
     void testPaymentsEarnNothing() {
         UUID office = officeWith(code.code());
-        BillingService.Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, "MONTHLY"));
+        Invoice inv = TenantContext.call(office, () -> billing.checkout(office, PlanLimits.Plan.BASIC, Cycle.MONTHLY));
         TenantContext.run(office, () -> jdbc.sql("update invoices set provider = ? where id = ?").params(PaymentGateways.TEST, inv.id()).update());
         assertThat(TenantContext.call(office, () -> billing.markPaidByOperator(inv.id(), null))).isTrue();
         assertThat(rows()).isZero();
@@ -238,11 +247,11 @@ class AffiliateTest extends IntegrationTest {
 
     @Test
     void ratesAndEmailsAreChecked() {
-        assertThatThrownBy(() -> affiliates.create(new AffiliateService.NewAffiliate("س", "x" + tag + "@p.sa", null, BigDecimal.ZERO, null, null)))
+        assertThatThrownBy(() -> affiliates.create(new Affiliates.NewAffiliate("س", "x" + tag + "@p.sa", null, BigDecimal.ZERO, null, null)))
                 .isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> affiliates.create(new AffiliateService.NewAffiliate("س", tag.toLowerCase() + "@partner.sa", null,
+        assertThatThrownBy(() -> affiliates.create(new Affiliates.NewAffiliate("س", tag.toLowerCase() + "@partner.sa", null,
                 BigDecimal.TEN, null, null))).as("one marketer per email").isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> affiliates.create(new AffiliateService.NewAffiliate("س", "y" + tag + "@p.sa", null, BigDecimal.TEN,
+        assertThatThrownBy(() -> affiliates.create(new Affiliates.NewAffiliate("س", "y" + tag + "@p.sa", null, BigDecimal.TEN,
                 "SA12", null))).isInstanceOf(ApiException.class);
     }
 
@@ -263,7 +272,7 @@ class AffiliateTest extends IntegrationTest {
 
     @Test
     void marketersHaveTheirOwnSession() {
-        affiliates.update(marketer, new AffiliateService.Changes(null, null, null, IBAN, "ملاحظة داخلية", null));
+        affiliates.update(marketer, new Affiliates.Changes(null, null, null, IBAN, "ملاحظة داخلية", null));
         assertThat(call(HttpMethod.GET, "/api/partner/me", null, null, false).getStatusCode().value()).isEqualTo(401);
 
         String token = partnerAuth.link(marketer, true).url().split("token=")[1];
@@ -295,13 +304,13 @@ class AffiliateTest extends IntegrationTest {
                 .isEqualTo(401);
 
         // Switching the marketer off ends their session.
-        affiliates.update(marketer, new AffiliateService.Changes(null, null, null, null, null, false));
+        affiliates.update(marketer, new Affiliates.Changes(null, null, null, null, null, false));
         assertThat(call(HttpMethod.GET, "/api/partner/me", null, session, false).getStatusCode().value()).isEqualTo(401);
     }
 
     @Test
     void theTeamConsoleNeedsTheOperator() {
-        affiliates.update(marketer, new AffiliateService.Changes(null, null, null, IBAN, "ملاحظة داخلية", null));
+        affiliates.update(marketer, new Affiliates.Changes(null, null, null, IBAN, "ملاحظة داخلية", null));
         assertThat(call(HttpMethod.GET, "/api/ops/affiliates", null, null, false).getStatusCode().value()).isEqualTo(404);
         ResponseEntity<List> all = http.exchange("/api/ops/affiliates", HttpMethod.GET, new HttpEntity<>(headers()), List.class);
         assertThat(all.getStatusCode().value()).isEqualTo(200);

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,7 +20,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ConversationStore {
 
-    public enum Sender { CUSTOMER, AGENT, HUMAN, SYSTEM }
+    public enum Sender {
+        CUSTOMER, AGENT, HUMAN, SYSTEM;
+
+        /** Only customers write to the office; everyone else writes to them. */
+        public String direction() {
+            return this == CUSTOMER ? "IN" : "OUT";
+        }
+    }
 
     public record Inbound(String waId, String profileName, String waMessageId, String type, String body,
                           String mediaId, Instant sentAt) {
@@ -84,14 +92,14 @@ public class ConversationStore {
     }
 
     /** Inserts a message; returns empty when this wa_message_id was already stored (webhook retry). */
-    public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId, String direction,
+    public Optional<UUID> insertMessage(UUID officeId, UUID conversationId, String waMessageId,
                                         Sender sender, String type, String body, String mediaId, String status, Instant at) {
         return jdbc.sql("""
                 insert into messages (office_id, conversation_id, wa_message_id, direction, sender, type, body, media_id, status, created_at)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (office_id, wa_message_id) do nothing
                 returning id""")
-                .params(officeId, conversationId, waMessageId, direction, sender.name(), type, body, mediaId, status, Timestamp.from(at))
+                .params(officeId, conversationId, waMessageId, sender.direction(), sender.name(), type, body, mediaId, status, Timestamp.from(at))
                 .query(UUID.class).optional();
     }
 
@@ -147,7 +155,7 @@ public class ConversationStore {
                 .param(limit)
                 .query((rs, n) -> {
                     Instant paused = toInstant(rs.getTimestamp("agent_paused_until"));
-                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("waId", rs.getString("wa_id"));
                     m.put("name", rs.getString("profile_name"));
@@ -171,7 +179,7 @@ public class ConversationStore {
                 order by created_at""")
                 .params(conversationId, limit)
                 .query((rs, n) -> {
-                    Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("direction", rs.getString("direction"));
                     m.put("sender", rs.getString("sender"));

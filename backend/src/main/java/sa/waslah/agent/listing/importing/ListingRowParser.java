@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import sa.waslah.agent.listing.ListingInput;
+import sa.waslah.agent.listing.ListingSource;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
 
@@ -141,7 +142,7 @@ public final class ListingRowParser {
 
         ListingInput in = new ListingInput(title, district, type, purpose, price, area, rooms, license, expiry,
                 vacant(cell(row, map, Field.VACANT)), null, lat, lng, url(cell(row, map, Field.VIDEO)),
-                urls(cell(row, map, Field.PHOTOS)), emptyToNull(cell(row, map, Field.DESCRIPTION)), "FILE", null,
+                urls(cell(row, map, Field.PHOTOS)), emptyToNull(cell(row, map, Field.DESCRIPTION)), ListingSource.FILE.name(), null,
                 priceType == null ? null : priceType.name(), null);
         return new Parsed(in, errors, warnings);
     }

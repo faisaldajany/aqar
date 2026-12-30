@@ -10,10 +10,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.common.BackgroundWork;
 import sa.waslah.agent.common.Email;
 import sa.waslah.agent.common.Mailer;
 import sa.waslah.agent.common.Money;
@@ -67,8 +69,8 @@ public class BillingMail {
     }
 
     /** An invoice to pay, once per invoice. */
-    public void due(BillingService.Invoice inv) {
-        if (inv == null || !"DUE".equals(inv.status()) || inv.totalHalalas() <= 0) return;
+    public void due(Invoice inv) {
+        if (inv == null || !inv.payable()) return;
         int claimed = jdbc.sql("update invoices set due_emailed_at = now() where id = ? and due_emailed_at is null").param(inv.id()).update();
         if (claimed == 0) return;
         Office o = office();
@@ -81,13 +83,13 @@ public class BillingMail {
     }
 
     /** The receipt, after the payment is confirmed. Asks Moyasar how it was paid and keeps that on the invoice. */
-    public void paid(BillingService.Invoice inv) {
+    public void paid(Invoice inv) {
         if (inv == null || inv.totalHalalas() <= 0) return;
         Office o = office();
         UUID office = o.id();
-        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> TenantContext.run(office, () -> {
+        thread.execute(BackgroundWork.track(() -> TenantContext.run(office, () -> {
             try {
-                if (!"MANUAL".equals(inv.provider()) && inv.providerRef() != null) {
+                if (!Invoice.BY_HAND.equals(inv.provider()) && inv.providerRef() != null) {
                     PaymentGateway g = gateways.byProvider(inv.provider());
                     Optional<PaymentGateway.Payment> p = g == null ? Optional.empty() : g.paidPayment(inv.providerRef());
                     p.ifPresent(x -> jdbc.sql("update invoices set paid_method = ?, paid_last4 = ?, paid_reference = ? where id = ?")
@@ -99,11 +101,11 @@ public class BillingMail {
                 String paidUntil = jdbc.sql("select paid_until from offices").query(Timestamp.class).optional()
                         .map(t -> DAY.format(t.toInstant().atZone(Riyadh.ZONE))).orElse(null);
                 List<String> text = new ArrayList<>(List.of("وصلتنا دفعتك، شكراً لك. هذا إيصال الدفع لمكتب «" + o.name() + "»."));
-                if ("SUBSCRIPTION".equals(inv.kind()) && paidUntil != null) text.add("اشتراكك فعّال حتى " + paidUntil + ".");
+                if (inv.kind() == Invoice.Kind.SUBSCRIPTION && paidUntil != null) text.add("اشتراكك فعّال حتى " + paidUntil + ".");
                 if (o.test()) text.add(TEST_NOTE);
                 List<Email.Line> lines = lines(inv, true);
                 lines.add(new Email.Line("طريقة الدفع", method(how[0], how[1])));
-                if (how[2] != null) lines.add(new Email.Line("MANUAL".equals(how[0]) ? "مرجع التحويل" : "مرجع العملية", how[2]));
+                if (how[2] != null) lines.add(new Email.Line(Invoice.BY_HAND.equals(how[0]) ? "مرجع التحويل" : "مرجع العملية", how[2]));
                 if (how[3] != null) lines.add(new Email.Line("تاريخ الدفع", TIME.format(Instant.parse(how[3]).atZone(Riyadh.ZONE))));
                 deliver(o, "إيصال دفع حداء " + inv.number(), new Email("إيصال الدفع " + inv.number() + ": " + Money.fromHalalas(inv.totalHalalas()), null,
                         text, null, new Email.Button("عرض الإيصال", portal("/receipt/" + inv.id())),
@@ -116,7 +118,7 @@ public class BillingMail {
 
     /** A refund from Moyasar: how much, and what it changed. */
     public void refunded(BillingService.Refund r) {
-        BillingService.Invoice inv = r.invoice();
+        Invoice inv = r.invoice();
         Office o = office();
         List<String> text = new ArrayList<>();
         text.add(r.full() ? "استرددنا مبلغ الفاتورة " + inv.number() + " كاملاً." : "استرددنا جزءاً من مبلغ الفاتورة " + inv.number() + ".");
@@ -137,7 +139,7 @@ public class BillingMail {
 
     static final String TEST_NOTE = "دفع تجريبي لحساب داخلي لفريق حداء (بطاقات اختبار ميسّر): لم يُخصم أي مبلغ.";
 
-    private List<Email.Line> lines(BillingService.Invoice inv, boolean paid) {
+    private List<Email.Line> lines(Invoice inv, boolean paid) {
         List<Email.Line> l = new ArrayList<>();
         l.add(new Email.Line(paid ? "رقم الإيصال" : "رقم الفاتورة", inv.number()));
         l.add(new Email.Line("البيان", inv.description()));
@@ -178,9 +180,9 @@ public class BillingMail {
         return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + path;
     }
 
-    private void send(Office o, String subject, java.util.function.Function<Office, Email> build) {
+    private void send(Office o, String subject, Function<Office, Email> build) {
         Email e = build.apply(o);
-        thread.execute(sa.waslah.agent.ops.BackgroundWork.track(() -> deliver(o, subject, e)));
+        thread.execute(BackgroundWork.track(() -> deliver(o, subject, e)));
     }
 
     private void deliver(Office o, String subject, Email e) {

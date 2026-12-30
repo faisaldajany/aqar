@@ -1,13 +1,16 @@
 package sa.waslah.agent.whatsapp;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.config.WaslahProperties;
 
@@ -37,12 +40,12 @@ public class WhatsAppConnectController {
     /** What the portal needs to open Meta's Embedded Signup window. None of it is secret. */
     /** Meta's review of the office's message templates (needed for messages outside the 24-hour window). */
     @GetMapping("/templates")
-    java.util.List<java.util.Map<String, Object>> templateStatuses(@org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID number) {
+    List<Map<String, Object>> templateStatuses(@RequestParam(required = false) UUID number) {
         return number == null ? templates.statuses() : templates.statuses(number);
     }
 
     @PostMapping("/templates/sync")
-    java.util.List<java.util.Map<String, Object>> syncTemplates() {
+    List<Map<String, Object>> syncTemplates() {
         templates.syncOffice();
         return templates.statuses();
     }

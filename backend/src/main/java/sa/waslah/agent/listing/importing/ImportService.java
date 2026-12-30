@@ -73,7 +73,7 @@ public class ImportService {
 
     public Committed commit(UUID batchId, Map<Field, Integer> mappingOrNull) {
         Batch b = batch(batchId);
-        if (!"PENDING".equals(b.status())) {
+        if (b.status() != ImportStatus.PENDING) {
             throw ApiException.conflict("import_done", "تم استيراد هذا الملف مسبقاً.");
         }
         Map<Field, Integer> mapping = mappingOrNull == null ? ListingRowParser.autoMap(b.table().headers()) : mappingOrNull;
@@ -158,13 +158,15 @@ public class ImportService {
         }
     }
 
-    private record Batch(String fileName, String status, SheetReader.Table table) {
+    private enum ImportStatus { PENDING, COMMITTED, DISCARDED }
+
+    private record Batch(String fileName, ImportStatus status, SheetReader.Table table) {
     }
 
     private Batch batch(UUID id) {
         return jdbc.sql("select file_name, status, headers::text, rows::text from import_batches where id = ?")
                 .param(id)
-                .query((rs, n) -> new Batch(rs.getString(1), rs.getString(2),
+                .query((rs, n) -> new Batch(rs.getString(1), ImportStatus.valueOf(rs.getString(2)),
                         new SheetReader.Table(read(rs.getString(3), new TypeReference<List<String>>() { }),
                                 read(rs.getString(4), new TypeReference<List<List<String>>>() { }))))
                 .optional()
@@ -207,5 +209,14 @@ public class ImportService {
         m.put(Field.PHOTOS, "روابط الصور");
         m.put(Field.DESCRIPTION, "الوصف");
         return m;
+    }
+
+    /** The office would like its ads to come from Aqar by themselves, for when Aqar offers that. */
+    void requestFeed(String aqarProfile) {
+        jdbc.sql("""
+                insert into aqar_feed_requests (office_id, aqar_profile) values (?, ?)
+                on conflict (office_id) do update set aqar_profile = coalesce(excluded.aqar_profile, aqar_feed_requests.aqar_profile)""")
+                .params(TenantContext.require(), aqarProfile)
+                .update();
     }
 }

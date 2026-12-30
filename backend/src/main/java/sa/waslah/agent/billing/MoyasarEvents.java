@@ -3,6 +3,7 @@ package sa.waslah.agent.billing;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.Mailer;
+import sa.waslah.agent.common.Money;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -37,6 +39,8 @@ public class MoyasarEvents {
     private static final Logger log = LoggerFactory.getLogger(MoyasarEvents.class);
 
     private final BillingService billing;
+    private final Invoices invoices;
+    private final PayPages pages;
     private final PaymentGateways gateways;
     private final Mailer mailer;
     private final OfficeAlerts alerts;
@@ -44,10 +48,12 @@ public class MoyasarEvents {
     private final String team;
     private final BillingMail mail;
 
-    public MoyasarEvents(BillingService billing, PaymentGateways gateways, Mailer mailer, OfficeAlerts alerts, JdbcClient jdbc,
+    public MoyasarEvents(BillingService billing, Invoices invoices, PayPages pages, PaymentGateways gateways, Mailer mailer, OfficeAlerts alerts, JdbcClient jdbc,
                          @Value("${waslah.support.forward-to:}") String team, BillingMail mail) {
         this.mail = mail;
         this.billing = billing;
+        this.invoices = invoices;
+        this.pages = pages;
         this.gateways = gateways;
         this.mailer = mailer;
         this.alerts = alerts;
@@ -57,7 +63,7 @@ public class MoyasarEvents {
 
     /** @param authenticated the notification carried the webhook's secret token (or the derived callback token) */
     public Map<String, Object> handle(JsonNode body, boolean authenticated) {
-        String type = body.path("type").asText("").toLowerCase(java.util.Locale.ROOT);
+        String type = body.path("type").asText("").toLowerCase(Locale.ROOT);
         JsonNode data = body.path("data");
         try {
             return switch (type) {
@@ -83,7 +89,7 @@ public class MoyasarEvents {
             if (n.isTextual()) refs.add(n.asText());
         }
         for (String ref : refs) {
-            Optional<UUID[]> hit = billing.officeForProviderRef(ref);
+            Optional<UUID[]> hit = invoices.officeForProviderRef(ref);
             if (hit.isPresent()) {
                 UUID office = hit.get()[0], invoice = hit.get()[1];
                 TenantContext.run(office, () -> billing.confirm(invoice));
@@ -100,17 +106,17 @@ public class MoyasarEvents {
         String paymentId = data.path("id").asText(null);
         String invoiceRef = data.path("invoice_id").asText(null);
         if (paymentId == null || invoiceRef == null) return Map.of("ok", false);
-        Optional<UUID[]> hit = billing.officeForProviderRef(invoiceRef);
+        Optional<UUID[]> hit = invoices.officeForProviderRef(invoiceRef);
         if (hit.isEmpty()) return Map.of("ok", false);
         UUID office = hit.get()[0], invoice = hit.get()[1];
         return TenantContext.call(office, () -> {
-            BillingService.Invoice inv = billing.find(invoice).orElse(null);
+            Invoice inv = invoices.find(invoice).orElse(null);
             PaymentGateway g = inv == null ? null : gateways.byProvider(inv.provider());
             Optional<PaymentGateway.Payment> p = g == null ? Optional.empty() : g.payment(paymentId);
             if (p.isEmpty() || !invoiceRef.equals(p.get().invoiceRef())) return Map.<String, Object>of("ok", false);
             PaymentGateway.Payment pay = p.get();
             if (!refund) {
-                if ("failed".equalsIgnoreCase(pay.status())) billing.paymentFailed(invoice, pay.message());
+                if ("failed".equalsIgnoreCase(pay.status())) pages.failed(invoice, pay.message());
                 return Map.<String, Object>of("ok", true);
             }
             // A voided payment was never settled: all of it comes back.
@@ -127,17 +133,17 @@ public class MoyasarEvents {
     private Map<String, Object> pageGone(JsonNode data) {
         String ref = data.path("id").asText(null);
         if (ref == null) return Map.of("ok", false);
-        Optional<UUID[]> hit = billing.officeForProviderRef(ref);
+        Optional<UUID[]> hit = invoices.officeForProviderRef(ref);
         if (hit.isEmpty()) return Map.of("ok", false);
         UUID office = hit.get()[0], invoice = hit.get()[1];
         return TenantContext.call(office, () -> {
-            BillingService.Invoice inv = billing.find(invoice).orElse(null);
+            Invoice inv = invoices.find(invoice).orElse(null);
             PaymentGateway g = inv == null ? null : gateways.byProvider(inv.provider());
             String status = g == null ? null : g.invoiceStatus(ref);
-            if (status == null || !GONE.contains(status.toLowerCase(java.util.Locale.ROOT))) {
+            if (status == null || !GONE.contains(status.toLowerCase(Locale.ROOT))) {
                 return Map.<String, Object>of("ok", false);
             }
-            billing.payPageGone(invoice, ref);
+            pages.gone(invoice, ref);
             return Map.<String, Object>of("ok", true);
         });
     }
@@ -155,7 +161,7 @@ public class MoyasarEvents {
         };
         StringBuilder text = new StringBuilder("لم يصل تحويل من ميسر إلى الحساب البنكي: ").append(what).append(".\n\n");
         line(text, "رقم التحويل في ميسر", data.path("id").asText(null));
-        if (data.path("amount").canConvertToLong()) line(text, "المبلغ", BillingService.sar(data.path("amount").asLong()) + " ريال");
+        if (data.path("amount").canConvertToLong()) line(text, "المبلغ", Money.plain(data.path("amount").asLong()) + " ريال");
         line(text, "الحالة", data.path("status").asText(null));
         for (String k : List.of("failure_reason", "reason", "message")) line(text, "السبب", data.path(k).asText(null));
         line(text, "الوضع", live ? "حقيقي" : "تجريبي");
@@ -166,8 +172,8 @@ public class MoyasarEvents {
 
     /** The office sees the refund in its portal; the team gets an email (they made it in Moyasar, this confirms it). */
     private void tell(UUID office, BillingService.Refund r) {
-        BillingService.Invoice inv = r.invoice();
-        String amount = BillingService.sar(r.refundedHalalas()) + " ريال";
+        Invoice inv = r.invoice();
+        String amount = Money.plain(r.refundedHalalas()) + " ريال";
         String officeMsg = r.full()
                 ? "استُرد مبلغ الفاتورة " + inv.number() + " كاملاً (" + amount + ")" + (r.periodTakenBack() ? " وأُلغيت فترة الاشتراك التي دفعتها." : ".")
                 : "استُرد " + amount + " من الفاتورة " + inv.number() + ". اشتراكك مستمر كما هو.";
@@ -180,7 +186,7 @@ public class MoyasarEvents {
         StringBuilder text = new StringBuilder();
         text.append(r.full() ? "استرداد كامل" : "استرداد جزئي").append(" على فاتورة ").append(inv.number())
                 .append(" لمكتب ").append(name).append(".\n\n");
-        line(text, "المسترد", amount + " من " + BillingService.sar(inv.totalHalalas()) + " ريال");
+        line(text, "المسترد", amount + " من " + Money.plain(inv.totalHalalas()) + " ريال");
         line(text, "البيان", inv.description());
         if (r.periodTakenBack()) line(text, "الاشتراك", "أُعيدت الفترة، والمدفوع الآن حتى " + (paidUntil == null ? "—" : paidUntil));
         else if (!r.full()) line(text, "الاشتراك", "كما هو (استرداد جزئي)");

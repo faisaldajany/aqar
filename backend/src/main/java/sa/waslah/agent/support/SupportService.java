@@ -1,13 +1,8 @@
 package sa.waslah.agent.support;
 
 import jakarta.mail.internet.MimeMessage;
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,14 +19,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
-import sa.waslah.agent.config.SecurityConfig;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.tenant.TenantFilter;
 
@@ -40,7 +30,7 @@ import sa.waslah.agent.tenant.TenantFilter;
  * by email to the support inbox with Reply-To set to the sender; unsent messages are retried, and the
  * operator console lists them, so nothing is lost while email is not set up.
  */
-@RestController
+@Service
 public class SupportService {
 
     private static final Logger log = LoggerFactory.getLogger(SupportService.class);
@@ -65,29 +55,25 @@ public class SupportService {
     private final JdbcClient jdbc;
     private final ObjectProvider<JavaMailSender> mail;
     private final ObjectProvider<JwtDecoder> jwt;
-    private final String mailHost, forwardTo, from, adminToken;
+    private final String mailHost, forwardTo, from;
 
     public SupportService(JdbcClient jdbc, ObjectProvider<JavaMailSender> mail, ObjectProvider<JwtDecoder> jwt,
                           @Value("${spring.mail.host:}") String mailHost,
                           @Value("${waslah.support.forward-to:}") String forwardTo,
-                          @Value("${waslah.support.from:no-reply@hidaaco.com}") String from,
-                          @Value("${waslah.admin-token:}") String adminToken) {
+                          @Value("${waslah.support.from:no-reply@hidaaco.com}") String from) {
         this.jdbc = jdbc;
         this.mail = mail;
         this.jwt = jwt;
         this.mailHost = mailHost;
         this.forwardTo = forwardTo;
         this.from = from;
-        this.adminToken = adminToken;
     }
 
-    @GetMapping("/api/public/support/topics")
     List<String> topics() {
         return TOPICS;
     }
 
-    @PostMapping("/api/public/support")
-    Map<String, Object> submit(@RequestBody Request r, HttpServletRequest http) {
+    Map<String, Object> submit(Request r, String ip) {
         // Bots fill the hidden "website" field; pretend success and drop it.
         if (r.website() != null && !r.website().isBlank()) return Map.of("ok", true);
         String name = trim(r.name(), 120), email = trim(r.email(), 200), phone = trim(r.phone(), 30);
@@ -99,7 +85,6 @@ public class SupportService {
         if (phone != null && !phone.replaceAll("[\\s+\\-]", "").matches("[0-9٠-٩]{9,15}")) throw ApiException.badRequest("bad_phone", "الجوال غير صحيح.");
         if (message == null || message.length() < 10) throw ApiException.badRequest("short", "اكتب رسالتك (10 أحرف على الأقل).");
 
-        String ip = ipHash(http);
         int recent = jdbc.sql("""
                 select count(*) from support_messages
                 where ip_hash = ? and source <> 'error-report' and created_at > now() - interval '1 hour'""")
@@ -122,8 +107,7 @@ public class SupportService {
      * reported it (from the office session when there is one) and the request id to search the logs for. The same
      * request reported twice gives the same reference.
      */
-    @PostMapping("/api/public/support/error-report")
-    Map<String, Object> errorReport(@RequestBody ErrorReport r, HttpServletRequest http) {
+    Map<String, Object> errorReport(ErrorReport r, String ip, String session, String browser) {
         if (r.website() != null && !r.website().isBlank()) return Map.of("ok", true);
         String requestId = r.requestId() != null && r.requestId().matches("[A-Za-z0-9._-]{8,64}") ? r.requestId() : null;
         String email = trim(r.email(), 200);
@@ -135,7 +119,6 @@ public class SupportService {
                     order by created_at limit 1""").param(requestId).query(UUID.class).optional();
             if (same.isPresent()) return Map.of("ok", true, "reference", reference(same.get()));
         }
-        String ip = ipHash(http);
         int recent = jdbc.sql("""
                 select count(*) from support_messages
                 where ip_hash = ? and source = 'error-report' and created_at > now() - interval '1 hour'""")
@@ -143,7 +126,7 @@ public class SupportService {
         if (recent >= MAX_REPORTS_PER_HOUR) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "too_many", "وصلتنا بلاغاتك ونتابعها. حاول مرة أخرى بعد ساعة.");
         }
-        Reporter who = reporter(http).orElse(null);
+        Reporter who = reporter(session).orElse(null);
         String name = who == null ? "زائر" : who.name();
         String replyTo = who == null ? email : who.email();
         String status = r.status() == null || r.status() < 0 || r.status() > 599 ? "—" : String.valueOf(r.status());
@@ -155,7 +138,7 @@ public class SupportService {
                 "رقم الطلب في السجلات: " + or(requestId),
                 "المكتب: " + (who == null ? "— (لم يسجّل الدخول)" : who.office() + " · " + who.officeId()),
                 "المستخدم: " + name + (replyTo == null ? "" : " <" + replyTo + ">"),
-                "المتصفح: " + or(trim(http.getHeader("User-Agent"), 200)),
+                "المتصفح: " + or(trim(browser, 200)),
                 "",
                 "ملاحظة المستخدم:",
                 or(trim(r.note(), 2000)),
@@ -174,27 +157,22 @@ public class SupportService {
     }
 
     /** The signed-in office user, read from the session cookie (public paths do not resolve it), if any. */
-    private Optional<Reporter> reporter(HttpServletRequest http) {
-        Cookie[] cookies = http.getCookies();
+    private Optional<Reporter> reporter(String session) {
         JwtDecoder decoder = jwt.getIfAvailable();
-        if (cookies == null || decoder == null) return Optional.empty();
-        for (Cookie c : cookies) {
-            if (!SecurityConfig.SESSION_COOKIE.equals(c.getName()) || c.getValue().isBlank()) continue;
-            try {
-                Jwt token = decoder.decode(c.getValue());
-                UUID user = UUID.fromString(token.getSubject());
-                UUID office = UUID.fromString(token.getClaimAsString(TenantFilter.OFFICE_CLAIM));
-                return TenantContext.call(office, () -> jdbc.sql("""
-                        select o.name, u.full_name, u.email from users u join offices o on o.id = u.office_id
-                        where u.id = ? and u.office_id = ?""")
-                        .params(user, office)
-                        .query((rs, n) -> new Reporter(office, rs.getString(1), rs.getString(2), rs.getString(3)))
-                        .optional());
-            } catch (RuntimeException e) {
-                return Optional.empty(); // expired or forged: report as a visitor
-            }
+        if (session == null || session.isBlank() || decoder == null) return Optional.empty();
+        try {
+            Jwt token = decoder.decode(session);
+            UUID user = UUID.fromString(token.getSubject());
+            UUID office = UUID.fromString(token.getClaimAsString(TenantFilter.OFFICE_CLAIM));
+            return TenantContext.call(office, () -> jdbc.sql("""
+                    select o.name, u.full_name, u.email from users u join offices o on o.id = u.office_id
+                    where u.id = ? and u.office_id = ?""")
+                    .params(user, office)
+                    .query((rs, n) -> new Reporter(office, rs.getString(1), rs.getString(2), rs.getString(3)))
+                    .optional());
+        } catch (RuntimeException e) {
+            return Optional.empty(); // expired or forged: report as a visitor
         }
-        return Optional.empty();
     }
 
     private static String reference(UUID id) {
@@ -214,15 +192,10 @@ public class SupportService {
     }
 
     /** Operator console: latest messages, so none are lost while email is not set up. */
-    @GetMapping("/admin/support")
-    List<Map<String, Object>> list(@RequestHeader(value = "X-Admin-Token", required = false) String t) {
-        if (adminToken == null || adminToken.isBlank() || t == null
-                || !MessageDigest.isEqual(adminToken.getBytes(StandardCharsets.UTF_8), t.getBytes(StandardCharsets.UTF_8))) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "not_found", "Not found");
-        }
+    public List<Map<String, Object>> latest(int limit) {
         return jdbc.sql("""
                 select id, created_at, name, email, phone, topic, message, source, forwarded_at, forward_error
-                from support_messages order by created_at desc limit 200""")
+                from support_messages order by created_at desc limit ?""").param(limit)
                 .query((rs, n) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject(1, UUID.class));
@@ -290,9 +263,5 @@ public class SupportService {
         s = s.strip();
         if (s.isEmpty()) return null;
         return s.length() > max ? s.substring(0, max) : s;
-    }
-
-    private static String ipHash(HttpServletRequest r) {
-        return sa.waslah.agent.common.ClientIp.hash(r, "hidaa-support");
     }
 }

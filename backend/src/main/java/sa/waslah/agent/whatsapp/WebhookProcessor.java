@@ -20,6 +20,7 @@ import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
 import sa.waslah.agent.conversation.InboundMessageEvent;
+import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -45,12 +46,12 @@ public class WebhookProcessor {
     private final ApplicationEventPublisher events;
     private final JdbcClient jdbc;
     private final WaslahProperties props;
-    private final sa.waslah.agent.booking.ViewingRatings ratings;
+    private final List<IncomingText> listeners;
 
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
                             ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
-                            sa.waslah.agent.booking.ViewingRatings ratings) {
-        this.ratings = ratings;
+                            List<IncomingText> listeners) {
+        this.listeners = listeners;
         this.json = json;
         this.accounts = accounts;
         this.store = store;
@@ -115,14 +116,11 @@ public class WebhookProcessor {
         Content c = content(m);
         UUID contactId = store.upsertContact(officeId, waId, name);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, true);
-        Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), "IN",
-                Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
-        if (messageId.isPresent() && "text".equals(c.type()) && sa.waslah.agent.conversation.CustomerOutreach.isStop(c.body())) {
-            store.optOut(contactId);
-            // A property owner may say it about their weekly report.
-            jdbc.sql("update listings set owner_weekly = false where owner_phone = ? and owner_weekly").param(waId).update();
+        Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
+        if (messageId.isPresent() && "text".equals(c.type())) {
+            IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body());
+            listeners.forEach(l -> l.received(text));
         }
-        if (messageId.isPresent() && "text".equals(c.type())) ratings.take(officeId, conv.id(), messageId.get(), c.body());
         if (messageId.isEmpty() || !conv.agentActive(Instant.now())) {
             return Optional.empty();
         }
@@ -135,8 +133,7 @@ public class WebhookProcessor {
         Content c = content(m);
         UUID contactId = store.upsertContact(officeId, customerWaId, null);
         ConversationStore.ConversationRef conv = store.upsertConversation(officeId, contactId, accountId, at, false);
-        Optional<UUID> inserted = store.insertMessage(officeId, conv.id(), m.path("id").asText(), "OUT",
-                Sender.HUMAN, c.type(), c.body(), c.mediaId(), "sent", Instant.now());
+        Optional<UUID> inserted = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.HUMAN, c.type(), c.body(), c.mediaId(), "sent", Instant.now());
         // Only a genuinely new app-sent message pauses the agent; our own API sends are already stored.
         if (inserted.isPresent()) {
             store.pauseAgent(conv.id(), ConversationStore.humanPauseUntil(Instant.now(), props.agent().humanPauseHours()));

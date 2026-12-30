@@ -14,9 +14,15 @@ import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.billing.BillingJobs;
 import sa.waslah.agent.booking.BookingJobs;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.customers.CustomerOutreach;
+import sa.waslah.agent.customers.HandoffRouting;
 import sa.waslah.agent.listing.LicenseGuardJob;
+import sa.waslah.agent.listing.PropertyOffers;
 import sa.waslah.agent.privacy.PrivacyService;
+import sa.waslah.agent.rental.Rentals;
 import sa.waslah.agent.report.DailyReport;
+import sa.waslah.agent.report.OwnerReports;
+import sa.waslah.agent.report.WeeklyRecap;
 import sa.waslah.agent.support.SupportService;
 import sa.waslah.agent.whatsapp.WaTemplates;
 
@@ -36,20 +42,20 @@ public class JobsController {
     private final PrivacyService privacy;
     private final SupportService support;
     private final WaTemplates templates;
-    private final sa.waslah.agent.conversation.CustomerOutreach outreach;
-    private final sa.waslah.agent.conversation.HandoffRouting routing;
-    private final sa.waslah.agent.report.OwnerReports ownerReports;
-    private final sa.waslah.agent.listing.PropertyOffers offers;
-    private final sa.waslah.agent.rental.Rentals rentals;
-    private final sa.waslah.agent.report.WeeklyRecap recap;
+    private final CustomerOutreach outreach;
+    private final HandoffRouting routing;
+    private final OwnerReports ownerReports;
+    private final PropertyOffers offers;
+    private final Rentals rentals;
+    private final WeeklyRecap recap;
     private final String token;
 
     public JobsController(BookingJobs bookings, LicenseGuardJob licenses, BillingJobs billing, DailyReport reports,
                           PrivacyService privacy, SupportService support, WaTemplates templates,
-                          sa.waslah.agent.conversation.CustomerOutreach outreach,
-                          sa.waslah.agent.conversation.HandoffRouting routing,
-                          sa.waslah.agent.report.OwnerReports ownerReports, sa.waslah.agent.listing.PropertyOffers offers,
-                          sa.waslah.agent.rental.Rentals rentals, sa.waslah.agent.report.WeeklyRecap recap,
+                          CustomerOutreach outreach,
+                          HandoffRouting routing,
+                          OwnerReports ownerReports, PropertyOffers offers,
+                          Rentals rentals, WeeklyRecap recap,
                           @Value("${waslah.jobs.token:}") String token) {
         this.ownerReports = ownerReports;
         this.offers = offers;

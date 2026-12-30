@@ -1,13 +1,17 @@
 package sa.waslah.agent.billing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 
 /**
@@ -41,6 +45,15 @@ public class PlanLimits {
             this.marketers = marketers;
             this.whatsappNumbers = whatsappNumbers;
             this.overagePerConversationSar = overagePerConversationSar;
+        }
+
+        public BigDecimal price(Cycle cycle) {
+            return cycle == Cycle.ANNUAL ? annualSar : monthlySar;
+        }
+
+        /** What it brings in a month: a year's payment counts as a twelfth. */
+        public BigDecimal perMonth(Cycle cycle) {
+            return cycle == Cycle.MONTHLY ? monthlySar : annualSar.divide(BigDecimal.valueOf(cycle.months), 2, RoundingMode.HALF_UP);
         }
 
         public boolean handsOverAtLimit() {
@@ -83,7 +96,7 @@ public class PlanLimits {
         }
 
         public List<String> features() {
-            return java.util.Arrays.stream(Feature.values()).filter(this::has).map(Enum::name).toList();
+            return Arrays.stream(Feature.values()).filter(this::has).map(Enum::name).toList();
         }
     }
 
@@ -100,7 +113,7 @@ public class PlanLimits {
     /** Refuses with the plan that has it. */
     public void require(Feature f) {
         if (!has(f)) {
-            throw new sa.waslah.agent.common.ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "plan_required",
+            throw new ApiException(HttpStatus.FORBIDDEN, "plan_required",
                     f.arabicName + " في باقة " + f.from.arabicName);
         }
     }

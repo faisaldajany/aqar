@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -84,7 +85,7 @@ public class BookingController {
 
     @PostMapping("/api/bookings/{id}/approve")
     BookingStore.Booking approve(@PathVariable UUID id, @Valid @RequestBody(required = false) Approve a) {
-        return service.approve(TenantContext.require(), id, a == null ? null : a.accessMethod(), a == null ? null : a.accessCode());
+        return service.approve(TenantContext.require(), id, a == null ? null : Stored.as(EntryMethod.class, a.accessMethod()), a == null ? null : a.accessCode());
     }
 
     @PostMapping("/api/bookings/{id}/reject")
@@ -95,12 +96,12 @@ public class BookingController {
 
     @PostMapping("/api/bookings/{id}/status")
     Map<String, Object> status(@PathVariable UUID id, @Valid @RequestBody StatusChange s) {
-        service.setStatus(id, s.status());
+        service.setStatus(id, BookingStatus.valueOf(s.status()));
         return Map.of("status", s.status());
     }
 
     @GetMapping("/api/listings/{id}/slots")
-    List<SlotEngine.Slot> slots(@PathVariable UUID id, @RequestParam(defaultValue = "WITH_MARKETER") String mode,
+    List<SlotEngine.Slot> slots(@PathVariable UUID id, @RequestParam(defaultValue = "WITH_MARKETER") VisitMode mode,
                                 @RequestParam(required = false) LocalDate date) {
         try {
             return service.slots(TenantContext.require(), id, mode, date, Instant.now());
@@ -137,6 +138,6 @@ public class BookingController {
 
     @PostMapping("/api/booking-settings/preview")
     Map<String, String> preview(@Valid @RequestBody PreviewRequest r) {
-        return Map.of("text", service.preview(TenantContext.require(), r.template(), r.mode()));
+        return Map.of("text", service.preview(TenantContext.require(), r.template(), VisitMode.of(r.mode())));
     }
 }

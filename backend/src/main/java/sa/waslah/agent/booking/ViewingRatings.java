@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.common.Digits;
+import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.office.OfficeAlerts;
 
 /**
@@ -14,7 +15,7 @@ import sa.waslah.agent.office.OfficeAlerts;
  * only if it starts with the number, so «5 العصر» or «3 غرف» is not taken for a rating.
  */
 @Component
-public class ViewingRatings {
+public class ViewingRatings implements IncomingText {
 
     public record Rating(int stars, String note, String listing) {
     }
@@ -42,8 +43,9 @@ public class ViewingRatings {
     }
 
     /** Keeps the rating if this message is one. Runs as the office, whether or not the agent is answering in the chat. */
-    public void take(UUID office, UUID conversation, UUID message, String text) {
-        Rating r = read(text).orElse(null);
+    @Override
+    public void received(Text t) {
+        Rating r = read(t.body()).orElse(null);
         if (r == null) return;
         jdbc.sql("""
                         update bookings b set rating = ?, rating_note = ?, rated_at = now(), rating_message_id = ?
@@ -54,11 +56,11 @@ public class ViewingRatings {
                                               and m.id <> ? and m.created_at > x.follow_up_at)
                             order by x.follow_up_at desc limit 1)
                         returning b.id, l.title, coalesce((select m.name from marketers m where m.id = b.marketer_id), '')""")
-                .params(r.stars(), r.note(), message, conversation, message)
+                .params(r.stars(), r.note(), t.message(), t.conversation(), t.message())
                 .query((rs, n) -> {
                     if (r.stars() <= 2) {
                         String with = rs.getString(3).isEmpty() ? "" : " مع " + rs.getString(3);
-                        alerts.raise(office, "LOW_RATING", conversation, "عميل قيم معاينة «" + rs.getString(2) + "»" + with + " بـ" + r.stars() + " من 5"
+                        alerts.raise(t.office(), "LOW_RATING", t.conversation(), "عميل قيم معاينة «" + rs.getString(2) + "»" + with + " بـ" + r.stars() + " من 5"
                                 + (r.note() == null ? "" : ": " + r.note()), "rating-" + rs.getString(1));
                     }
                     return null;

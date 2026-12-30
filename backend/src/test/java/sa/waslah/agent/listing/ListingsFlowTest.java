@@ -21,18 +21,19 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.LinkedMultiValueMap;
 import sa.waslah.agent.IntegrationTest;
-import sa.waslah.agent.agent.llm.Llm;
-import sa.waslah.agent.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.listing.importing.AqarLinkImporter;
 import sa.waslah.agent.listing.importing.ImportService;
 import sa.waslah.agent.listing.importing.PageFetcher;
+import sa.waslah.agent.llm.Llm;
+import sa.waslah.agent.llm.ScriptedLlmClient;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** Spreadsheet import, Aqar link drafts, the license guard and plan limits, against a real database. */
@@ -154,7 +155,7 @@ class ListingsFlowTest extends IntegrationTest {
             r.createCell(3).setCellValue(1350000);
             r.createCell(4).setCellValue("7200388712");
             var dateCell = r.createCell(5);
-            dateCell.setCellValue(java.time.LocalDate.of(2027, 3, 22));
+            dateCell.setCellValue(LocalDate.of(2027, 3, 22));
             var style = wb.createCellStyle();
             style.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd"));
             dateCell.setCellStyle(style);
@@ -203,7 +204,7 @@ class ListingsFlowTest extends IntegrationTest {
         ((ScriptedLlmClient) llm).thenExtract("{\"title\":\"شقة للبيع\",\"district\":\"الملقا\",\"property_type\":\"شقة\",\"purpose\":\"SALE\",\"price\":1600000}");
         AqarLinkImporter.Draft d = TenantContext.call(office, () -> aqar.draft("https://sa.aqar.fm/ad/456"));
         assertThat(d.listing().adLicense()).isEqualTo("7100293425");
-        assertThat(d.listing().licenseExpiry()).isEqualTo(java.time.LocalDate.of(2027, 4, 30));
+        assertThat(d.listing().licenseExpiry()).isEqualTo(LocalDate.of(2027, 4, 30));
         assertThat(d.listing().photoUrls()).containsExactly(
                 "https://images.aqar.fm/listing/main.jpg", "https://images.aqar.fm/listing/a.jpg",
                 "https://images.aqar.fm/listing/b.webp?w=800");
@@ -232,8 +233,8 @@ class ListingsFlowTest extends IntegrationTest {
         ((ScriptedLlmClient) llm).thenExtract("{\"district\":\"النرجس\",\"purpose\":\"RENT\",\"price\":60000}");
         HttpHeaders h = new HttpHeaders();
         h.add(HttpHeaders.COOKIE, cookie);
-        ResponseEntity<Map> r = http.exchange("/api/imports/ad-text", org.springframework.http.HttpMethod.POST,
-                new org.springframework.http.HttpEntity<>(Map.of("text", pasted), h), Map.class);
+        ResponseEntity<Map> r = http.exchange("/api/imports/ad-text", HttpMethod.POST,
+                new HttpEntity<>(Map.of("text", pasted), h), Map.class);
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         assertThat(((Map) r.getBody().get("listing")).get("adLicense")).isEqualTo("7200511122");
     }
@@ -256,7 +257,7 @@ class ListingsFlowTest extends IntegrationTest {
                 "rega":{"advertisementLicenseNumber":"7100293425","licenseEndDate":"2027-04-30"}""";
         ((ScriptedLlmClient) llm).thenExtract("{\"title\":\"شقة للبيع\",\"district\":\"الملقا\",\"property_type\":\"شقة\",\"purpose\":\"SALE\",\"price\":1600000}");
         AqarLinkImporter.Draft d = TenantContext.call(office, () -> aqar.fromBrowser(page, "https://sa.aqar.fm/ad/456",
-                java.util.List.of("https://images.aqar.fm/listing/a.jpg", "https://images.aqar.fm/logos/office.png",
+                List.of("https://images.aqar.fm/listing/a.jpg", "https://images.aqar.fm/logos/office.png",
                         "https://evil.example/x.jpg", "https://aqar.fm.evil.example/y.jpg", "http://images.aqar.fm/z.jpg")));
         assertThat(d.listing().adLicense()).as("found in the embedded data the bookmark sent").isEqualTo("7100293425");
         assertThat(d.listing().licenseExpiry()).isEqualTo(LocalDate.of(2027, 4, 30));
@@ -266,7 +267,7 @@ class ListingsFlowTest extends IntegrationTest {
 
         // A link that isn't Aqar's is dropped; the text still counts as the office's own entry.
         ((ScriptedLlmClient) llm).thenExtract("{\"district\":\"الملقا\"}");
-        AqarLinkImporter.Draft other = TenantContext.call(office, () -> aqar.fromBrowser(page, "https://evil.example/ad", java.util.List.of()));
+        AqarLinkImporter.Draft other = TenantContext.call(office, () -> aqar.fromBrowser(page, "https://evil.example/ad", List.of()));
         assertThat(other.listing().source()).isEqualTo("MANUAL");
         assertThat(other.listing().sourceUrl()).isNull();
     }
@@ -300,7 +301,7 @@ class ListingsFlowTest extends IntegrationTest {
         });
         assertThat(TenantContext.call(office, () -> guard.runFor(office, LocalDate.now()))).isEqualTo(2);
         assertThat(TenantContext.call(office, () -> guard.runFor(office, LocalDate.now()))).isZero();
-        ResponseEntity<List> alerts = http.exchange("/api/alerts", org.springframework.http.HttpMethod.GET, auth(null), List.class);
+        ResponseEntity<List> alerts = http.exchange("/api/alerts", HttpMethod.GET, auth(null), List.class);
         assertThat(alerts.getBody()).hasSize(2);
     }
 

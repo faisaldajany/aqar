@@ -1,6 +1,5 @@
 package sa.waslah.agent.listing;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -12,15 +11,11 @@ import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.auth.PasswordResetService;
 import sa.waslah.agent.auth.SessionGuard;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.tenant.TenantContext;
 
@@ -29,7 +24,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * sees only their own customers (see MarketerAccess and the marketer_scope policies). The users table is outside
  * row-level security, so every query here names the office.
  */
-@RestController
+@Service
 public class MarketerLogins {
 
     public record Invite(@NotBlank @Email @Size(max = 200) String email) {
@@ -40,12 +35,12 @@ public class MarketerLogins {
     private final PasswordEncoder passwords;
     private final PasswordResetService links;
     private final SessionGuard sessions;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
     private final TransactionTemplate tx;
 
     public MarketerLogins(JdbcClient jdbc, MarketerStore marketers, PasswordEncoder passwords, PasswordResetService links,
                           SessionGuard sessions, TransactionTemplate tx,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
         this.marketers = marketers;
@@ -56,7 +51,6 @@ public class MarketerLogins {
     }
 
     /** One per marketer that has a login; {@code active} once they have chosen a password. */
-    @GetMapping("/api/marketers/logins")
     List<Map<String, Object>> list() {
         return jdbc.sql("""
                         select marketer_id, email, password_changed_at is not null, last_login_at from users
@@ -73,9 +67,8 @@ public class MarketerLogins {
     }
 
     /** Invites the marketer, or sends the invitation again (to a new address if it changed before they accepted). */
-    @PostMapping("/api/marketers/{id}/login")
-    List<Map<String, Object>> invite(@PathVariable UUID id, @Valid @RequestBody Invite r) {
-        plans.require(sa.waslah.agent.billing.PlanLimits.Feature.MARKETER_LOGINS);
+    List<Map<String, Object>> invite(UUID id, Invite r) {
+        plans.require(PlanLimits.Feature.MARKETER_LOGINS);
         UUID office = TenantContext.require();
         MarketerStore.Marketer m = marketers.find(id).filter(MarketerStore.Marketer::active)
                 .orElseThrow(() -> ApiException.notFound("no_marketer", "المسوق غير موجود"));
@@ -105,8 +98,7 @@ public class MarketerLogins {
     }
 
     /** Ends the marketer's login at once; the marketer and their customers stay. */
-    @DeleteMapping("/api/marketers/{id}/login")
-    List<Map<String, Object>> revoke(@PathVariable UUID id) {
+    List<Map<String, Object>> revoke(UUID id) {
         UUID office = TenantContext.require();
         tx.executeWithoutResult(s -> remove(id, office));
         sessions.evictAll();

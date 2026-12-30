@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.calls.MissedCalls;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.MockWhatsAppClient;
@@ -28,7 +29,7 @@ class PublicPagesTest extends IntegrationTest {
     @Autowired EmbeddedSignupService signup;
     @Autowired ListingLinks links;
     @Autowired ListingStore listings;
-    @Autowired sa.waslah.agent.calls.MissedCalls calls;
+    @Autowired MissedCalls calls;
     @Autowired TestRestTemplate http;
     @Autowired WhatsAppClient whatsapp;
     @Autowired JdbcClient jdbc;
@@ -71,7 +72,7 @@ class PublicPagesTest extends IntegrationTest {
 
         http.postForEntity(api + "/view", null, Void.class);
         assertThat(TenantContext.call(office, () -> links.link(villa)).get("views")).isEqualTo(1);
-        String to = links.whatsapp(path(url).substring(3), new org.springframework.mock.web.MockHttpServletRequest()).getHeaders().getLocation().toString();
+        String to = links.whatsapp(path(url).substring(3), "visitor").toString();
         assertThat(to).startsWith("https://wa.me/966550000800?text=").contains("7100000001");
 
         // Sold, or its license over: the page and its photos are gone.

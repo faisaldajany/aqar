@@ -2,6 +2,7 @@ package sa.waslah.agent.whatsapp;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,8 +19,8 @@ import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.conversation.ConversationStore;
-import sa.waslah.agent.office.OfficeSettingsController;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -165,7 +166,7 @@ public class WhatsAppSetup {
         LocalDate since = null;
         if ("number".equals(key)) {
             if (value == null || value.isBlank()) throw ApiException.badRequest("bad_phone", "اكتب رقم جوال المكتب.");
-            phone = OfficeSettingsController.normalizePhone(value);
+            phone = SaudiNumbers.mobile(value);
         }
         if ("registered".equals(key)) {
             try {
@@ -184,7 +185,7 @@ public class WhatsAppSetup {
                             business_app_since = coalesce(excluded.business_app_since, whatsapp_setup.business_app_since),
                             steps = whatsapp_setup.steps || excluded.steps,
                             updated_at = now()""")
-                .params(TenantContext.require(), phone, since == null ? null : java.sql.Date.valueOf(since),
+                .params(TenantContext.require(), phone, since == null ? null : Date.valueOf(since),
                         key, Instant.now().truncatedTo(ChronoUnit.SECONDS).toString())
                 .update();
         return state();

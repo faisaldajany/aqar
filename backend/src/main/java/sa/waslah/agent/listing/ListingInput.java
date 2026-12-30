@@ -29,6 +29,9 @@ public record ListingInput(
         String priceType,
         BigDecimal limitPrice) {
 
+    /** Most photos a listing keeps, sent by hand or imported. */
+    public static final int MAX_PHOTOS = 20;
+
     /** Without a price type. */
     public ListingInput(String title, String district, String propertyType, String purpose, BigDecimal price, BigDecimal areaSqm, Integer rooms,
             String adLicense, LocalDate licenseExpiry, Boolean vacant, UUID marketerId, Double latitude, Double longitude, String videoUrl,
@@ -39,9 +42,9 @@ public record ListingInput(
 
     public ListingInput {
         photoUrls = photoUrls == null ? List.of() : List.copyOf(photoUrls);
-        if (source == null) source = "MANUAL";
+        if (source == null) source = ListingSource.MANUAL.name();
         // Rents are not bid on.
-        if ("BID".equals(priceType) && !"SALE".equals(purpose)) priceType = "FIXED";
-        if (!"BID".equals(priceType)) limitPrice = null;
+        if (PriceType.BID.name().equals(priceType) && !Purpose.SALE.name().equals(purpose)) priceType = PriceType.FIXED.name();
+        if (!PriceType.BID.name().equals(priceType)) limitPrice = null;
     }
 }

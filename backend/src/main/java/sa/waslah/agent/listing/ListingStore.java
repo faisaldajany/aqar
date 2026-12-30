@@ -19,9 +19,9 @@ import sa.waslah.agent.common.Riyadh;
 @Repository
 public class ListingStore {
 
-    public record Listing(UUID id, String title, String district, String propertyType, String purpose,
+    public record Listing(UUID id, String title, String district, String propertyType, Purpose purpose,
                           BigDecimal price, BigDecimal areaSqm, Integer rooms, String adLicense,
-                          LocalDate licenseExpiry, boolean vacant, String status, UUID marketerId,
+                          LocalDate licenseExpiry, boolean vacant, ListingStatus status, UUID marketerId,
                           Double latitude, Double longitude, String videoUrl, List<String> photoUrls,
                           int uploadedPhotos, String description, String source, String sourceUrl,
                           List<String> selfVisitAccess, String accessLockNote, String accessGuard, String accessKeyPoint,
@@ -32,7 +32,7 @@ public class ListingStore {
         }
 
         public boolean active() {
-            return "ACTIVE".equals(status);
+            return status == ListingStatus.ACTIVE;
         }
 
         /** What customers may be shown: on the market, and its ad license not over. */
@@ -197,7 +197,7 @@ public class ListingStore {
                 (String) f.get("purpose"), (BigDecimal) f.get("price"), (BigDecimal) f.get("areaSqm"),
                 (Integer) f.get("rooms"), (String) f.get("adLicense"), (LocalDate) f.get("licenseExpiry"),
                 (Boolean) f.get("vacant"), (UUID) f.get("marketerId"), (Double) f.get("latitude"),
-                (Double) f.get("longitude"), (String) f.get("videoUrl"), null, null, "MANUAL",
+                (Double) f.get("longitude"), (String) f.get("videoUrl"), null, null, ListingSource.MANUAL.name(),
                 (String) f.get("aqarUrl"))).id();
     }
 
@@ -207,8 +207,8 @@ public class ListingStore {
                 .param(license).query(ListingStore::map).optional();
     }
 
-    public void setStatus(UUID id, String status) {
-        jdbc.sql("update listings set status = ?, updated_at = now() where id = ?").params(status, id).update();
+    public void setStatus(UUID id, ListingStatus status) {
+        jdbc.sql("update listings set status = ?, updated_at = now() where id = ?").params(status.name(), id).update();
     }
 
     public UUID addPhoto(UUID officeId, UUID listingId, String contentType, byte[] bytes) {
@@ -260,14 +260,14 @@ public class ListingStore {
                 rs.getString("title"),
                 rs.getString("district"),
                 rs.getString("property_type"),
-                rs.getString("purpose"),
+                Purpose.valueOf(rs.getString("purpose")),
                 rs.getBigDecimal("price"),
                 rs.getBigDecimal("area_sqm"),
                 roomsOrNull,
                 rs.getString("ad_license"),
                 rs.getDate("license_expiry").toLocalDate(),
                 rs.getBoolean("vacant"),
-                rs.getString("status"),
+                ListingStatus.valueOf(rs.getString("status")),
                 rs.getObject("marketer_id", UUID.class),
                 latOrNull,
                 lngOrNull,

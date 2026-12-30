@@ -1,6 +1,7 @@
 package sa.waslah.agent.listing;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,16 +9,12 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
+import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
@@ -28,7 +25,7 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
  * Properties owners offer the office on WhatsApp. The agent writes down the details (save_property_offer), the photos they
  * send are kept with them, and the office turns the offer into a listing once it has the ad license, or dismisses it.
  */
-@RestController
+@Service
 public class PropertyOffers {
 
     private static final Logger log = LoggerFactory.getLogger(PropertyOffers.class);
@@ -49,10 +46,10 @@ public class PropertyOffers {
     private final WaAccounts accounts;
     private final WhatsAppClient whatsapp;
     private final ListingStore listings;
-    private final sa.waslah.agent.billing.PlanLimits plans;
+    private final PlanLimits plans;
 
     public PropertyOffers(Offices offices, JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
-            sa.waslah.agent.billing.PlanLimits plans) {
+            PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -67,8 +64,8 @@ public class PropertyOffers {
      * when the office's plan does not collect offers, so a person takes the chat.
      */
     public List<String> save(UUID office, UUID conversation, Details d) {
-        if (!plans.has(sa.waslah.agent.billing.PlanLimits.Feature.OFFERS)) return null;
-        String purpose = "SALE".equals(d.purpose()) || "RENT".equals(d.purpose()) ? d.purpose() : null;
+        if (!plans.has(PlanLimits.Feature.OFFERS)) return null;
+        String purpose = Stored.name(Purpose.of(d.purpose()));
         record Row(UUID id, boolean created, String purpose, String type, String district, BigDecimal price, BigDecimal area) {
         }
         Row r = jdbc.sql("""
@@ -96,7 +93,7 @@ public class PropertyOffers {
             alerts.raise(office, "PROPERTY_OFFER", r.id(), "مالك يعرض عقاره على مكتبك"
                     + (r.type() == null ? "" : ": " + r.type()) + (r.district() == null ? "" : " في " + r.district()), "offer-" + r.id());
         }
-        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
+        ArrayList<String> missing = new ArrayList<>();
         if (r.purpose() == null) missing.add("purpose");
         if (r.type() == null) missing.add("property_type");
         if (r.district() == null) missing.add("district");
@@ -160,7 +157,6 @@ public class PropertyOffers {
 
     // ---- The office's page ----
 
-    @GetMapping("/api/offers")
     public List<Map<String, Object>> list() {
         return jdbc.sql("""
                         select o.id, o.conversation_id, coalesce(o.owner_name, nullif(trim(k.profile_name), '')), k.wa_id, o.purpose, o.property_type,
@@ -192,16 +188,14 @@ public class PropertyOffers {
                 }).list();
     }
 
-    @GetMapping("/api/offers/{id}/photos/{photo}")
-    ResponseEntity<byte[]> photo(@PathVariable UUID id, @PathVariable UUID photo) {
+    ListingStore.Photo photo(UUID id, UUID photo) {
         return jdbc.sql("select content_type, bytes from offer_photos where id = ? and offer_id = ? and bytes is not null").params(photo, id)
-                .query((rs, n) -> ResponseEntity.ok().contentType(MediaType.parseMediaType(rs.getString(1))).body(rs.getBytes(2)))
+                .query((rs, n) -> new ListingStore.Photo(photo, rs.getString(1), rs.getBytes(2)))
                 .optional().orElseThrow(() -> ApiException.notFound("no_photo", "الصورة غير موجودة"));
     }
 
     /** The office saved it as a listing: its photos and owner go with it. */
-    @PostMapping("/api/offers/{id}/accept")
-    public Map<String, Object> accept(@PathVariable UUID id, @RequestBody Accept a) {
+    public Map<String, Object> accept(UUID id, Accept a) {
         if (a == null || a.listingId() == null || listings.find(a.listingId()).isEmpty()) throw ApiException.notFound("no_listing", "العقار غير موجود");
         int done = jdbc.sql("update property_offers set status = 'ACCEPTED', listing_id = ?, updated_at = now() where id = ? and status = 'OPEN'")
                 .params(a.listingId(), id).update();
@@ -222,8 +216,7 @@ public class PropertyOffers {
         return Map.of("photos", added);
     }
 
-    @PostMapping("/api/offers/{id}/dismiss")
-    Map<String, Object> dismiss(@PathVariable UUID id) {
+    Map<String, Object> dismiss(UUID id) {
         jdbc.sql("update property_offers set status = 'DISMISSED', updated_at = now() where id = ? and status = 'OPEN'").param(id).update();
         jdbc.sql("delete from offer_photos where offer_id = ? and exists (select 1 from property_offers o where o.id = ? and o.status = 'DISMISSED')")
                 .params(id, id).update();

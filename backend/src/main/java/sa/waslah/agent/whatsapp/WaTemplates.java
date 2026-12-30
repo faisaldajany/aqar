@@ -2,6 +2,7 @@ package sa.waslah.agent.whatsapp;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.config.ReportProperties;
 import sa.waslah.agent.config.WaslahProperties;
-import sa.waslah.agent.report.ReportProperties;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -94,6 +95,13 @@ public class WaTemplates {
             this.example = example;
             this.category = category;
         }
+
+        /** The message as it reads with these in it. */
+        public String fill(List<String> params) {
+            String t = body;
+            for (int i = 0; i < params.size(); i++) t = t.replace("{{" + (i + 1) + "}}", params.get(i));
+            return t;
+        }
     }
 
     /** What to send: a template name and its language. */
@@ -121,10 +129,10 @@ public class WaTemplates {
      */
     public void provision(WaAccounts.Account acct) {
         for (Kind k : Kind.values()) {
-            Optional<String> status = currentStatus(acct.id(), k);
-            if (status.isPresent() && !"ERROR".equals(status.get())) continue;
+            Optional<TemplateStatus> status = currentStatus(acct.id(), k);
+            if (status.isPresent() && status.get() != TemplateStatus.ERROR) continue;
             if (props.whatsapp().isMock()) {
-                upsert(acct, k, "PENDING", null, null);
+                upsert(acct, k, TemplateStatus.PENDING.name(), null, null);
                 continue;
             }
             try {
@@ -133,7 +141,7 @@ public class WaTemplates {
                 upsert(acct, k, t.status(), t.id(), t.rejectedReason());
             } catch (RuntimeException e) {
                 log.warn("Template {} not created for account {}: {}", k.templateName, acct.id(), e.getMessage());
-                upsert(acct, k, "ERROR", null, e.getMessage());
+                upsert(acct, k, TemplateStatus.ERROR.name(), null, e.getMessage());
             }
         }
     }
@@ -143,12 +151,12 @@ public class WaTemplates {
         if (props.whatsapp().isMock()) return;
         String token = accounts.credentials(acct).accessToken();
         for (Kind k : Kind.values()) {
-            String status = currentStatus(acct.id(), k).orElse(null);
-            if (status == null || "ERROR".equals(status) || "APPROVED".equals(status)) continue;
+            TemplateStatus status = currentStatus(acct.id(), k).orElse(null);
+            if (status == null || status == TemplateStatus.ERROR || status == TemplateStatus.APPROVED) continue;
             try {
                 meta.findTemplate(acct.wabaId(), token, k.templateName, LANGUAGE).ifPresentOrElse(
                         t -> upsert(acct, k, t.status(), t.id(), t.rejectedReason()),
-                        () -> upsert(acct, k, "ERROR", null, "not found on the WhatsApp account"));
+                        () -> upsert(acct, k, TemplateStatus.ERROR.name(), null, "not found on the WhatsApp account"));
             } catch (RuntimeException e) {
                 log.warn("Template {} status not refreshed for account {}: {}", k.templateName, acct.id(), e.getMessage());
             }
@@ -183,12 +191,12 @@ public class WaTemplates {
     public Optional<Resolved> resolve(UUID waAccountId, Kind kind) {
         if (waAccountId != null) {
             Optional<Row> current = row(waAccountId, kind.templateName);
-            if (current.isPresent() && "PENDING".equals(current.get().status()) && !props.whatsapp().isMock()
+            if (current.isPresent() && current.get().status() == TemplateStatus.PENDING && !props.whatsapp().isMock()
                     && (current.get().checkedAt() == null || current.get().checkedAt().isBefore(Instant.now().minus(RECHECK)))) {
                 accounts.byId(waAccountId).ifPresent(this::refresh);
                 current = row(waAccountId, kind.templateName);
             }
-            if (current.isPresent() && "APPROVED".equals(current.get().status())) {
+            if (current.isPresent() && current.get().status() == TemplateStatus.APPROVED) {
                 return Optional.of(new Resolved(current.get().name(), current.get().language()));
             }
             Optional<Resolved> previous = jdbc.sql("""
@@ -217,9 +225,14 @@ public class WaTemplates {
         return accounts.main().map(a -> statuses(a.id())).orElse(List.of());
     }
 
+    /** Meta's word on this template for the main number, or null if it was never sent to them. */
+    public String status(Kind kind) {
+        return statuses().stream().filter(r -> kind.name().equals(r.get("kind"))).map(r -> (String) r.get("status")).findFirst().orElse(null);
+    }
+
     /** The same for one number. */
     public List<Map<String, Object>> statuses(UUID account) {
-        String current = String.join(",", java.util.Arrays.stream(Kind.values()).map(k -> k.templateName).toList());
+        String current = String.join(",", Arrays.stream(Kind.values()).map(k -> k.templateName).toList());
         return jdbc.sql("""
                         select distinct on (kind) kind, name, status, reason, updated_at from wa_templates
                         where wa_account_id = ?
@@ -236,19 +249,19 @@ public class WaTemplates {
                 }).list();
     }
 
-    record Row(String name, String language, String status, Instant checkedAt) {
+    record Row(String name, String language, TemplateStatus status, Instant checkedAt) {
     }
 
     private Optional<Row> row(UUID waAccountId, String name) {
         return jdbc.sql("select name, language, status, checked_at from wa_templates where wa_account_id = ? and name = ?")
                 .params(waAccountId, name)
-                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3),
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), TemplateStatus.of(rs.getString(3)),
                         rs.getTimestamp(4) == null ? null : rs.getTimestamp(4).toInstant()))
                 .optional();
     }
 
     /** The status of the current version of {@code k} on this account, if it was ever created. */
-    private Optional<String> currentStatus(UUID waAccountId, Kind k) {
+    private Optional<TemplateStatus> currentStatus(UUID waAccountId, Kind k) {
         return row(waAccountId, k.templateName).map(Row::status);
     }
 
@@ -260,7 +273,7 @@ public class WaTemplates {
                 on conflict (wa_account_id, name) do update set
                     status = excluded.status, meta_id = coalesce(excluded.meta_id, wa_templates.meta_id),
                     reason = excluded.reason, checked_at = now(), updated_at = now()""")
-                .params(acct.officeId(), acct.id(), k.name(), k.templateName, LANGUAGE, status == null ? "PENDING" : status,
+                .params(acct.officeId(), acct.id(), k.name(), k.templateName, LANGUAGE, status == null ? TemplateStatus.PENDING.name() : status,
                         metaId, reason == null ? null : reason.length() > 500 ? reason.substring(0, 500) : reason)
                 .update();
     }

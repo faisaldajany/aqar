@@ -13,11 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.Email;
@@ -31,7 +27,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * What Hidaa did for the office in a week: on the dashboard, and by email on Sunday morning. Only counts of things that
  * happened; a week when nothing did sends nothing. The office can turn the email off.
  */
-@RestController
+@Service
 public class WeeklyRecap {
 
     public record Switch(boolean enabled) {
@@ -140,16 +136,14 @@ public class WeeklyRecap {
         return n == 1 ? "عميل واحد" : n == 2 ? "عميلين" : n <= 10 ? n + " عملاء" : n + " عميل";
     }
 
-    @GetMapping("/api/recap")
-    Map<String, Object> recap(@RequestParam(defaultValue = "7") int days) {
+    Map<String, Object> recap(int days) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("recap", build(days == 14 ? 14 : 7));
         out.put("enabled", jdbc.sql("select recap_enabled from offices").query(Boolean.class).single());
         return out;
     }
 
-    @PutMapping("/api/recap")
-    Map<String, Object> set(@RequestBody Switch s) {
+    Map<String, Object> set(Switch s) {
         jdbc.sql("update offices set recap_enabled = ?").param(s.enabled()).update();
         return recap(7);
     }

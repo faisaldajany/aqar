@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -81,7 +82,7 @@ public class RateLimiter {
         if (q == null) return 0;
         long cutoff = System.currentTimeMillis() - window.toMillis();
         int n = 0;
-        for (java.util.Iterator<Long> i = q.descendingIterator(); n < max && i.hasNext() && i.next() >= cutoff; ) n++;
+        for (Iterator<Long> i = q.descendingIterator(); n < max && i.hasNext() && i.next() >= cutoff; ) n++;
         return n;
     }
 

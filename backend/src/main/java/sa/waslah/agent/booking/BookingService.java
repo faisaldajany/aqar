@@ -30,10 +30,6 @@ import sa.waslah.agent.whatsapp.WhatsAppSender;
 @Service
 public class BookingService {
 
-    public static final String WITH_MARKETER = "WITH_MARKETER";
-    public static final String SELF_VISIT = "SELF_VISIT";
-    static final Map<String, String> ACCESS_LABELS = Map.of("LOCK", "رمز قفل ذكي", "GUARD", "الحارس أو المالك في الموقع", "KEY", "استلام المفتاح");
-
     /** Why a booking cannot be made, in words the agent can relay. */
     public static class BookingRefused extends RuntimeException {
         public final String code;
@@ -44,7 +40,7 @@ public class BookingService {
         }
     }
 
-    public record Booked(UUID id, String status, String label, String marketerFirstName) {
+    public record Booked(UUID id, BookingStatus status, String label, String marketerFirstName) {
     }
 
     private final WhatsAppSender sender;
@@ -70,15 +66,15 @@ public class BookingService {
 
     // ---- slots -----------------------------------------------------------------------------
 
-    public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, String mode, LocalDate date, Instant now) {
+    public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, VisitMode mode, LocalDate date, Instant now) {
         return slots(officeId, listingId, mode, date, now, null);
     }
 
     /** @param conversationId whose marketer the slots are for, when the customer's number belongs to one */
-    public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, String mode, LocalDate date, Instant now, UUID conversationId) {
+    public List<SlotEngine.Slot> slots(UUID officeId, UUID listingId, VisitMode mode, LocalDate date, Instant now, UUID conversationId) {
         ListingStore.Listing l = listing(listingId);
         BookingSettings s = settings.get(officeId);
-        boolean self = SELF_VISIT.equals(mode);
+        boolean self = mode.self();
         if (self) checkSelfVisitAllowed(s, l, null);
         UUID marketer = self ? null : marketerFor(l, conversationId).id();
         Instant to = now.plus(Duration.ofDays(15));
@@ -87,11 +83,11 @@ public class BookingService {
 
     // ---- booking from the agent ------------------------------------------------------------
 
-    public Booked book(UUID officeId, UUID conversationId, UUID listingId, Instant start, String mode, String customerName,
+    public Booked book(UUID officeId, UUID conversationId, UUID listingId, Instant start, VisitMode mode, String customerName,
                        Instant now) {
         ListingStore.Listing l = listing(listingId);
         BookingSettings s = settings.get(officeId);
-        boolean self = SELF_VISIT.equals(mode);
+        boolean self = mode.self();
         if (self) checkSelfVisitAllowed(s, l, conversationId);
         MarketerStore.Marketer m = marketerFor(l, conversationId);
 
@@ -105,17 +101,17 @@ public class BookingService {
             throw new BookingRefused("already_booked", "لدى العميل موعد قائم لهذا العقار.");
         }
 
-        String status = self && s.selfVisitRequiresApproval() ? "PENDING_APPROVAL" : "CONFIRMED";
+        BookingStatus status = self && s.selfVisitRequiresApproval() ? BookingStatus.PENDING_APPROVAL : BookingStatus.CONFIRMED;
         UUID id = bookings.create(officeId, conversationId, listingId, self ? null : m.id(), mode, slot.start(), slot.end(),
                 status, customerName, null);
         BookingStore.Booking b = bookings.find(id).orElseThrow();
 
-        if (self && "PENDING_APPROVAL".equals(status)) {
+        if (status == BookingStatus.PENDING_APPROVAL) {
             alerts.raise(officeId, "SELF_VISIT_REQUEST", id, "طلب زيارة ذاتية لـ" + l.title() + " في " + l.district() + " — "
                     + slot.label() + ". راجع الطلب ووافق أو اعتذر.", "self-" + id);
         } else if (self) {
-            String method = l.selfVisitAccess().get(0);
-            confirm(officeId, b, l, s, method, "LOCK".equals(method) ? newCode() : null);
+            EntryMethod method = EntryMethod.valueOf(l.selfVisitAccess().get(0));
+            confirm(officeId, b, l, s, method, method == EntryMethod.LOCK ? newCode() : null);
         } else {
             confirm(officeId, b, l, s, null, null);
             alerts.raise(officeId, "BOOKING", id, "معاينة جديدة مع " + m.name() + ": " + l.title() + " — " + slot.label() + ".", "booking-" + id);
@@ -127,42 +123,43 @@ public class BookingService {
         BookingStore.Booking b = bookings.find(bookingId)
                 .filter(x -> x.conversationId().equals(conversationId))
                 .orElseThrow(() -> new BookingRefused("no_booking", "لا يوجد موعد بهذا المعرّف لهذا العميل."));
-        bookings.setStatus(b.id(), "CANCELLED");
+        bookings.setStatus(b.id(), BookingStatus.CANCELLED);
     }
 
     // ---- office actions --------------------------------------------------------------------
 
-    public BookingStore.Booking approve(UUID officeId, UUID bookingId, String accessMethod, String accessCode) {
+    public BookingStore.Booking approve(UUID officeId, UUID bookingId, EntryMethod accessMethod, String accessCode) {
         BookingStore.Booking b = require(bookingId);
-        if (!"PENDING_APPROVAL".equals(b.status())) {
+        if (b.status() != BookingStatus.PENDING_APPROVAL) {
             throw ApiException.conflict("not_pending", "هذا الطلب ليس بانتظار الموافقة.");
         }
         ListingStore.Listing l = listing(b.listingId());
-        String method = accessMethod != null ? accessMethod : l.selfVisitAccess().isEmpty() ? null : l.selfVisitAccess().get(0);
-        if (method == null || !ACCESS_LABELS.containsKey(method)) {
+        EntryMethod method = accessMethod != null ? accessMethod
+                : l.selfVisitAccess().isEmpty() ? null : EntryMethod.valueOf(l.selfVisitAccess().get(0));
+        if (method == null) {
             throw ApiException.badRequest("no_access", "حدّد طريقة الدخول (قفل ذكي، حارس، أو استلام مفتاح).");
         }
-        String code = "LOCK".equals(method) ? (accessCode == null || accessCode.isBlank() ? newCode() : accessCode.trim()) : null;
+        String code = method == EntryMethod.LOCK ? (accessCode == null || accessCode.isBlank() ? newCode() : accessCode.trim()) : null;
         confirm(officeId, b, l, settings.get(officeId), method, code);
         return require(bookingId);
     }
 
     public void reject(UUID officeId, UUID bookingId, String reason) {
         BookingStore.Booking b = require(bookingId);
-        bookings.decide(b.id(), "REJECTED", null, null, null);
+        bookings.decide(b.id(), BookingStatus.REJECTED, null, null, null);
         String text = "نعتذر، الزيارة الذاتية لـ" + b.listingTitle() + " غير متاحة في هذا الموعد"
                 + (reason == null || reason.isBlank() ? "" : " (" + reason.trim() + ")")
                 + ". تبي أحجز لك معاينة مع المسوّق بدلاً منها؟";
         sendToCustomer(b.conversationId(), text, null, List.of());
     }
 
-    public void setStatus(UUID bookingId, String status) {
+    public void setStatus(UUID bookingId, BookingStatus status) {
         require(bookingId);
         bookings.setStatus(bookingId, status);
     }
 
     /** Fills the office's template; unknown placeholders stay visible so mistakes are noticed in the preview. */
-    public String preview(UUID officeId, String template, String mode) {
+    public String preview(UUID officeId, String template, VisitMode mode) {
         Map<String, String> v = new HashMap<>();
         v.put("العميل", "أبو عبدالله");
         v.put("العقار", "فيلا درج داخلي");
@@ -175,14 +172,14 @@ public class BookingService {
         v.put("المسوق", "خالد العتيبي");
         v.put("جوال_المسوق", "0551840022");
         v.put("الرمز", "482913");
-        v.put("طريقة_الدخول", SELF_VISIT.equals(mode) ? "رمز الدخول: 482913 (يعمل من 4:30 م إلى 6:15 م فقط)" : "");
+        v.put("طريقة_الدخول", mode.self() ? "رمز الدخول: 482913 (يعمل من 4:30 م إلى 6:15 م فقط)" : "");
         return fill(template, v);
     }
 
     // ---- internals -------------------------------------------------------------------------
 
-    private void confirm(UUID officeId, BookingStore.Booking b, ListingStore.Listing l, BookingSettings s, String method, String code) {
-        boolean self = SELF_VISIT.equals(b.mode());
+    private void confirm(UUID officeId, BookingStore.Booking b, ListingStore.Listing l, BookingSettings s, EntryMethod method, String code) {
+        boolean self = b.mode().self();
         LocalDate today = Riyadh.today();
         ZonedDateTime start = b.startsAt().atZone(Riyadh.ZONE);
         ZonedDateTime end = b.endsAt().atZone(Riyadh.ZONE);
@@ -202,7 +199,7 @@ public class BookingService {
         v.put("طريقة_الدخول", self ? accessText(l, s, method, code, start, end) : "");
         String text = fill(self ? s.templateSelf() : s.templateRep(), v).replaceAll("\n{3,}", "\n\n").trim();
 
-        bookings.decide(b.id(), "CONFIRMED", method, code, text);
+        bookings.decide(b.id(), BookingStatus.CONFIRMED, method, code, text);
         boolean sent = sendToCustomer(b.conversationId(), text, WaTemplates.Kind.REMINDER,
                 List.of(v.get("العميل"), l.title(), v.get("اليوم") + " " + v.get("الوقت")));
         if (!sent) {
@@ -212,15 +209,15 @@ public class BookingService {
         }
     }
 
-    private static String accessText(ListingStore.Listing l, BookingSettings s, String method, String code,
+    private static String accessText(ListingStore.Listing l, BookingSettings s, EntryMethod method, String code,
                                      ZonedDateTime start, ZonedDateTime end) {
         if (method == null) return "";
         return switch (method) {
-            case "LOCK" -> "رمز الدخول: " + code + " (يعمل من " + SlotEngine.time(start.minusMinutes(s.codeWindowMinutes()).toLocalTime())
+            case LOCK -> "رمز الدخول: " + code + " (يعمل من " + SlotEngine.time(start.minusMinutes(s.codeWindowMinutes()).toLocalTime())
                     + " إلى " + SlotEngine.time(end.plusMinutes(s.codeWindowMinutes()).toLocalTime()) + " فقط)"
                     + (l.accessLockNote() == null ? "" : ". " + l.accessLockNote());
-            case "GUARD" -> "عند الوصول تواصل مع: " + (l.accessGuard() == null ? "الحارس" : l.accessGuard());
-            case "KEY" -> "استلم المفتاح " + (l.accessKeyPoint() == null ? "من المكتب" : l.accessKeyPoint())
+            case GUARD -> "عند الوصول تواصل مع: " + (l.accessGuard() == null ? "الحارس" : l.accessGuard());
+            case KEY -> "استلم المفتاح " + (l.accessKeyPoint() == null ? "من المكتب" : l.accessKeyPoint())
                     + " قبل موعدك بـ15 دقيقة، وأعده بعد الزيارة.";
             default -> "";
         };

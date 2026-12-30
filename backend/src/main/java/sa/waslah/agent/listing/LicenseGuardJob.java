@@ -1,6 +1,8 @@
 package sa.waslah.agent.listing;
 
+import java.sql.Date;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,7 +51,7 @@ public class LicenseGuardJob {
         List<Row> rows = jdbc.sql("""
                 select id, title, district, ad_license, license_expiry from listings
                 where status = 'ACTIVE' and license_expiry <= ?""")
-                .param(java.sql.Date.valueOf(today.plusDays(WARN_DAYS)))
+                .param(Date.valueOf(today.plusDays(WARN_DAYS)))
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getDate(5).toLocalDate()))
                 .list();
@@ -62,7 +64,7 @@ public class LicenseGuardJob {
                         "انتهى ترخيص إعلان " + name + " في " + r.expiry() + ". الوكيل لا يعرضه حتى تجدّد الترخيص وتحدّث التاريخ.",
                         "lic-expired-" + r.id() + "-" + r.expiry());
             } else {
-                long days = java.time.temporal.ChronoUnit.DAYS.between(today, r.expiry());
+                long days = ChronoUnit.DAYS.between(today, r.expiry());
                 isNew = alerts.raise(office, "LICENSE_EXPIRING", r.id(),
                         "ترخيص إعلان " + name + " ينتهي " + (days == 0 ? "اليوم" : "خلال " + days + " يوم") + " (" + r.expiry() + ").",
                         "lic-expiring-" + r.id() + "-" + r.expiry());

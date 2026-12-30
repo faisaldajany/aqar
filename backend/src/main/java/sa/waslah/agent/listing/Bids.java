@@ -10,13 +10,9 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Money;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
@@ -28,7 +24,7 @@ import sa.waslah.agent.whatsapp.OutboundMessageService;
  * the listing's price from then on: what the next customer is told. Until then nobody else hears of it, so a bid that is
  * a mistake or a joke does not move the price.
  */
-@RestController
+@Service
 public class Bids {
 
     private static final Logger log = LoggerFactory.getLogger(Bids.class);
@@ -97,7 +93,6 @@ public class Bids {
     }
 
     /** Bids waiting for the office, highest first in each listing. */
-    @GetMapping("/api/bids")
     public List<Map<String, Object>> pending() {
         return jdbc.sql("""
                         select b.id, b.listing_id, b.conversation_id, coalesce(nullif(trim(d.customer_name), ''), nullif(trim(k.profile_name), '')), b.amount, b.created_at,
@@ -120,8 +115,7 @@ public class Bids {
     }
 
     /** Makes it the bid reached, closes the ones it beats, and tells the customer if WhatsApp still allows a message. */
-    @PostMapping("/api/bids/{id}/accept")
-    public Map<String, Object> accept(@PathVariable UUID id) {
+    public Map<String, Object> accept(UUID id) {
         record Bid(UUID listing, UUID conversation, BigDecimal amount) {
         }
         Bid b = tx.execute(s -> {
@@ -143,15 +137,13 @@ public class Bids {
         return Map.of("price", l.price(), "told", told);
     }
 
-    @PostMapping("/api/bids/{id}/reject")
-    public Map<String, Object> reject(@PathVariable UUID id) {
+    public Map<String, Object> reject(UUID id) {
         jdbc.sql("update listing_bids set status = 'REJECTED', decided_at = now() where id = ? and status = 'PENDING'").param(id).update();
         return Map.of("status", "REJECTED");
     }
 
     /** A bid the office got by phone or in person. */
-    @PostMapping("/api/listings/{id}/bid")
-    public Map<String, Object> update(@PathVariable UUID id, @RequestBody Amount a) {
+    public Map<String, Object> update(UUID id, Amount a) {
         if (a == null || a.amount() == null || a.amount().signum() <= 0) throw ApiException.badRequest("bad_amount", "اكتب مبلغ السومة");
         tx.executeWithoutResult(s -> raise(id, a.amount()));
         return Map.of("price", a.amount());

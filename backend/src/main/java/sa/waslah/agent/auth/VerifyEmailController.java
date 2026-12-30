@@ -41,4 +41,12 @@ public class VerifyEmailController {
         limits.check("verify-send:" + user, 3, Duration.ofHours(1));
         return Map.of("sent", confirmations.send(user), "verified", confirmations.verified(user));
     }
+
+    /** From the billing page: the link that confirms the office's company email, again. 3 an hour. */
+    @PostMapping("/api/billing/confirm-email")
+    Map<String, Object> resendFromBilling(@AuthenticationPrincipal Jwt jwt) {
+        UUID user = UUID.fromString(jwt.getSubject());
+        limits.check("confirm-send:" + user, 3, Duration.ofHours(1));
+        return Map.of("sent", confirmations.send(user));
+    }
 }

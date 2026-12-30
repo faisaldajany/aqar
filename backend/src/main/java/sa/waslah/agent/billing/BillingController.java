@@ -1,6 +1,7 @@
 package sa.waslah.agent.billing;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,7 +22,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.Money;
 import sa.waslah.agent.common.RateLimiter;
+import sa.waslah.agent.config.WaslahProperties;
 import sa.waslah.agent.tenant.TenantContext;
 
 @RestController
@@ -36,27 +39,29 @@ public class BillingController {
     }
 
     private final BillingService billing;
+    private final Invoices invoices;
+    private final Receipts receipts;
     private final Subscription subscription;
     private final PlanLimits plans;
     private final BillingProperties props;
-    private final sa.waslah.agent.config.WaslahProperties app;
+    private final WaslahProperties app;
     private final PromoService promos;
     private final RateLimiter limits;
     private final PaymentGateways gateways;
-    private final sa.waslah.agent.auth.EmailConfirmationService confirmations;
     private final MoyasarEvents events;
 
-    public BillingController(BillingService billing, Subscription subscription, PlanLimits plans, BillingProperties props,
-                             sa.waslah.agent.config.WaslahProperties app, PromoService promos, RateLimiter limits,
-                             PaymentGateways gateways, sa.waslah.agent.auth.EmailConfirmationService confirmations,
+    public BillingController(BillingService billing, Invoices invoices, Receipts receipts, Subscription subscription, PlanLimits plans, BillingProperties props,
+                             WaslahProperties app, PromoService promos, RateLimiter limits,
+                             PaymentGateways gateways,
                              MoyasarEvents events) {
         this.events = events;
         this.limits = limits;
         this.gateways = gateways;
-        this.confirmations = confirmations;
         this.app = app;
         this.promos = promos;
         this.billing = billing;
+        this.invoices = invoices;
+        this.receipts = receipts;
         this.subscription = subscription;
         this.plans = plans;
         this.props = props;
@@ -82,15 +87,15 @@ public class BillingController {
         out.put("provider", props.moyasar() ? "moyasar" : "mock");
         out.put("mockPayments", !props.moyasar() && app.devToolsEnabled());
         out.put("suspended", s.suspendedAt() != null);
-        Optional<PromoService.Applied> promo = promos.current();
+        Optional<Promo.Applied> promo = promos.current();
         if (promo.isPresent()) {
-            PromoService.Applied a = promo.get();
+            Promo.Applied a = promo.get();
             Map<String, Object> pm = new LinkedHashMap<>();
             pm.put("code", a.promo().code());
             pm.put("kind", a.promo().kind());
             pm.put("summary", a.promo().summary());
             pm.put("percentOff", a.promo().percentOff());
-            pm.put("amountOffSar", a.promo().amountOffHalalas() == null ? null : BillingService.sar(a.promo().amountOffHalalas()));
+            pm.put("amountOffSar", a.promo().amountOffHalalas() == null ? null : Money.plain(a.promo().amountOffHalalas()));
             pm.put("durationPeriods", a.promo().durationPeriods());
             pm.put("periodsUsed", a.periodsUsed());
             pm.put("remainingPeriods", a.remainingPeriods());
@@ -113,29 +118,19 @@ public class BillingController {
             m.put("whatsappNumbers", p.whatsappNumbers);
             m.put("overageSar", p.overagePerConversationSar);
             // Prices after the office's discount, when it applies to this plan and cycle; null otherwise.
-            m.put("discountedMonthlySar", discounted(promo, p, "MONTHLY", p.monthlySar));
-            m.put("discountedAnnualSar", discounted(promo, p, "ANNUAL", p.annualSar));
+            m.put("discountedMonthlySar", discounted(promo, p, Cycle.MONTHLY, p.monthlySar));
+            m.put("discountedAnnualSar", discounted(promo, p, Cycle.ANNUAL, p.annualSar));
             list.add(m);
         }
         out.put("plans", list);
         return out;
     }
 
-    /** Sends (again) the link that confirms the signed-in user's company email. 3 an hour. */
-    @PostMapping("/api/billing/confirm-email")
-    Map<String, Object> resendConfirmation(@org.springframework.security.core.annotation.AuthenticationPrincipal
-                                           org.springframework.security.oauth2.jwt.Jwt jwt) {
-        UUID user = UUID.fromString(jwt.getSubject());
-        limits.check("confirm-send:" + user, 3, Duration.ofHours(1));
-        boolean sent = confirmations.send(user);
-        return Map.of("sent", sent);
-    }
-
     /** 10 tries an hour per office, so codes cannot be guessed by trying many. */
     @PostMapping("/api/billing/promo")
     Map<String, Object> applyPromo(@RequestBody PromoRequest r) {
         limits.check("promo:" + TenantContext.require(), 10, Duration.ofHours(1));
-        PromoService.Promo p = promos.apply(r == null ? null : r.code());
+        Promo p = promos.apply(r == null ? null : r.code());
         Map<String, Object> out = state();
         out.put("applied", p.summary());
         return out;
@@ -147,36 +142,36 @@ public class BillingController {
         return state();
     }
 
-    private String discounted(Optional<PromoService.Applied> promo, PlanLimits.Plan plan, String cycle, java.math.BigDecimal price) {
+    private String discounted(Optional<Promo.Applied> promo, PlanLimits.Plan plan, Cycle cycle, BigDecimal price) {
         if (promo.isEmpty()) return null;
-        long gross = BillingService.halalas(price);
+        long gross = Money.halalas(price);
         long off = promos.discountHalalas(promo.get(), plan, cycle, gross);
-        return off == 0 ? null : BillingService.sar(gross - off);
+        return off == 0 ? null : Money.plain(gross - off);
     }
 
     @PostMapping("/api/billing/checkout")
-    BillingService.Invoice checkout(@RequestBody CheckoutRequest r) {
+    Invoice checkout(@RequestBody CheckoutRequest r) {
         PlanLimits.Plan plan;
         try {
             plan = PlanLimits.Plan.valueOf(r.plan());
         } catch (RuntimeException e) {
             throw ApiException.badRequest("bad_plan", "باقة غير معروفة.");
         }
-        return billing.checkout(TenantContext.require(), plan, r.cycle() == null ? "MONTHLY" : r.cycle());
+        return billing.checkout(TenantContext.require(), plan, r.cycle() == null ? Cycle.MONTHLY : Cycle.of(r.cycle()));
     }
 
     @GetMapping("/api/billing/invoices")
-    List<BillingService.Invoice> invoices() {
-        return billing.list();
+    List<Invoice> invoices() {
+        return invoices.list();
     }
 
     @PostMapping("/api/billing/invoices/{id}/confirm")
-    BillingService.Invoice confirm(@PathVariable UUID id) {
+    Invoice confirm(@PathVariable UUID id) {
         return billing.confirm(id);
     }
 
     @PostMapping("/api/billing/invoices/{id}/mock-pay")
-    BillingService.Invoice mockPay(@PathVariable UUID id) {
+    Invoice mockPay(@PathVariable UUID id) {
         if (!app.devToolsEnabled()) {
             throw ApiException.notFound("not_found", "غير متاح.");
         }
@@ -186,12 +181,12 @@ public class BillingController {
     /** The printable receipt (or a due invoice) in Hidaa's design. */
     @GetMapping("/api/billing/invoices/{id}/receipt")
     Map<String, Object> receipt(@PathVariable UUID id) {
-        return billing.receipt(id);
+        return receipts.of(id);
     }
 
     /** «ادفع»: the invoice's payment page, renewed if it expired. */
     @PostMapping("/api/billing/invoices/{id}/pay")
-    BillingService.Invoice pay(@PathVariable UUID id) {
+    Invoice pay(@PathVariable UUID id) {
         return billing.payPage(id);
     }
 

@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.billing.Invoice;
 import sa.waslah.agent.billing.PaymentGateways;
+import sa.waslah.agent.billing.Referrals;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -22,7 +24,7 @@ import sa.waslah.agent.tenant.TenantContext;
  * Called from promo and billing code, under the office's tenant.
  */
 @Service
-public class AffiliateLedger {
+public class AffiliateLedger implements Referrals {
 
     private final JdbcClient jdbc;
 
@@ -31,6 +33,7 @@ public class AffiliateLedger {
     }
 
     /** The office applied this code: it now belongs to the code's marketer, or to none for a code without one. */
+    @Override
     public void attribute(UUID promoCodeId, UUID affiliateId) {
         UUID office = TenantContext.require();
         if (affiliateId == null) {
@@ -47,12 +50,14 @@ public class AffiliateLedger {
     }
 
     /** The office removed this code: it no longer belongs to the code's marketer. */
+    @Override
     public void detach(UUID promoCodeId) {
         jdbc.sql("delete from affiliate_clients where office_id = ? and promo_code_id = ?")
                 .params(TenantContext.require(), promoCodeId).update();
     }
 
     /** The team gave the code to another marketer (or none): its current clients go with it, from now on. */
+    @Override
     public void reassign(UUID promoCodeId, UUID affiliateId) {
         if (affiliateId == null) {
             jdbc.sql("delete from affiliate_clients where promo_code_id = ?").param(promoCodeId).update();
@@ -78,15 +83,15 @@ public class AffiliateLedger {
     }
 
     /** An invoice of the current office was just paid: the marketer's commission, once per invoice. */
+    @Override
     public void onPaid(UUID invoiceId) {
         UUID office = TenantContext.require();
-        record Inv(String kind, String provider, long subtotal) {
+        record Inv(Invoice.Kind kind, String provider, long subtotal) {
         }
         Optional<Inv> inv = jdbc.sql("select kind, provider, subtotal_halalas from invoices where id = ? and status = 'PAID'")
-                .param(invoiceId).query((rs, n) -> new Inv(rs.getString(1), rs.getString(2), rs.getLong(3))).optional();
+                .param(invoiceId).query((rs, n) -> new Inv(Invoice.Kind.valueOf(rs.getString(1)), rs.getString(2), rs.getLong(3))).optional();
         if (inv.isEmpty() || inv.get().subtotal() <= 0) return;
-        if (!"SUBSCRIPTION".equals(inv.get().kind()) && !"OVERAGE".equals(inv.get().kind())) return;
-        if (PaymentGateways.TEST.equals(inv.get().provider())) return;
+        if (!inv.get().kind().earnsCommission() || PaymentGateways.TEST.equals(inv.get().provider())) return;
         Optional<Link> link = link(office);
         if (link.isEmpty()) return;
         long base = inv.get().subtotal();
@@ -95,7 +100,7 @@ public class AffiliateLedger {
                                                            base_halalas, percent, amount_halalas)
                         values (?, ?, ?, ?, 'EARNED', ?, ?, ?, ?)
                         on conflict (invoice_id) where entry = 'EARNED' do nothing""")
-                .params(link.get().affiliateId(), office, invoiceId, link.get().promoCodeId(), inv.get().kind(), base,
+                .params(link.get().affiliateId(), office, invoiceId, link.get().promoCodeId(), inv.get().kind().name(), base,
                         link.get().percent(), share(base, link.get().percent()))
                 .update();
     }
@@ -104,6 +109,7 @@ public class AffiliateLedger {
      * The invoice's refunded total changed: the commission becomes the rate on what the office kept, and the difference
      * is a negative entry. Repeating it changes nothing.
      */
+    @Override
     public void onRefund(UUID invoiceId) {
         UUID office = TenantContext.require();
         record Earned(UUID affiliateId, UUID promoCodeId, BigDecimal percent, String kind) {

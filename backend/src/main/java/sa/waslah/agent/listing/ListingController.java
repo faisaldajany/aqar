@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.common.SaudiNumbers;
 import sa.waslah.agent.tenant.TenantContext;
 
 /** Listings, their photos, and marketers for the signed-in office. */
@@ -58,19 +59,19 @@ public class ListingController {
         ListingInput toInput() {
             return new ListingInput(title.trim(), district.trim(), propertyType, purpose, price, areaSqm, rooms, adLicense,
                     licenseExpiry, vacant, marketerId, latitude, longitude, videoUrl, photoUrls, description,
-                    source == null ? "MANUAL" : source, sourceUrl, priceType, limitPrice);
+                    source == null ? ListingSource.MANUAL.name() : source, sourceUrl, priceType, limitPrice);
         }
     }
 
     public record StatusRequest(@NotBlank @Pattern(regexp = "ACTIVE|HIDDEN|SOLD") String status) {
     }
 
-    public record NewMarketer(@NotBlank String name, @NotBlank @Pattern(regexp = "^9665\\d{8}$") String waPhone,
+    public record NewMarketer(@NotBlank String name, @NotBlank @Pattern(regexp = SaudiNumbers.MOBILE) String waPhone,
                               List<String> districts) {
     }
 
     static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    static final int MAX_PHOTOS = sa.waslah.agent.listing.importing.AqarLinkImporter.MAX_PHOTOS;
+    static final int MAX_PHOTOS = ListingInput.MAX_PHOTOS;
     static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
     private final ListingStore listings;
@@ -115,7 +116,7 @@ public class ListingController {
     @PostMapping("/api/listings/{id}/status")
     Map<String, Object> status(@PathVariable UUID id, @Valid @RequestBody StatusRequest r) {
         require(id);
-        listings.setStatus(id, r.status());
+        listings.setStatus(id, ListingStatus.valueOf(r.status()));
         return Map.of("status", r.status());
     }
 

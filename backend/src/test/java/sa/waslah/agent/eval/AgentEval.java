@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,12 +31,14 @@ import sa.waslah.agent.agent.AgentBrain;
 import sa.waslah.agent.agent.AgentPrompt;
 import sa.waslah.agent.agent.AgentTools;
 import sa.waslah.agent.agent.ReplyGuard;
-import sa.waslah.agent.agent.llm.GeminiClient;
-import sa.waslah.agent.agent.llm.Llm;
 import sa.waslah.agent.agent.SearchPlan;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
+import sa.waslah.agent.llm.GeminiClient;
+import sa.waslah.agent.llm.Llm;
 
 /**
  * Runs scenarios.yaml against the real model and writes target/eval/report.md and results.json.
@@ -312,7 +315,7 @@ class AgentEval {
                     }
                     ObjectNode out = JSON.createObjectNode().put("count", 3);
                     ArrayNode arr = out.putArray("slots");
-                    java.time.ZonedDateTime base = LocalDate.now().plusDays(1).atTime(16, 0).atZone(Riyadh.ZONE);
+                    ZonedDateTime base = LocalDate.now().plusDays(1).atTime(16, 0).atZone(Riyadh.ZONE);
                     String[] labels = {"غداً 4:00 م", "غداً 5:00 م", "غداً 6:00 م"};
                     for (int i = 0; i < 3; i++) {
                         String st = base.plusHours(i).toInstant().toString();
@@ -346,11 +349,11 @@ class AgentEval {
                     Listing l = listings.stream().filter(x -> x.id().equals(a.path("listing_id").asText())).findFirst().orElse(null);
                     BigDecimal amount = num(a, "amount");
                     if (l == null || amount == null) return JSON.createObjectNode().put("error", "listing_id and amount are required");
-                    sa.waslah.agent.listing.PriceType type = sa.waslah.agent.listing.PriceType.of(l.priceType());
-                    sa.waslah.agent.listing.Bids.Outcome o = type != sa.waslah.agent.listing.PriceType.BID ? sa.waslah.agent.listing.Bids.Outcome.NOT_FOR_BIDS
-                            : sa.waslah.agent.listing.Bids.judge(amount, l.price());
-                    if (o == sa.waslah.agent.listing.Bids.Outcome.PLACED) bids.add(amount);
-                    return sa.waslah.agent.listing.Bids.forAgent(JSON, new sa.waslah.agent.listing.Bids.Placed(o, type, l.price()));
+                    PriceType type = PriceType.of(l.priceType());
+                    Bids.Outcome o = type != PriceType.BID ? Bids.Outcome.NOT_FOR_BIDS
+                            : Bids.judge(amount, l.price());
+                    if (o == Bids.Outcome.PLACED) bids.add(amount);
+                    return Bids.forAgent(JSON, new Bids.Placed(o, type, l.price()));
                 }
                 case HANDOFF -> {
                     handedOff = true;

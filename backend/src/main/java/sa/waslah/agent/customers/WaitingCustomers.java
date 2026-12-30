@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.listing.Purpose;
 
-/** Customers who said what they want and may still be written to: never one who answered «إيقاف». Runs as the office. */
+/** Customers who said what they want and did not answer «إيقاف». Whether one may be written to is on each: not someone from the old list who has not agreed. Runs as the office. */
 @Component
 class WaitingCustomers {
 
@@ -19,11 +19,12 @@ class WaitingCustomers {
             select c.id, coalesce(nullif(trim(l.customer_name), ''), nullif(trim(k.profile_name), '')), k.wa_id,
                    l.purpose, l.property_type, l.districts, l.budget_min, l.budget_max, l.payment, l.timeline,
                    c.last_inbound_at, c.wa_account_id,
-                   (select max(a.created_at) from listing_alerts a where a.conversation_id = c.id and a.status = 'SENT')
+                   (select max(a.created_at) from listing_alerts a where a.conversation_id = c.id and a.status = 'SENT'),
+                   k.may_write or c.last_inbound_at is not null
             from leads l
             join conversations c on c.id = l.conversation_id
             join contacts k on k.id = c.contact_id
-            where k.wa_id <> :sandbox and k.erased_at is null and k.marketing_opt_out_at is null
+            where k.wa_id <> :sandbox and c.origin <> 'STAFF' and k.erased_at is null and k.marketing_opt_out_at is null
               and l.purpose is not null and l.property_type is not null and l.districts is not null
             """;
 
@@ -66,6 +67,6 @@ class WaitingCustomers {
         Timestamp in = rs.getTimestamp(11), alert = rs.getTimestamp(13);
         return new Matching.Candidate(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), Purpose.valueOf(rs.getString(4)), rs.getString(5),
                 rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), Payment.of(rs.getString(9)), rs.getString(10),
-                in == null ? null : in.toInstant(), rs.getObject(12, UUID.class), alert == null ? null : alert.toInstant());
+                in == null ? null : in.toInstant(), rs.getObject(12, UUID.class), alert == null ? null : alert.toInstant(), rs.getBoolean(14));
     }
 }

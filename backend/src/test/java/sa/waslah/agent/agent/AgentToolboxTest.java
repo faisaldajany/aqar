@@ -14,17 +14,20 @@ class AgentToolboxTest extends IntegrationTest {
 
     @Autowired List<AgentTool> tools;
     @Autowired List<BeforeTheAgent> before;
+    @Autowired List<AssistantTool> assistantTools;
     @Autowired ObjectMapper json;
 
     @Test
     void everyToolTheModelKnowsHasAClass() {
         assertThat(tools).extracting(AgentTool::name)
                 .containsExactlyInAnyOrderElementsOf(AgentTools.specs(json).stream().map(Llm.Tool::name).toList());
+        assertThat(assistantTools).extracting(AssistantTool::name)
+                .containsExactlyInAnyOrderElementsOf(AssistantTools.specs(json).stream().map(Llm.Tool::name).toList());
     }
 
     @Test
     void limitsComeFirst() {
         assertThat(before.stream().map(b -> b.getClass().getSimpleName()).toList())
-                .containsExactly("ReplyLimits", "OwnerReplies", "RenewalReplies", "RatingReplies");
+                .containsExactly("MarketerAssistant", "ReplyLimits", "OwnerReplies", "RenewalReplies", "RatingReplies", "ViewingReplies");
     }
 }

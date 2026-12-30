@@ -130,7 +130,7 @@ public interface AgentTools {
                          "required":["reason","summary"]}"""));
     }
 
-    private static Llm.Tool tool(ObjectMapper json, String name, String description, String schema) {
+    static Llm.Tool tool(ObjectMapper json, String name, String description, String schema) {
         try {
             return new Llm.Tool(name, description, (ObjectNode) json.readTree(schema));
         } catch (Exception e) {

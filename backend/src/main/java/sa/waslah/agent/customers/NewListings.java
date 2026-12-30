@@ -93,6 +93,10 @@ public class NewListings {
                 out.add(new ListingAlerts.Result(id, false, null, "لم يعد العقار يطابق طلبه، أو طلب إيقاف الرسائل."));
                 continue;
             }
+            if (!m.mayWrite()) {
+                out.add(new ListingAlerts.Result(id, false, null, "ما أكدت موافقته على رسائلك"));
+                continue;
+            }
             if (m.alreadySent()) {
                 out.add(new ListingAlerts.Result(id, false, null, "أُرسل له هذا العقار من قبل."));
                 continue;

@@ -32,7 +32,7 @@ public class ListingMatches {
 
     public record Match(UUID conversationId, String name, String phone, String need, BigDecimal budgetMax,
                         Temperature temperature, List<String> why, boolean alreadySent, Instant lastAlertAt,
-                        boolean windowOpen, boolean suggested) {
+                        boolean windowOpen, boolean suggested, boolean mayWrite) {
     }
 
     List<Match> of(ListingStore.Listing l, Matching.Waiting waiting) {
@@ -50,7 +50,7 @@ public class ListingMatches {
             boolean recent = c.lastAlertAt() != null && c.lastAlertAt().isAfter(now.minus(RECENT_ALERT));
             Match m = new Match(c.conversationId(), c.name(), SaudiNumbers.forReading(c.waId()), OutreachMessages.need(c), c.budgetMax(),
                     Temperature.of(c.purpose(), c.budgetMax(), c.payment(), c.timeline()), why, already,
-                    c.lastAlertAt(), window.isOpen(c.lastInboundAt(), now), !already && !recent);
+                    c.lastAlertAt(), window.isOpen(c.lastInboundAt(), now), !already && !recent && c.mayWrite(), c.mayWrite());
             byRank.computeIfAbsent(rank(m), k -> new ArrayList<>()).add(m);
         }
         return byRank.values().stream().flatMap(List::stream).toList();

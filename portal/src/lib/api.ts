@@ -95,7 +95,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
 
 /** What a plan adds (PlanLimits.Feature on the server). */
 export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
-  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS";
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS";
 
 export type Me = {
   /** What the office may use now; during the trial, everything. */
@@ -212,7 +212,7 @@ export function timeAgoAr(iso: string): string {
   return n <= 0 ? "اليوم" : n === 1 ? "أمس" : n === 2 ? "قبل يومين" : n <= 10 ? `قبل ${n} أيام` : `قبل ${n} يوم`;
 }
 
-export type Marketer = { id: string; name: string; waPhone: string; districts: string[]; active: boolean };
+export type Marketer = { id: string; name: string; waPhone: string; districts: string[]; active: boolean; assistant?: boolean };
 
 /** A marketer's own login; active once they have chosen a password. */
 export type MarketerLogin = { marketerId: string; email: string; active: boolean; lastLoginAt: string | null };
@@ -280,6 +280,8 @@ export type Booking = {
   status: "PENDING_APPROVAL" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "DONE" | "NO_SHOW";
   accessMethod: string | null; accessCode: string | null; customerName: string | null; note: string | null;
   rating?: number | null; ratingNote?: string | null; confirmation: string | null; listingTitle: string; listingDistrict: string; customerWaId: string; marketerName: string | null;
+  /** Their answer to the reminder. */
+  comingAt?: string | null; changeAskedAt?: string | null;
 };
 
 export type BookingSettings = {
@@ -325,6 +327,26 @@ export type Insights = {
   leads: number; temperature: Record<"HOT" | "WARM" | "COLD", number>; purpose: Record<"SALE" | "RENT", number>;
   topDistricts: Demand[]; topTypes: Demand[];
 };
+/** One page with everything the office has on the market. */
+export type OfficePageInfo = { slug: string; url: string; views: number; clicks: number; listings: number };
+/** A link for one ad, and what became of whoever came through it. */
+export type AdSource = { id: string; name: string; opens: "WHATSAPP" | "PAGE"; url: string; cost: number | null; clicks: number; createdAt: string; funnel: Funnel };
+export type WantedItem = Analytics["gaps"][number];
+export type Wanted = { days: number; customers: number; wanted: WantedItem[]; office: string; falLicense: string; whatsapp: string | null };
+export type SharedListing = {
+  listingId: string; officeId: string; sharePercent: number; title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number;
+  priceType: PriceType | null; areaSqm: number | null; rooms: number | null; onMarket: boolean;
+};
+export type PartnerRequest = {
+  id: string; incoming: boolean; office: string; falLicense: string; whatsapp: string | null; url: string | null; listingId: string | null; title: string; district: string;
+  sharePercent: number; customers: number; note: string | null; status: "PENDING" | "ACCEPTED" | "REJECTED" | "CLOSED"; createdAt: string;
+};
+export type PartnerPage = { mine: SharedListing[]; offered: { listing: SharedListing; office: string; customers: number }[]; requests: PartnerRequest[] };
+export type CustomerImportPreview = {
+  headers: string[]; fields: { field: string; label: string; required: boolean; column: number | null }[]; total: number; ready: number; matchable: number; invalid: number;
+  rows: { row: number; name: string | null; phone: string | null; need: string; problem: string | null }[];
+};
+export type CustomerImportDone = { added: number; known: number; skipped: number; listings: number };
 /** How ready a customer is, wherever it is shown. */
 export const TEMP_LABELS: Record<string, [string, Tone]> = { HOT: ["جاد", "ok"], WARM: ["مهتم", "plain"], COLD: ["يستكشف", "idle"] };
 export const PURPOSE_LABELS: Record<string, string> = { SALE: "شراء", BUY: "شراء", RENT: "إيجار" };

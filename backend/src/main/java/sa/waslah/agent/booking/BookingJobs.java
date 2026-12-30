@@ -52,7 +52,7 @@ public class BookingJobs {
             String text = "تذكير: موعد " + (b.mode().self() ? "زيارتك الذاتية" : "معاينتك") + " لـ" + b.listingTitle()
                     + " في " + b.listingDistrict() + " " + when + ". لو احتجت تغيّر الموعد رد على هذه الرسالة.";
             boolean sent = service.sendToCustomer(b.conversationId(), text, WaTemplates.Kind.REMINDER,
-                    List.of(name(b), b.listingTitle(), when));
+                    List.of(name(b), b.listingTitle(), when), ViewingAnswers.BUTTONS);
             bookings.markReminded(b.id());
             if (!sent) {
                 alerts.raise(office, "REMINDER_NOT_SENT", b.id(), "لم يُرسل تذكير موعد " + b.listingTitle() + " (" + when

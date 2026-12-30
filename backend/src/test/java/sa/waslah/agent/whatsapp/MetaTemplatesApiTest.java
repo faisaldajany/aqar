@@ -50,15 +50,28 @@ class MetaTemplatesApiTest {
     }
 
     @Test
+    void theReminderAsksWithTwoButtons() {
+        WaTemplates.Kind k = WaTemplates.Kind.REMINDER;
+        server.expect(requestTo("https://graph.facebook.com/v23.0/WABA1/message_templates"))
+                .andExpect(jsonPath("$.components[1].type").value("BUTTONS"))
+                .andExpect(jsonPath("$.components[1].buttons[0].type").value("QUICK_REPLY"))
+                .andExpect(jsonPath("$.components[1].buttons[0].text").value("جاي"))
+                .andExpect(jsonPath("$.components[1].buttons[1].text").value("أبي وقت ثاني"))
+                .andRespond(withSuccess("{\"id\":\"T2\",\"status\":\"PENDING\"}", MediaType.APPLICATION_JSON));
+        assertThat(meta.createTemplate("WABA1", "tok", k.templateName, "ar", k.body, k.example, k.category, k.buttons).id()).isEqualTo("T2");
+        server.verify();
+    }
+
+    @Test
     void anExistingTemplateIsLookedUpInstead() {
         server.expect(requestTo("https://graph.facebook.com/v23.0/WABA1/message_templates"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON)
                         .body("{\"error\":{\"message\":\"Message template already exists\",\"code\":100,\"error_subcode\":2388024}}"));
-        server.expect(requestTo(startsWith("https://graph.facebook.com/v23.0/WABA1/message_templates?name=hidaa_reminder_v1")))
+        server.expect(requestTo(startsWith("https://graph.facebook.com/v23.0/WABA1/message_templates?name=hidaa_reminder_v2")))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("""
-                        {"data":[{"id":"T9","name":"hidaa_reminder_v1","status":"APPROVED","language":"ar","rejected_reason":"NONE"}]}""",
+                        {"data":[{"id":"T9","name":"hidaa_reminder_v2","status":"APPROVED","language":"ar","rejected_reason":"NONE"}]}""",
                         MediaType.APPLICATION_JSON));
         WaTemplates.Kind k = WaTemplates.Kind.REMINDER;
         MetaGraphClient.TemplateState t = meta.createTemplate("WABA1", "tok", k.templateName, "ar", k.body, k.example);

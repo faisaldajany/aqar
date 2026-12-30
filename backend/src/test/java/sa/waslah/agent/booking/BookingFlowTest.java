@@ -136,7 +136,7 @@ class BookingFlowTest extends IntegrationTest {
 
     private String lastText() {
         List<MockWhatsAppClient.Sent> s = ((MockWhatsAppClient) whatsapp).sent().stream()
-                .filter(x -> x.phoneNumberId().equals(phoneNumberId) && x.kind().equals("text")).toList();
+                .filter(x -> x.phoneNumberId().equals(phoneNumberId) && !x.kind().equals("template")).toList();
         return s.isEmpty() ? null : s.get(s.size() - 1).content();
     }
 }

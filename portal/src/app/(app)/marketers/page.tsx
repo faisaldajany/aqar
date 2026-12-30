@@ -8,7 +8,7 @@ import { Table } from "@/components/Table";
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
-  const canLogin = useHas("MARKETER_LOGINS"), routing = useHas("ROUTING");
+  const canLogin = useHas("MARKETER_LOGINS"), routing = useHas("ROUTING"), assistant = useHas("ASSISTANT");
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [logins, setLogins] = useState<MarketerLogin[]>([]);
@@ -40,21 +40,31 @@ export default function MarketersPage() {
     }
   }
 
+  async function turn(m: Marketer, on: boolean) {
+    setError("");
+    try {
+      setList(await api<Marketer[]>(`/marketers/${m.id}/assistant`, { method: "PUT", json: { on } }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
+    }
+  }
+
   return (
     <>
       <h1>المسوقون</h1>
       {usage && <p className="small muted">{`${list.length} من ${usage.marketersLimit} في باقتك`}</p>}
-      <Table head={["الاسم", "واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
+      <Table head={["الاسم", "واتساب", assistant && "مساعد واتساب", "الأحياء", canLogin && "دخول المسوق", ""]}>
             {list.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td>
                 <td className="mono">{m.waPhone}</td>
+                {assistant && <td><label className="check"><input type="checkbox" checked={m.assistant === true} onChange={(e) => void turn(m, e.target.checked)} aria-label={`مساعد واتساب لـ${m.name}`} />{m.assistant ? "يشتغل" : "متوقف"}</label></td>}
                 <td>{m.districts.join("، ") || <span className="muted">كل الأحياء</span>}</td>
                 {canLogin && <td><Login marketer={m} login={logins.find((l) => l.marketerId === m.id)} onChange={setLogins} /></td>}
                 <td><button className="btn" onClick={async () => { await api(`/marketers/${m.id}/deactivate`, { method: "POST" }); load(); }}>إيقاف</button></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td colSpan={5} className="muted">لم يضف مسوقون بعد.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="muted">لم يضف مسوقون بعد.</td></tr>}
           </Table>
       <form className="card grid3" onSubmit={add} style={{ alignItems: "end" }}>
         <label className="f" htmlFor="name">الاسم<input id="name" name="name" type="text" required /></label>
@@ -63,6 +73,7 @@ export default function MarketersPage() {
         <div><button className="btn primary">إضافة مسوق</button></div>
       </form>
       {error && <p className="err" role="alert">{error}</p>}
+      {!assistant && <Upgrade feature="ASSISTANT" />}
       {routing ? <Routing /> : <Upgrade feature="ROUTING" />}
       <Performance />
     </>

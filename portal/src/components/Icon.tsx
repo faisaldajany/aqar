@@ -3,6 +3,8 @@ const PATHS: Record<string, string> = {
   key: "M8 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 13l8.5-8.5M15.5 8.5l3 3",
   contract: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5",
   percent: "M6 18 18 6M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  megaphone: "M4 10v4h3l8 4V6l-8 4zM18.5 9.5a3.5 3.5 0 0 1 0 5M7 14l1.5 5",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
   chat: "M4 5h16v11H9l-5 4z",
   try: "M8 5.5v13l10.5-6.5z",

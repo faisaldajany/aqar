@@ -2,6 +2,7 @@ package sa.waslah.agent.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -106,18 +107,22 @@ public class MetaGraphClient {
      */
     public TemplateState createTemplate(String wabaId, String token, String name, String language, String body,
                                         List<String> example) {
-        return createTemplate(wabaId, token, name, language, body, example, "UTILITY");
+        return createTemplate(wabaId, token, name, language, body, example, "UTILITY", List.of());
     }
 
     /** @param category UTILITY or MARKETING */
     public TemplateState createTemplate(String wabaId, String token, String name, String language, String body,
-                                        List<String> example, String category) {
-        Map<String, Object> component = Map.of("type", "BODY", "text", body, "example", Map.of("body_text", List.of(example)));
+                                        List<String> example, String category, List<String> buttons) {
+        List<Map<String, Object>> components = new ArrayList<>();
+        components.add(Map.of("type", "BODY", "text", body, "example", Map.of("body_text", List.of(example))));
+        if (!buttons.isEmpty()) {
+            components.add(Map.of("type", "BUTTONS", "buttons", buttons.stream().map(b -> Map.of("type", "QUICK_REPLY", "text", b)).toList()));
+        }
         try {
             JsonNode res = http.post().uri("/{waba}/message_templates", wabaId)
                     .headers(h -> h.setBearerAuth(token))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("name", name, "language", language, "category", category, "components", List.of(component)))
+                    .body(Map.of("name", name, "language", language, "category", category, "components", components))
                     .retrieve().body(JsonNode.class);
             return new TemplateState(res == null ? null : res.path("id").asText(null), name,
                     res == null ? "PENDING" : res.path("status").asText("PENDING"), null);

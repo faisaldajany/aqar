@@ -34,13 +34,16 @@ public class WaTemplates {
     /** How stale a PENDING status may be before a send re-checks it with Meta. */
     static final Duration RECHECK = Duration.ofMinutes(10);
 
+    /** The buttons under a viewing's reminder. At most 20 letters each. */
+    public static final String COMING = "جاي", ANOTHER_TIME = "أبي وقت ثاني";
+
     public enum Kind {
         HANDOFF("تنبيه المسوق", "hidaa_handoff_v1",
                 "عميل جديد يحتاجك: {{1}}. ملخص طلبه: {{2}}. افتح المحادثة من واتساب المكتب.",
                 List.of("أبو فهد", "يبحث عن فيلا في النرجس بحدود مليونين، الدفع كاش")),
-        REMINDER("تذكير الموعد", "hidaa_reminder_v1",
+        REMINDER("تذكير الموعد", "hidaa_reminder_v2",
                 "أهلاً {{1}}، نذكّرك بموعد معاينة {{2}}، والموعد {{3}}. لتغيير الموعد رد على هذه الرسالة.",
-                List.of("أبو فهد", "فيلا درج داخلي في النرجس", "الثلاثاء الساعة 5:00 م")),
+                List.of("أبو فهد", "فيلا درج داخلي في النرجس", "الثلاثاء الساعة 5:00 م"), "UTILITY", COMING, ANOTHER_TIME),
         FOLLOWUP("تقييم المعاينة", "hidaa_followup_v2",
                 "أهلاً {{1}}، كيف كانت زيارتك لـ{{2}}؟ قيّمها برقم من 1 إلى 5، وإذا عندك ملاحظة اكتبها معه.",
                 List.of("أبو فهد", "فيلا درج داخلي")),
@@ -83,12 +86,15 @@ public class WaTemplates {
         public final List<String> example;
         /** UTILITY or MARKETING, as Meta classifies it. */
         public final String category;
+        /** Pressing one sends its words back as a message. */
+        public final List<String> buttons;
 
         Kind(String label, String templateName, String body, List<String> example) {
             this(label, templateName, body, example, "UTILITY");
         }
 
-        Kind(String label, String templateName, String body, List<String> example, String category) {
+        Kind(String label, String templateName, String body, List<String> example, String category, String... buttons) {
+            this.buttons = List.of(buttons);
             this.label = label;
             this.templateName = templateName;
             this.body = body;
@@ -137,7 +143,7 @@ public class WaTemplates {
             }
             try {
                 String token = accounts.credentials(acct).accessToken();
-                MetaGraphClient.TemplateState t = meta.createTemplate(acct.wabaId(), token, k.templateName, LANGUAGE, k.body, k.example, k.category);
+                MetaGraphClient.TemplateState t = meta.createTemplate(acct.wabaId(), token, k.templateName, LANGUAGE, k.body, k.example, k.category, k.buttons);
                 upsert(acct, k, t.status(), t.id(), t.rejectedReason());
             } catch (RuntimeException e) {
                 log.warn("Template {} not created for account {}: {}", k.templateName, acct.id(), e.getMessage());

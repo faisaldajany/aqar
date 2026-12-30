@@ -43,8 +43,13 @@ public class WhatsAppSender {
      * @param kind   the template after them; null when there is none for it
      * @param params what fills the template
      * @param shown  how the template reads, for the chat
+     * @param buttons under the text; a template has its own ({@link WaTemplates.Kind#buttons})
      */
-    public record Message(String text, WaTemplates.Kind kind, List<String> params, String shown) {
+    public record Message(String text, WaTemplates.Kind kind, List<String> params, String shown, List<String> buttons) {
+
+        public Message(String text, WaTemplates.Kind kind, List<String> params, String shown) {
+            this(text, kind, params, shown, List.of());
+        }
     }
 
     private final OutboundMessageService outbound;
@@ -67,7 +72,8 @@ public class WhatsAppSender {
         ConversationStore.ConversationRef c = conversations.find(conversation).orElse(null);
         if (c == null || !window.isOpen(c.lastInboundAt(), Instant.now())) return template(conversation, m);
         try {
-            outbound.sendText(conversation, m.text(), Sender.AGENT);
+            if (m.buttons().isEmpty()) outbound.sendText(conversation, m.text(), Sender.AGENT);
+            else outbound.sendMedia(conversation, "text", m.text(), (from, to) -> outbound.client().sendButtons(from, to, m.text(), m.buttons()));
             return Sent.out("TEXT");
         } catch (RuntimeException e) {
             log.warn("Text to conversation {} not sent: {}", conversation, e.getMessage());
@@ -78,7 +84,7 @@ public class WhatsAppSender {
     /** The approved template, whatever the hour of their last message, kept in the chat so the office and the agent see it. */
     public Sent template(UUID conversation, Message m) {
         ConversationStore.ConversationRef c = conversations.find(conversation).orElse(null);
-        WaAccounts.Account a = c == null || c.waAccountId() == null ? null : accounts.forTemplates(c.waAccountId()).orElse(null);
+        WaAccounts.Account a = c == null ? null : (c.waAccountId() == null ? accounts.main() : accounts.forTemplates(c.waAccountId())).orElse(null);
         if (a == null) return new Sent("TEMPLATE", Problem.NO_NUMBER, "لا يوجد رقم واتساب مربوط بهذه المحادثة.");
         Optional<WaTemplates.Resolved> t = m.kind() == null ? Optional.empty() : templates.resolve(a.id(), m.kind());
         if (t.isEmpty()) {

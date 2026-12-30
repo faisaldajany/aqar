@@ -32,7 +32,7 @@ public class Insights {
 
     static final String DAY = "(%s at time zone 'Asia/Riyadh')::date";
     /** Joined to conversations c: customers only, not the office's test chat. */
-    static final String CUSTOMERS = " join contacts k on k.id = c.contact_id and k.wa_id <> '" + ConversationStore.SANDBOX + "' ";
+    static final String CUSTOMERS = " join contacts k on k.id = c.contact_id and k.wa_id <> '" + ConversationStore.SANDBOX + "' and c.origin = 'CHAT' ";
 
     private final JdbcClient jdbc;
 

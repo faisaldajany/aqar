@@ -2,23 +2,19 @@ package sa.waslah.agent.listing;
 
 import java.math.BigDecimal;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import sa.waslah.agent.billing.BillingProperties;
 import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.RateLimiter;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.WaAccounts;
 
 /**
  * A public page for one listing, to share on X, Snapchat or anywhere: photos, details, the licences an ad must carry, and
@@ -28,8 +24,7 @@ import sa.waslah.agent.whatsapp.WaAccounts;
 @Service
 public class ListingLinks {
 
-    private static final String ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
-    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int CODE = 9;
     static final int MAX_PHOTOS = 12;
 
     record Link(String code, UUID office, UUID listing) {
@@ -37,31 +32,33 @@ public class ListingLinks {
 
     private final JdbcClient jdbc;
     private final ListingStore listings;
-    private final WaAccounts accounts;
-    private final BillingProperties billing;
+    private final PublicPages pages;
     private final RateLimiter limits;
     private final PlanLimits plans;
 
-    public ListingLinks(JdbcClient jdbc, ListingStore listings, WaAccounts accounts, BillingProperties billing, RateLimiter limits,
-            PlanLimits plans) {
+    public ListingLinks(JdbcClient jdbc, ListingStore listings, PublicPages pages, RateLimiter limits, PlanLimits plans) {
         this.plans = plans;
         this.jdbc = jdbc;
         this.listings = listings;
-        this.accounts = accounts;
-        this.billing = billing;
+        this.pages = pages;
         this.limits = limits;
     }
 
     /** The listing's link, made the first time it is asked for. */
     Map<String, Object> link(UUID id) {
         ListingStore.Listing l = listings.find(id).orElseThrow(() -> ApiException.notFound("no_listing", "العقار غير موجود"));
-        if (!open(l)) throw ApiException.conflict("not_active", "الصفحة للعقار المعروض وترخيصه ساري فقط");
+        if (!l.available()) throw ApiException.conflict("not_active", "الصفحة للعقار المعروض وترخيصه ساري فقط");
         jdbc.sql("insert into listing_links (code, office_id, listing_id) values (?, ?, ?) on conflict (listing_id) do nothing")
-                .params(code(), TenantContext.require(), id).update();
+                .params(PublicPages.code(CODE), TenantContext.require(), id).update();
         return jdbc.sql("select code, views, clicks, scans from listing_links where listing_id = ? and office_id = ?")
                 .params(id, TenantContext.require())
-                .query((rs, n) -> Map.<String, Object>of("url", base() + "/p/" + rs.getString(1), "views", rs.getInt(2), "clicks", rs.getInt(3), "scans", rs.getInt(4)))
+                .query((rs, n) -> Map.<String, Object>of("url", pages.address("/p/" + rs.getString(1)), "views", rs.getInt(2), "clicks", rs.getInt(3), "scans", rs.getInt(4)))
                 .single();
+    }
+
+    /** Where its page is; empty when it is off the market. Runs as the office. */
+    public Optional<String> address(UUID id) {
+        return listings.find(id).filter(ListingStore.Listing::available).map(l -> (String) link(id).get("url"));
     }
 
     Map<String, Object> page(String code) {
@@ -92,12 +89,10 @@ public class ListingLinks {
                     .query(UUID.class).list().forEach(p -> photos.add("/api/public/p/" + k.code() + "/photos/" + p));
             l.photoUrls().stream().filter(u -> u.startsWith("https://")).limit(Math.max(0, MAX_PHOTOS - photos.size())).forEach(photos::add);
             out.put("photos", photos);
-            jdbc.sql("select name, fal_license from offices").query((rs, n) -> {
-                out.put("office", rs.getString(1));
-                out.put("falLicense", rs.getString(2));
-                return null;
-            }).list();
-            out.put("whatsapp", number() != null);
+            PublicPages.Office office = pages.office();
+            out.put("office", office.name());
+            out.put("falLicense", office.falLicense());
+            out.put("whatsapp", pages.whatsappNumber().isPresent());
             return out;
         });
     }
@@ -119,20 +114,21 @@ public class ListingLinks {
     /**
      * Opens WhatsApp with the office and a first message written. The ad license number in it is how the agent knows which
      * property they came for.
+     *
+     * @param ad the code of the ad that led to the page, if one did
      */
-    URI whatsapp(String code, String visitor) {
+    URI whatsapp(String code, String ad, String visitor) {
         Link k = find(code);
-        String to = TenantContext.call(k.office(), () -> {
+        URI to = TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = available(k);
-            String number = number();
-            if (number == null) throw ApiException.notFound("no_whatsapp", "المكتب لم يربط واتساب بعد");
+            String number = pages.whatsappNumber().orElseThrow(() -> ApiException.notFound("no_whatsapp", "المكتب لم يربط واتساب بعد"));
             String text = "السلام عليكم، أبي تفاصيل " + l.title() + " في " + l.district() + "، ترخيص الإعلان " + l.adLicense();
-            return wa(number, text);
+            return PublicPages.whatsapp(number, AdTag.on(text, ad));
         });
         if (limits.tryAcquire("page-click:" + k.code() + ":" + visitor, 3, Duration.ofHours(1))) {
             jdbc.sql("update listing_links set clicks = clicks + 1 where code = ?").param(k.code()).update();
         }
-        return URI.create(to);
+        return to;
     }
 
     /** For the page of a listing that is no longer on the market: what it was, and whether the office takes requests for another. */
@@ -140,7 +136,7 @@ public class ListingLinks {
         Link k = find(code);
         return TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = waitable(k);
-            return Map.of("title", l.title(), "district", l.district(), "office", jdbc.sql("select name from offices").query(String.class).single());
+            return Map.of("title", l.title(), "district", l.district(), "office", pages.office().name());
         });
     }
 
@@ -150,22 +146,16 @@ public class ListingLinks {
      */
     URI similar(String code) {
         Link k = find(code);
-        String to = TenantContext.call(k.office(), () -> {
+        return TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = waitable(k);
-            return wa(number(), "السلام عليكم، أبي " + l.propertyType() + " " + l.purpose().looking + " في " + l.district()
+            return PublicPages.whatsapp(pages.whatsappNumber().orElseThrow(ListingLinks::gone), "السلام عليكم، أبي " + l.propertyType() + " " + l.purpose().looking + " في " + l.district()
                     + ". بلغوني إذا توفر عندكم");
         });
-        return URI.create(to);
     }
 
     private ListingStore.Listing waitable(Link k) {
-        boolean suspended = jdbc.sql("select suspended_at is not null from offices").query(Boolean.class).optional().orElse(true);
-        if (suspended || number() == null || !plans.has(PlanLimits.Feature.WAITLIST)) throw gone();
-        return listings.find(k.listing()).filter(l -> !open(l)).orElseThrow(ListingLinks::gone);
-    }
-
-    private static String wa(String number, String text) {
-        return "https://wa.me/" + number + "?text=" + URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
+        if (!pages.office().open() || pages.whatsappNumber().isEmpty() || !plans.has(PlanLimits.Feature.WAITLIST)) throw gone();
+        return listings.find(k.listing()).filter(l -> !l.available()).orElseThrow(ListingLinks::gone);
     }
 
     private Link find(String code) {
@@ -177,32 +167,11 @@ public class ListingLinks {
 
     /** Runs as the office. */
     private ListingStore.Listing available(Link k) {
-        boolean suspended = jdbc.sql("select suspended_at is not null from offices").query(Boolean.class).optional().orElse(true);
-        return listings.find(k.listing()).filter(l -> !suspended && open(l)).orElseThrow(ListingLinks::gone);
-    }
-
-    private static boolean open(ListingStore.Listing l) {
-        return l.available();
+        boolean open = pages.office().open();
+        return listings.find(k.listing()).filter(l -> open && l.available()).orElseThrow(ListingLinks::gone);
     }
 
     private static ApiException gone() {
         return ApiException.notFound("listing_gone", "هذا العقار لم يعد معروضا");
-    }
-
-    /** The office's main number as wa.me wants it: digits only, with the country code. */
-    private String number() {
-        return accounts.numbers().stream().filter(WaAccounts.Number::main).map(WaAccounts.Number::displayPhone)
-                .map(p -> p == null ? "" : p.replaceAll("\\D", "")).filter(p -> p.length() >= 8).findFirst().orElse(null);
-    }
-
-    private String base() {
-        String b = billing.portalBaseUrl() == null ? "" : billing.portalBaseUrl().trim();
-        return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
-    }
-
-    private static String code() {
-        StringBuilder b = new StringBuilder(9);
-        for (int i = 0; i < 9; i++) b.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
-        return b.toString();
     }
 }

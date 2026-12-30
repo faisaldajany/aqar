@@ -85,7 +85,7 @@ public class DailyReport {
         Timestamp from = Timestamp.from(date.atStartOfDay(Riyadh.ZONE).toInstant());
         Timestamp to = Timestamp.from(date.plusDays(1).atStartOfDay(Riyadh.ZONE).toInstant());
         Timestamp to2 = Timestamp.from(date.plusDays(2).atStartOfDay(Riyadh.ZONE).toInstant());
-        int inquiries = count("select count(*) from conversations where created_at >= ? and created_at < ?", from, to);
+        int inquiries = count("select count(*) from conversations where origin = 'CHAT' and created_at >= ? and created_at < ?", from, to);
         int qualified = count("""
                 select count(*) from leads where updated_at >= ? and updated_at < ?
                 and budget_max is not null and payment is not null""", from, to);

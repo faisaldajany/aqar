@@ -12,7 +12,7 @@ import { Status } from "@/components/Status";
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
   temperature: "HOT" | "WARM" | "COLD"; why: string[]; alreadySent: boolean; lastAlertAt: string | null;
-  windowOpen: boolean; suggested: boolean;
+  windowOpen: boolean; suggested: boolean; mayWrite?: boolean;
 };
 type Data = {
   listing: { id: string; title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; status: string };
@@ -45,6 +45,17 @@ export default function ListingMatches() {
       if (n.has(cid)) n.delete(cid); else n.add(cid);
       return n;
     });
+  }
+
+  async function agree(cid: string) {
+    setError("");
+    try {
+      await api(`/customers/${cid}/agreed`, { method: "POST" });
+      setData((d) => d && { ...d, matches: d.matches.map((m) => (m.conversationId === cid ? { ...m, mayWrite: true } : m)) });
+      setPicked((was) => new Set(was).add(cid));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    }
   }
 
   async function send() {
@@ -93,7 +104,7 @@ export default function ListingMatches() {
               return (
                 <li key={m.conversationId} className={m.alreadySent ? "sent" : ""}>
                   <label className="check">
-                    <input type="checkbox" checked={picked.has(m.conversationId)} disabled={m.alreadySent || busy}
+                    <input type="checkbox" checked={picked.has(m.conversationId)} disabled={m.alreadySent || busy || m.mayWrite === false}
                            onChange={() => toggle(m.conversationId)} aria-label={`اختر ${m.name ?? "العميل"}`} />
                     <span className="who">
                       <Link href={`/inbox?c=${m.conversationId}`}><b>{m.name ?? "عميل بلا اسم"}</b></Link>
@@ -104,7 +115,7 @@ export default function ListingMatches() {
                     <Status tone={tc}>{t}</Status> {m.why.join(" · ")}
                   </div>
                   <div className="small muted">
-                    {m.alreadySent ? "وصله هذا العقار" : m.windowOpen ? "يرسل كرسالة عادية (راسلنا خلال 24 ساعة)" : "يرسل بقالب «عقار جديد»"}
+                    {m.alreadySent ? "وصله هذا العقار" : m.mayWrite === false ? <>من ملفك، وما أكدت موافقته على رسائلك <button type="button" className="linkbtn" onClick={() => void agree(m.conversationId)}>وافق</button></> : m.windowOpen ? "يرسل كرسالة عادية (راسلنا خلال 24 ساعة)" : "يرسل بقالب «عقار جديد»"}
                     {!m.alreadySent && m.lastAlertAt && " · وصله عقار آخر قبل أيام"}
                   </div>
                   {r && <div className={r.sent ? "small ok" : "small err"} role="status">{r.sent ? "أرسل ✓" : r.error}</div>}

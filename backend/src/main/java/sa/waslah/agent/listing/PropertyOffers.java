@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -18,7 +16,6 @@ import sa.waslah.agent.common.Stored;
 import sa.waslah.agent.office.OfficeAlerts;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
-import sa.waslah.agent.whatsapp.WaAccounts;
 import sa.waslah.agent.whatsapp.WhatsAppClient;
 
 /**
@@ -28,9 +25,7 @@ import sa.waslah.agent.whatsapp.WhatsAppClient;
 @Service
 public class PropertyOffers {
 
-    private static final Logger log = LoggerFactory.getLogger(PropertyOffers.class);
     static final int MAX_PHOTOS = 10;
-    static final int MAX_BYTES = 5 * 1024 * 1024;
 
     /** What the agent learned; null means not said yet. */
     public record Details(String ownerName, String purpose, String propertyType, String district, BigDecimal price,
@@ -43,19 +38,17 @@ public class PropertyOffers {
     private final Offices offices;
     private final JdbcClient jdbc;
     private final OfficeAlerts alerts;
-    private final WaAccounts accounts;
-    private final WhatsAppClient whatsapp;
+    private final ChatPhotos photos;
     private final ListingStore listings;
     private final PlanLimits plans;
 
-    public PropertyOffers(Offices offices, JdbcClient jdbc, OfficeAlerts alerts, WaAccounts accounts, WhatsAppClient whatsapp, ListingStore listings,
+    public PropertyOffers(Offices offices, JdbcClient jdbc, OfficeAlerts alerts, ChatPhotos photos, ListingStore listings,
             PlanLimits plans) {
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
         this.alerts = alerts;
-        this.accounts = accounts;
-        this.whatsapp = whatsapp;
+        this.photos = photos;
         this.listings = listings;
     }
 
@@ -122,36 +115,23 @@ public class PropertyOffers {
 
     /** Fetches the photos not fetched yet. Runs as the office. */
     public void collect(UUID offer) {
-        record Shot(UUID message, String media, UUID account) {
-        }
-        List<Shot> shots = jdbc.sql("""
+        List<ChatPhotos.Shot> shots = jdbc.sql("""
                         select m.id, m.media_id, (select c.wa_account_id from conversations c where c.id = m.conversation_id)""" + SENT_PHOTOS + """
                           and not exists (select 1 from offer_photos p where p.message_id = m.id)
                         order by m.created_at limit ?""")
-                .params(offer, MAX_PHOTOS).query((rs, n) -> new Shot(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).list();
+                .params(offer, MAX_PHOTOS).query((rs, n) -> new ChatPhotos.Shot(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).list();
         int have = jdbc.sql("select count(*) from offer_photos where offer_id = ? and bytes is not null").param(offer).query(Integer.class).single();
-        for (Shot s : shots) {
+        for (ChatPhotos.Shot s : shots) {
             if (have >= MAX_PHOTOS) return;
-            byte[] bytes = null;
-            String type = null;
-            try {
-                WaAccounts.Account a = s.account() == null ? null : accounts.byId(s.account()).orElse(null);
-                if (a == null) continue;
-                WhatsAppClient.Media m = whatsapp.downloadMedia(accounts.credentials(a), s.media());
-                String t = m.contentType().split(";")[0].trim();
-                if (ListingController.PHOTO_TYPES.contains(t) && m.bytes().length <= MAX_BYTES) {
-                    bytes = m.bytes();
-                    type = t;
-                    have++;
-                }
-            } catch (RuntimeException e) {
-                log.warn("Offer photo not fetched: {}", e.getMessage());
-            }
+            if (!photos.reachable(s)) continue;
+            Optional<WhatsAppClient.Media> got = photos.fetch(s);
+            if (got.isPresent()) have++;
             // Kept even when it failed, so it is not asked for every five minutes.
             jdbc.sql("""
                             insert into offer_photos (office_id, offer_id, message_id, content_type, bytes) values (?, ?, ?, ?, ?)
                             on conflict (message_id) do nothing""")
-                    .params(TenantContext.require(), offer, s.message(), type, bytes).update();
+                    .params(TenantContext.require(), offer, s.message(), got.map(WhatsAppClient.Media::contentType).orElse(null),
+                            got.map(WhatsAppClient.Media::bytes).orElse(null)).update();
         }
     }
 

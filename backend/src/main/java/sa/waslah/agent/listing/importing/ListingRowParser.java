@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.chrono.HijrahDate;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,49 +58,10 @@ public final class ListingRowParser {
     private ListingRowParser() {
     }
 
-    /** Best guess of which column holds each field. Exact names win over partial matches. */
+    /** Best guess of which column holds each field. An end date is never the license number, whatever else its name says. */
     public static Map<Field, Integer> autoMap(List<String> headers) {
-        Map<Field, Integer> map = new EnumMap<>(Field.class);
-        List<Integer> taken = new ArrayList<>();
-        // 1. Exact header names.
-        for (Field f : Field.values()) {
-            for (int i = 0; i < headers.size() && !map.containsKey(f); i++) {
-                if (taken.contains(i)) continue;
-                String h = normHeader(headers.get(i));
-                for (String s : f.synonyms) {
-                    if (!h.isEmpty() && h.equals(normHeader(s))) {
-                        map.put(f, i);
-                        taken.add(i);
-                        break;
-                    }
-                }
-            }
-        }
-        // 2. Headers containing a synonym; the longest matching synonym wins, so "اسم الحي" is the district.
-        record Candidate(Field field, int column, int length) {
-        }
-        List<Candidate> candidates = new ArrayList<>();
-        for (int i = 0; i < headers.size(); i++) {
-            if (taken.contains(i)) continue;
-            String h = normHeader(headers.get(i));
-            boolean expiryHeader = h.contains("انتهاء") || h.contains("expir");
-            for (Field f : Field.values()) {
-                if (map.containsKey(f) || (expiryHeader && f != Field.EXPIRY)) continue;
-                for (String s : f.synonyms) {
-                    String n = normHeader(s);
-                    if (n.length() >= 3 && h.contains(n)) candidates.add(new Candidate(f, i, n.length()));
-                }
-                if (expiryHeader && f == Field.EXPIRY) candidates.add(new Candidate(f, i, 100));
-            }
-        }
-        candidates.sort((a, b) -> Integer.compare(b.length(), a.length()));
-        for (Candidate c : candidates) {
-            if (!map.containsKey(c.field()) && !taken.contains(c.column())) {
-                map.put(c.field(), c.column());
-                taken.add(c.column());
-            }
-        }
-        return map;
+        return ColumnGuess.of(Field.class, headers, f -> f.synonyms,
+                h -> h.contains("انتهاء") || h.contains("expir") ? Field.EXPIRY : null);
     }
 
     public static Parsed parse(List<String> row, Map<Field, Integer> map, LocalDate today) {
@@ -170,7 +130,7 @@ public final class ListingRowParser {
         return westernDigits(s).replaceAll("\\D", "");
     }
 
-    static String purpose(String s) {
+    public static String purpose(String s) {
         String t = s.toLowerCase(Locale.ROOT);
         if (t.isBlank()) return null;
         if (t.contains("ايجار") || t.contains("إيجار") || t.contains("أجار") || t.contains("rent") || t.contains("تأجير")) return "RENT";
@@ -181,7 +141,7 @@ public final class ListingRowParser {
     private static final Pattern NUMBER = Pattern.compile("(\\d+(?:[.,]\\d+)*)");
 
     /** "1,950,000", "1.95 مليون", "65 ألف", "٦٥٠٠٠ ريال". */
-    static BigDecimal money(String s) {
+    public static BigDecimal money(String s) {
         String t = westernDigits(s).replace(" ", "");
         if (t.isEmpty()) return null;
         Matcher m = NUMBER.matcher(t);
@@ -223,7 +183,7 @@ public final class ListingRowParser {
     private static final Pattern DMY = Pattern.compile("^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})");
 
     /** ISO, d/m/yyyy, or Hijri (any year before 1600 is read as Hijri, e.g. 1448/06/15). */
-    static LocalDate date(String s) {
+    public static LocalDate date(String s) {
         String t = westernDigits(s).replace("هـ", "").replace("ه", "").replace("م", "").trim();
         if (t.isEmpty()) return null;
         int y, mo, d;
@@ -291,11 +251,5 @@ public final class ListingRowParser {
 
     private static String emptyToNull(String s) {
         return s.isBlank() ? null : s;
-    }
-
-    private static String normHeader(String s) {
-        return westernDigits(s == null ? "" : s).toLowerCase(Locale.ROOT)
-                .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي')
-                .replaceAll("[\\s_\\-:*()]+", " ").trim();
     }
 }

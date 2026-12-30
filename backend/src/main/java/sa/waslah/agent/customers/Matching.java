@@ -27,7 +27,7 @@ final class Matching {
 
     record Candidate(UUID conversationId, String name, String waId, Purpose purpose, String type, String districts,
                      BigDecimal budgetMin, BigDecimal budgetMax, Payment payment, String timeline, Instant lastInboundAt,
-                     UUID waAccountId, Instant lastAlertAt) {
+                     UUID waAccountId, Instant lastAlertAt, boolean mayWrite) {
     }
 
     /**
@@ -102,8 +102,12 @@ final class Matching {
 
         /** Customers who want a property of this purpose and type in this district, whatever their budget. */
         Group wanting(ListingStore.Listing l) {
-            if (l.purpose() == null) return new Group(List.of());
-            return found.computeIfAbsent(new Kind(l.purpose(), key(l.propertyType()), key(l.district())), k -> {
+            return wanting(l.purpose(), l.propertyType(), l.district());
+        }
+
+        Group wanting(Purpose purpose, String propertyType, String district) {
+            if (purpose == null) return new Group(List.of());
+            return found.computeIfAbsent(new Kind(purpose, key(propertyType), key(district)), k -> {
                 if (k.type().isEmpty() || k.district().isEmpty()) return new Group(List.of());
                 Map<UUID, Candidate> in = new LinkedHashMap<>(); // someone who named two places near it counts once
                 asked.getOrDefault(k.purpose(), Map.of()).forEach((type, places) -> {
@@ -126,11 +130,14 @@ final class Matching {
 
     /** Within the customer's budget or a little over, and not far under what they are after. */
     static boolean affords(Candidate c, ListingStore.Listing l) {
-        BigDecimal price = l.price();
+        return affords(c, l.price(), l.pricing());
+    }
+
+    static boolean affords(Candidate c, BigDecimal price, PriceType pricing) {
         if (price == null) return true;
         if (c.budgetMax() != null && c.budgetMax().signum() > 0 && price.compareTo(c.budgetMax().multiply(OVER_BUDGET)) > 0) return false;
         // A bid still goes up, so a low one rules nobody out.
-        return c.budgetMin() == null || l.pricing() == PriceType.BID || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
+        return c.budgetMin() == null || pricing == PriceType.BID || price.compareTo(c.budgetMin().multiply(UNDER_BUDGET)) >= 0;
     }
 
     /** Why the listing fits a customer who wants one like it, or null if their budget rules it out. */

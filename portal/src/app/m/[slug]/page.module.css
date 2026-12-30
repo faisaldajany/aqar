@@ -1,0 +1,40 @@
+/* The app paints the body dark, around the portal's sheet; this page is a sheet of its own. */
+.ground { min-height: 100vh; background: var(--surface); }
+.page, .gone { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px) 40px; color: var(--ink); }
+.gone { min-height: 80vh; display: grid; align-content: center; gap: 8px; text-align: center; }
+.office { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 30px 0 22px; }
+.office h1 { font-size: clamp(1.6rem, 4.4vw, 2.3rem); line-height: 1.35; }
+.office p { margin: 0; color: var(--muted); font-size: .88rem; }
+.cta { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 12px; background: var(--btn); color: #fff; font-weight: 700; text-decoration: none; }
+a.cta:active { transform: scale(.98); }
+
+/* Stays in reach while the list scrolls. */
+.find { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; padding: 10px 0; background: var(--surface); }
+.find input[type="search"] { flex: 1 1 auto; min-width: 0; height: 48px; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.find > div { display: flex; flex: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.find button { min-height: 46px; padding: 0 16px; border: 0; background: none; cursor: pointer; }
+.find button + button { border-inline-start: 1px solid var(--line); }
+.find button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.page :is(a, button, input):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.find button:focus-visible { outline-offset: -3px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 20px; margin: 16px 0 0; padding: 0; list-style: none; }
+.grid a { display: flex; flex-direction: column; color: inherit; text-decoration: none; border-radius: 14px; }
+.grid img, .bare { width: 100%; aspect-ratio: 4 / 3; margin-bottom: 12px; border-radius: 14px; object-fit: cover; background: var(--bg); }
+.bare { display: grid; place-items: center; color: var(--muted); font-size: 1.3rem; }
+.price { font-family: var(--f-display); font-size: 1.12rem; }
+.title { font-weight: 700; }
+.facts { color: var(--muted); font-size: .92rem; }
+.license { color: var(--muted); font-size: .8rem; }
+.count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.none { margin: 40px 0; text-align: center; color: var(--muted); }
+.foot { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: .85rem; }
+.foot a { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }
+
+@media (max-width: 860px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .office .cta { width: 100%; }
+  .find { flex-direction: column; }
+  .find > div > button { flex: 1; }
+}

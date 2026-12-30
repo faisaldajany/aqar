@@ -38,6 +38,11 @@ public class AgentConfig {
         return new AgentBrain(client, json);
     }
 
+    @Bean
+    AssistantBrain assistantBrain(Llm.Client client, ObjectMapper json) {
+        return new AssistantBrain(client, json);
+    }
+
     @Bean(name = "agentExecutor")
     ThreadPoolTaskExecutor agentExecutor() {
         ThreadPoolTaskExecutor ex = new ThreadPoolTaskExecutor();

@@ -39,7 +39,7 @@ public class SignupFunnel {
             boolean[] s = TenantContext.call(o.id(), () -> new boolean[]{
                     exists("select 1 from wa_accounts where verified_name is distinct from 'مكتب تجريبي'"),
                     exists("select 1 from listings"),
-                    exists("select 1 from conversations c join contacts k on k.id = c.contact_id where k.wa_id <> '"
+                    exists("select 1 from conversations c join contacts k on k.id = c.contact_id where c.origin = 'CHAT' and k.wa_id <> '"
                             + ConversationStore.SANDBOX + "'"),
                     exists("select 1 from invoices where kind = 'SUBSCRIPTION' and status = 'PAID'")});
             if (s[0]) whatsapp++;

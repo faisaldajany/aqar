@@ -27,6 +27,11 @@ public class MockWhatsAppClient implements WhatsAppClient {
     }
 
     @Override
+    public String sendButtons(Credentials from, String toWaId, String body, List<String> buttons) {
+        return record(from, toWaId, "buttons", body + " " + buttons);
+    }
+
+    @Override
     public void markRead(Credentials from, String waMessageId) {
         // nothing to do
     }

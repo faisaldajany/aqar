@@ -47,7 +47,7 @@ public class Analytics {
     }
 
     record Row(Instant createdAt, UUID number, String purpose, String type, String districts, BigDecimal budget, String payment,
-               Stage stage, Instant stageAt, BigDecimal dealValue, String lostReason, Instant bookedAt) {
+               Stage stage, Instant stageAt, BigDecimal dealValue, String lostReason, Instant bookedAt, UUID source) {
 
         boolean won() {
             return stage == Stage.WON;
@@ -97,19 +97,36 @@ public class Analytics {
         return out;
     }
 
+    /** What customers of these days asked for and the office has nothing for, most asked for first. */
+    List<Map<String, Object>> unmet(int days) {
+        return gaps(rows(Riyadh.today().minusDays(days - 1L).atStartOfDay(Riyadh.ZONE).toInstant()), listed());
+    }
+
+    /** The steps of everyone who ever came from each ad. */
+    Map<UUID, Map<String, Object>> bySource() {
+        Map<UUID, Map<String, Object>> out = new HashMap<>();
+        rows(Instant.EPOCH, " and c.source_id is not null").stream().collect(Collectors.groupingBy(Row::source)).forEach((id, r) -> out.put(id, funnel(r)));
+        return out;
+    }
+
     private List<Row> rows(Instant since) {
+        return rows(since, "");
+    }
+
+    private List<Row> rows(Instant since, String only) {
         return jdbc.sql("""
                         select c.created_at, c.first_wa_account_id, l.purpose, l.property_type, l.districts, l.budget_max, l.payment,
                                coalesce(l.stage, 'NEW'), l.stage_at, l.deal_value, l.lost_reason,
                                (select min(b.created_at) from bookings b where b.conversation_id = c.id
-                                       and b.status not in ('REJECTED', 'CANCELLED'))
+                                       and b.status not in ('REJECTED', 'CANCELLED')),
+                               c.source_id
                         from conversations c""" + Insights.CUSTOMERS + """
                         left join leads l on l.conversation_id = c.id
-                        where c.created_at >= ?""")
+                        where c.created_at >= ?""" + only)
                 .param(Timestamp.from(since))
                 .query((rs, i) -> new Row(rs.getTimestamp(1).toInstant(), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4),
                         rs.getString(5), rs.getBigDecimal(6), rs.getString(7), Stage.valueOf(rs.getString(8)), instant(rs.getTimestamp(9)),
-                        rs.getBigDecimal(10), rs.getString(11), instant(rs.getTimestamp(12))))
+                        rs.getBigDecimal(10), rs.getString(11), instant(rs.getTimestamp(12)), rs.getObject(13, UUID.class)))
                 .list();
     }
 

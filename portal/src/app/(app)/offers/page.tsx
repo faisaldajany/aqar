@@ -30,7 +30,7 @@ export default function OffersPage() {
   const open = list?.filter((o) => o.status === "OPEN") ?? [], done = list?.filter((o) => o.status !== "OPEN") ?? [];
   return (
     <>
-      <h1>عروض الملاك</h1>
+      <div className="row" style={{ justifyContent: "space-between" }}><h1>عروض الملاك</h1><Link className="btn" href="/marketing">انشر «مطلوب»</Link></div>
       {error && <p className="err" role="alert">{error}</p>}
       {!has && <Upgrade feature="OFFERS" />}
       {!list ? !error && <p className="muted">جار التحميل…</p> : open.length === 0 ? has && (

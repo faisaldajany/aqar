@@ -72,13 +72,18 @@ public class PlanLimits {
         OFFERS(Plan.BASIC, "عروض الملاك"),
         POSTS(Plan.BASIC, "صور النشر الجاهزة"),
         WAITLIST(Plan.BASIC, "زر «بلغني إذا توفر مثله»"),
+        WANTED(Plan.BASIC, "منشورات «مطلوب»"),
+        OLD_CUSTOMERS(Plan.BASIC, "عملاؤك السابقون من Excel"),
+        ASSISTANT(Plan.BASIC, "مساعد المسوق على واتساب"),
+        SOURCES(Plan.GROWTH, "من وين يجي العميل"),
         MARKETER_LOGINS(Plan.GROWTH, "دخول المسوقين"),
         ROUTING(Plan.GROWTH, "تحويل العميل إذا تأخر المسوق"),
         OWNER_REPORTS(Plan.GROWTH, "تقارير الملاك وصفحاتهم"),
         RENTALS(Plan.GROWTH, "تذكيرات عقود الإيجار"),
         ANALYTICS(Plan.GROWTH, "التحليلات الكاملة"),
         PRICE_ADVICE(Plan.GROWTH, "مقارنة سعرك بميزانيات العملاء"),
-        COMMISSIONS(Plan.GROWTH, "العمولات");
+        COMMISSIONS(Plan.GROWTH, "العمولات"),
+        PARTNERS(Plan.GROWTH, "التعاون بين المكاتب");
 
         public final Plan from;
         public final String arabicName;

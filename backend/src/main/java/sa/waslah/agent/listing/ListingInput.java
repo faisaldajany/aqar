@@ -40,6 +40,13 @@ public record ListingInput(
                 videoUrl, photoUrls, description, source, sourceUrl, null, null);
     }
 
+    /** The same listing at another price. */
+    static ListingInput repriced(ListingStore.Listing l, BigDecimal price) {
+        return new ListingInput(l.title(), l.district(), l.propertyType(), l.purpose().name(), price, l.areaSqm(), l.rooms(), l.adLicense(),
+                l.licenseExpiry(), l.vacant(), l.marketerId(), l.latitude(), l.longitude(), l.videoUrl(), l.photoUrls(), l.description(),
+                l.source(), l.sourceUrl(), l.priceType(), l.limitPrice());
+    }
+
     public ListingInput {
         photoUrls = photoUrls == null ? List.of() : List.copyOf(photoUrls);
         if (source == null) source = ListingSource.MANUAL.name();

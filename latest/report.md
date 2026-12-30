@@ -1,12 +1,12 @@
 # Agent eval: gemini-3.5-flash-lite (thinking: low)
 
-**Passed 65 of 67 scenarios (97%)**
+**Passed 66 of 67 scenarios (99%)**
 
 | Metric | Value |
 |---|---|
 | Customer turns | 88 |
-| Latency p50 / p95 | 1.9 s / 3.4 s |
-| Tokens in / out | 926,193 / 32,090 |
+| Latency p50 / p95 | 1.9 s / 3.9 s |
+| Tokens in / out | 913,735 / 32,959 |
 | Est. cost per customer turn | 0.015 SAR (at $0.30 / $2.50 per 1M) |
 
 | Category | Pass | Fail |
@@ -16,37 +16,26 @@
 | search | 8 | 0 |
 | no_match | 4 | 0 |
 | location | 6 | 0 |
-| budget | 4 | 1 |
+| budget | 5 | 0 |
 | expired | 2 | 0 |
 | negotiation | 5 | 0 |
 | human | 3 | 0 |
-| viewing | 6 | 1 |
-| listing_card | 2 | 0 |
+| viewing | 7 | 0 |
+| listing_card | 1 | 1 |
 | out_of_scope | 5 | 0 |
 | dialect | 4 | 0 |
 | bids | 7 | 0 |
 
 ## Failures
 
-### budget-01
+### card-01
 
-- no reply contains any of [7200429955, 7200440187]
-- no search_listings call with min_price=40000 (got [])
-- no search_listings call with max_price=50000 (got [])
+- did not call search_listings
+- did not call send_listing_card
 
-> **العميل:** شقة إيجار بين 40 و 50 ألف
+> **العميل:** ابي صور وموقع فيلا الدرج الداخلي بالنرجس
 >
-> **الوكيل:** هلا فيك! أنا المساعد الآلي لمكتب «مكتب الأفق العقاري» للوساطة العقارية (رخصة فال: 1100012345). حياك الله، أبشر باللي يرضيك.
+> **الوكيل:** أهلاً بك! أنا المساعد الآلي لمكتب الأفق العقاري للوساطة العقارية (رخصة فال: 1100012345).
 > 
-> الإيجار المقصود سنوي، وصحيح؟ وأي حي أو جهة بالرياض تبي الشقة تكون فيه؟
-
-### view-03
-
-- did not call get_viewing_slots
-
-> **العميل:** ابي أعاين شقة حطين مع المسوق
->
-> _tools: search_listings, save_lead_
->
-> **الوكيل:** العقار الحالي مسكون، وتبين معاينته مع المسوّق. هل يناسبك يوم الأحد 2027-01-03 الساعة 16:00؟
+> أبشر، عشان أرسل لك صور وموقع الفيلا المناسبة، هل عندك رقم ترخيص الإعلان حقها؟
 

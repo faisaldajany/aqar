@@ -65,3 +65,27 @@ To add to the agent:
 |---|---|
 | Something new the agent can do | a component that implements `AgentTool`, and its description in `AgentTools` |
 | An answer that must come before the AI | a component that implements `BeforeTheAgent`, with its place in `@Order` |
+
+## The marketer's assistant
+
+A message from a marketer who has the assistant turned on is work, not a customer. `conversation.Staff` says whose number
+it is, the chat is stored with origin `STAFF`, and `agent/MarketerAssistant` answers it before anything else, so it uses
+none of the plan's conversations.
+
+To add something it can do: write a component implementing `AssistantTool`, and describe it to the model in
+`AssistantTools.specs` (a test checks that the two match). If it changes something, add its name to `CHANGES`: a reply that
+says it was done without one of these having succeeded is sent back to the model. While a tool runs the database shows only
+that marketer's viewings and customers. What a marketer may do to a listing is decided in `listing/MarketerListings`.
+
+`AssistantEval` plays its scenarios on the real model: run the "Agent eval" workflow with `only` = `assistant`.
+
+## Where a chat began
+
+`conversations.origin` is `CHAT` (a customer who wrote), `IMPORT` (from the office's old list, not written yet) or `STAFF`.
+Anything that counts customers counts `CHAT` only. `contacts.may_write` is false for an imported customer who has not agreed
+to messages; `Matching.Candidate.mayWrite` carries it, and nothing Hidaa starts is sent to them.
+
+## What crosses between offices
+
+Only `shared_listings` (what an ad shows of a listing its office chose to share, kept true by a trigger) and
+`partner_requests` (its policy shows a row to the two offices in it). Neither has a column for a customer.

@@ -89,7 +89,15 @@ public class PlanLimits {
         WHY_NOT(Plan.GROWTH, "أسباب العملاء بعد المعاينة"),
         MARKETER_DAY(Plan.GROWTH, "يوم المسوق على واتساب"),
         INSTALLMENTS(Plan.GROWTH, "القسط التقريبي"),
-        DEPOSITS(Plan.GROWTH, "العربون");
+        DEPOSITS(Plan.GROWTH, "العربون"),
+        NO_SHOWS(Plan.BASIC, "اللي ما حضر"),
+        SHORTLISTS(Plan.BASIC, "قائمة العائلة"),
+        AFTER_DEAL(Plan.BASIC, "بعد الصفقة"),
+        OPEN_HOUSES(Plan.GROWTH, "يوم مفتوح"),
+        MEDIATION(Plan.GROWTH, "عقد الوساطة"),
+        RENT_PAYMENTS(Plan.GROWTH, "دفعات الإيجار"),
+        MAINTENANCE(Plan.GROWTH, "بلاغات الصيانة"),
+        UNITS(Plan.GROWTH, "عمارة بوحداتها");
 
         public final Plan from;
         public final String arabicName;

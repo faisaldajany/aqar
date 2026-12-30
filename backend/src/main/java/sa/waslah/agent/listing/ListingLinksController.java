@@ -64,7 +64,7 @@ class ListingLinksController {
         return to(listingLinks.similar(code));
     }
 
-    private static String visitor(HttpServletRequest http) {
+    static String visitor(HttpServletRequest http) {
         return ClientIp.hash(http, "page");
     }
 

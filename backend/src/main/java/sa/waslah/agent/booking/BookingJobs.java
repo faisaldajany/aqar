@@ -28,8 +28,10 @@ public class BookingJobs {
     private final OfficeAlerts alerts;
     private final WaslahProperties props;
     private final WhyNot whyNot;
+    private final NoShows noShows;
 
-    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props, WhyNot whyNot) {
+    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props, WhyNot whyNot, NoShows noShows) {
+        this.noShows = noShows;
         this.whyNot = whyNot;
         this.offices = offices;
         this.jdbc = jdbc;
@@ -44,6 +46,7 @@ public class BookingJobs {
         offices.each("Booking jobs", office -> {
             runFor(office, Instant.now());
             whyNot.askDue();
+            noShows.askDue();
         });
     }
 

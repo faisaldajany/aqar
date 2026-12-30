@@ -18,6 +18,7 @@ import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.InboundMessageEvent;
 import sa.waslah.agent.llm.Llm;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.rental.Maintenance;
 import sa.waslah.agent.tenant.TenantContext;
 
 /**
@@ -37,6 +38,7 @@ public class AgentService {
     private final List<BeforeTheAgent> before;
     private final VoiceNotes voiceNotes;
     private final SharedAds sharedAds;
+    private final Maintenance maintenance;
     private final AgentBriefing briefing;
     private final AgentBrain brain;
     private final AgentToolbox toolbox;
@@ -47,7 +49,7 @@ public class AgentService {
 
     public AgentService(WaslahProperties props, ChatTurns turns, ConversationStore conversations,
                         Subscription subscription, ChatHistory history, List<BeforeTheAgent> before,
-                        VoiceNotes voiceNotes, SharedAds sharedAds, AgentBriefing briefing, AgentBrain brain, AgentToolbox toolbox,
+                        VoiceNotes voiceNotes, SharedAds sharedAds, Maintenance maintenance, AgentBriefing briefing, AgentBrain brain, AgentToolbox toolbox,
                         AgentVoice voice, AgentRuns runs, ReplyLimits limits, OfficeAlerts alerts) {
         this.props = props;
         this.turns = turns;
@@ -57,6 +59,7 @@ public class AgentService {
         this.before = before;
         this.voiceNotes = voiceNotes;
         this.sharedAds = sharedAds;
+        this.maintenance = maintenance;
         this.briefing = briefing;
         this.brain = brain;
         this.toolbox = toolbox;
@@ -121,7 +124,7 @@ public class AgentService {
     private void reply(Incoming in, Llm.Usage heard) {
         AgentBriefing.Office office = briefing.office();
         AgentToolbox.Tools tools = toolbox.open(in);
-        AgentBrain.Outcome out = brain.respond(office.system(), ChatHistory.toTurns(in.history()), tools, in.licensesGiven());
+        AgentBrain.Outcome out = brain.respond(office.system() + AgentPrompt.tenant(maintenance.homes(in.chat.waId())), ChatHistory.toTurns(in.history()), tools, in.licensesGiven());
         boolean sent = voice.say(in.conversation(), office.introduced(out.reply(), in.firstReply()));
 
         ArrayNode calls = JsonNodeFactory.instance.arrayNode();

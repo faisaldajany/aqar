@@ -23,6 +23,8 @@ public interface AgentTools {
     String OFFER = "save_property_offer";
     String BID = "place_bid";
     String INSTALLMENT = "estimate_installment";
+    String SHORTLIST = "share_shortlist";
+    String MAINTENANCE = "report_maintenance";
 
     /** Executes one tool call and returns a JSON object for the model. Never throws for bad input. */
     JsonNode call(String name, JsonNode args);
@@ -135,6 +137,20 @@ public interface AgentTools {
                           "down_payment":{"type":"number","description":"What they said they can pay first, in SAR. Omit when they did not say."},
                           "years":{"type":"integer","description":"The years they asked for. Omit when they did not say."}},
                          "required":["listing_id"]}"""),
+                tool(json, SHORTLIST,
+                        "One link with the properties the customer is choosing between, for their family to open and say what they like. Call it when the customer says they will "
+                                + "ask their wife, husband or family (بشاور أهلي), or wants the properties in one link. Called without ids it returns what the family said so far.",
+                        """
+                        {"type":"object","properties":{
+                          "listing_ids":{"type":"array","items":{"type":"string"},"description":"2 to 5 ids returned by search_listings; omit to see what the family said"}}}"""),
+                tool(json, MAINTENANCE,
+                        "Write down something broken in the home this tenant rents through the office. Call it once they said what is wrong; the office gets it and follows it up.",
+                        """
+                        {"type":"object","properties":{
+                          "details":{"type":"string","description":"What is broken and where, in Arabic, in the tenant's words"},
+                          "home":{"type":"string","description":"Which home, as it is named to you, when they rent more than one"},
+                          "urgent":{"type":"boolean","description":"true when it cannot wait: water leaking, no electricity, no cooling in summer, a door that does not lock"}},
+                         "required":["details"]}"""),
                 tool(json, HANDOFF,
                         "Hand the conversation to a human marketer. Use for price negotiation (a bid on a BID listing is not one: use place_bid), discounts, payment plans, contracts, "
                                 + "legal or financing questions, complaints, anything you cannot answer from the tools, "

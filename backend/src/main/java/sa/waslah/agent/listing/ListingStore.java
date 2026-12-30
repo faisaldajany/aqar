@@ -99,10 +99,16 @@ public class ListingStore {
                    and (cast(:excluded as text) is null or not exists (
                         select 1 from unnest(string_to_array(cast(:excluded as text), '|')) d
                         where ar_norm(l.district) like '%' || ar_norm(d) || '%'))
-                   and (cast(:minarea as numeric) is null or l.area_sqm >= :minarea)
-                   and (cast(:maxp as numeric) is null or l.price <= :maxp)
-                   and (cast(:minp as numeric) is null or l.price >= :minp)
-                   and (cast(:rooms as int) is null or coalesce(l.rooms, 0) >= :rooms)
+                   -- A building is held to what is asked by its free units, one of which must be all of it.
+                   and exists (
+                        select 1 from (
+                            select l.area_sqm, l.price, l.rooms where not exists (select 1 from listing_units u where u.listing_id = l.id)
+                            union all
+                            select u.area_sqm, u.price, u.rooms from listing_units u where u.listing_id = l.id and u.status = 'FREE') h
+                        where (cast(:minarea as numeric) is null or h.area_sqm >= :minarea)
+                          and (cast(:maxp as numeric) is null or h.price <= :maxp)
+                          and (cast(:minp as numeric) is null or h.price >= :minp)
+                          and (cast(:rooms as int) is null or coalesce(h.rooms, 0) >= :rooms))
                  order by l.price
                  limit :lim""")
                 .param("purpose", blankToNull(q.purpose()))

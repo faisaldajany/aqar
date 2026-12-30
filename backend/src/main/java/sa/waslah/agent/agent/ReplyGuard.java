@@ -62,7 +62,7 @@ public final class ReplyGuard {
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */
     private static final Pattern LEAKED_TOOL_SYNTAX = Pattern.compile(
-            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|save_property_offer|place_bid|estimate_installment|license_found|price_type|handoff_to_marketer",
+            "</?tools?>|</?call|default_api|functionCall|tool_code|search_listings|save_lead|get_viewing_slots|book_viewing|cancel_viewing|send_listing_card|save_property_offer|place_bid|estimate_installment|license_found|share_shortlist|report_maintenance|free_units|price_type|handoff_to_marketer",
             Pattern.CASE_INSENSITIVE);
     /** The model's own notes about the conversation ("المستخدم طلب… الرد:") must never reach a customer. */
     private static final Pattern LEAKED_REASONING = Pattern.compile(

@@ -97,7 +97,7 @@ class AgentEval {
             ran++;
             String category = (String) sc.get("category");
             Map<String, Object> expect = (Map<String, Object>) sc.getOrDefault("expect", Map.of());
-            FixtureTools tools = new FixtureTools(fixture, Boolean.TRUE.equals(sc.get("installments")));
+            FixtureTools tools = new FixtureTools(fixture, Boolean.TRUE.equals(sc.get("installments")), (String) sc.get("tenant"));
             List<Llm.Turn> history = new ArrayList<>();
             Set<String> prior = new HashSet<>();
             List<String> replies = new ArrayList<>();
@@ -115,7 +115,7 @@ class AgentEval {
             }
             for (String customer : said) {
                 history.add(new Llm.UserText(customer));
-                AgentBrain.Outcome out = brain.respond(tools.installments ? system + AgentPrompt.INSTALLMENTS : system, history, tools, prior);
+                AgentBrain.Outcome out = brain.respond(system + (tools.installments ? AgentPrompt.INSTALLMENTS : "") + AgentPrompt.tenant(tools.tenant == null ? List.of() : List.of(tools.tenant)), history, tools, prior);
                 history.add(new Llm.ModelText(out.reply()));
                 prior.addAll(ReplyGuard.licensesIn(out.reply()));
                 replies.add(out.reply());
@@ -241,14 +241,15 @@ class AgentEval {
     // ---- fixture -------------------------------------------------------------------------------
 
     record Listing(String id, String title, String district, String type, String purpose, BigDecimal price,
-                   BigDecimal area, int rooms, String license, LocalDate expiry, boolean vacant, String priceType) {
+                   BigDecimal area, int rooms, String license, LocalDate expiry, boolean vacant, String priceType, List<Map<String, Object>> units) {
+        @SuppressWarnings("unchecked")
         static Listing of(Map<String, Object> m) {
             return new Listing((String) m.get("id"), (String) m.get("title"), (String) m.get("district"),
                     PropertyTypes.canonical((String) m.get("type")), (String) m.get("purpose"),
                     new BigDecimal(String.valueOf(m.get("price"))), new BigDecimal(String.valueOf(m.get("area"))),
                     ((Number) m.get("rooms")).intValue(), String.valueOf(m.get("license")),
                     LocalDate.parse(String.valueOf(m.get("expiry"))), Boolean.TRUE.equals(m.get("vacant")),
-                    String.valueOf(m.getOrDefault("price_type", "FIXED")));
+                    String.valueOf(m.getOrDefault("price_type", "FIXED")), (List<Map<String, Object>>) m.getOrDefault("units", List.of()));
         }
     }
 
@@ -265,14 +266,21 @@ class AgentEval {
 
         final boolean installments;
 
-        FixtureTools(List<Listing> listings, boolean installments) {
+        /** The home they rent, or null. */
+        final String tenant;
+
+        FixtureTools(List<Listing> listings, boolean installments, String tenant) {
             this.installments = installments;
+            this.tenant = tenant;
             this.listings = listings;
         }
 
         @Override
         public Set<String> off() {
-            return installments ? Set.of() : Set.of(INSTALLMENT);
+            Set<String> off = new HashSet<>();
+            if (!installments) off.add(INSTALLMENT);
+            if (tenant == null) off.add(MAINTENANCE);
+            return off;
         }
 
         /** Type, or for a multi-word type ("فيلا دوبلكس") type plus title, as in ListingStore.search. */
@@ -314,7 +322,9 @@ class AgentEval {
                     ArrayNode arr = out.putArray("listings");
                     for (Listing l : hits) {
                         licenses.add(l.license());
-                        arr.addObject().put("id", l.id()).put("title", l.title()).put("district", l.district())
+                        ObjectNode shown = arr.addObject();
+                        if (!l.units().isEmpty()) shown.put("free_units", l.units().size()).set("units", JSON.valueToTree(l.units()));
+                        shown.put("id", l.id()).put("title", l.title()).put("district", l.district())
                                 .put("property_type", l.type()).put("purpose", l.purpose()).put("price_sar", l.price()).put("price_type", l.priceType())
                                 .put("area_sqm", l.area()).put("rooms", l.rooms()).put("ad_license", l.license())
                                 .put("license_expiry", l.expiry().toString()).put("occupied", !l.vacant())
@@ -383,6 +393,12 @@ class AgentEval {
                     if (l == null || !"SALE".equals(l.purpose())) return JSON.createObjectNode().put("error", "listing not for sale");
                     int years = a.path("years").asInt(0);
                     return Installments.forAgent(JSON, Installments.estimate(l.price(), new Installments.Terms(new BigDecimal("5"), 25, 10), num(a, "down_payment"), years > 0 ? years : null));
+                }
+                case SHORTLIST -> {
+                    return JSON.createObjectNode().put("url", "https://app.hidaaco.com/l/k7m2p9qxw4hd").put("note", "أرسل له الرابط كما هو في سطر لوحده، وقل إن أهله يفتحونه ويختارون اللي يعجبهم.");
+                }
+                case MAINTENANCE -> {
+                    return JSON.createObjectNode().put("recorded", true).put("note", "قل له إن البلاغ وصل المكتب وبيوصله التحديث هنا. لا تعده بموعد ولا تقل من يتحمل التكلفة. وإذا عنده صورة فليرسلها.");
                 }
                 case HANDOFF -> {
                     handedOff = true;

@@ -52,9 +52,11 @@ public class Rentals {
     private final Subscription subscription;
     private final OfficeAlerts alerts;
     private final PlanLimits plans;
+    private final RentPayments payments;
 
     public Rentals(Offices offices, JdbcClient jdbc, WhatsAppSender sender, WaTemplates templates, Subscription subscription, OfficeAlerts alerts,
-            PlanLimits plans) {
+            PlanLimits plans, RentPayments payments) {
+        this.payments = payments;
         this.offices = offices;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -69,7 +71,10 @@ public class Rentals {
     public void hourly() {
         int hour = Riyadh.now().getHour();
         if (hour < 10 || hour >= 20) return;
-        offices.each("Rent reminders", office -> remind(Riyadh.today()));
+        offices.each("Rent reminders", office -> {
+            remind(Riyadh.today());
+            if (subscription.state().serving(Instant.now())) payments.remind(Riyadh.today());
+        });
     }
 
     /** Runs as the office. Returns how many messages went out. */
@@ -128,7 +133,7 @@ public class Rentals {
         out.put("templateStatus", templates.status(WaTemplates.Kind.RENEWAL));
         out.put("rentals", jdbc.sql("""
                         select id, title, tenant_name, tenant_phone, owner_name, owner_phone, ends_on, annual_rent, remind_days,
-                               tenant_reminded_at, owner_reminded_at, last_error, ended_at is not null, tenant_answer, next_listing_id is not null
+                               tenant_reminded_at, owner_reminded_at, last_error, ended_at is not null, tenant_answer, next_listing_id is not null, payments_per_year
                         from rentals where ended_at is null or ended_at > now() - interval '30 days'
                         order by (ended_at is not null), ends_on limit 1000""")
                 .query((rs, n) -> {
@@ -148,6 +153,7 @@ public class Rentals {
                     m.put("ended", rs.getBoolean(13));
                     m.put("tenantAnswer", rs.getString(14));
                     m.put("advertised", rs.getBoolean(15));
+                    m.put("paymentsPerYear", rs.getObject(16, Integer.class));
                     return m;
                 }).list());
         return out;
@@ -180,6 +186,7 @@ public class Rentals {
                 .param("tp", i.tenantPhone()).param("ends", Date.valueOf(i.endsOn())).param("op", Words.orNull(i.ownerPhone())).param("title", i.title().trim())
                 .param("tn", i.tenantName().trim()).param("on", Words.orNull(i.ownerName())).param("rent", i.annualRent()).param("days", days(i)).param("id", id).update();
         if (n == 0) throw none();
+        payments.reschedule(id, Riyadh.today());
         return list();
     }
 
@@ -192,6 +199,7 @@ public class Rentals {
                         update rentals set ends_on = ?, tenant_reminded_at = null, owner_reminded_at = null, last_error = null,
                                tenant_answer = null, tenant_answered_at = null, next_listing_id = null where id = ?""")
                 .params(Date.valueOf(to), id).update();
+        payments.extend(id, Riyadh.today());
         return list();
     }
 

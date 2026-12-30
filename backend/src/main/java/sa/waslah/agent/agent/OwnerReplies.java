@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.listing.OwnerBids;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.report.Mediation;
 import sa.waslah.agent.report.OwnerReports;
 
 /** A property owner answering a bid or their weekly report is not a customer: the bid is settled, and the rest goes to the office. */
@@ -15,14 +16,16 @@ class OwnerReplies implements BeforeTheAgent {
 
     private final OwnerReports ownerReports;
     private final OwnerBids bids;
+    private final Mediation mediation;
     private final Handoffs handoffs;
     private final OfficeAlerts alerts;
     private final AgentVoice voice;
     private final AgentRuns runs;
 
-    OwnerReplies(OwnerReports ownerReports, OwnerBids bids, Handoffs handoffs, OfficeAlerts alerts, AgentVoice voice, AgentRuns runs) {
+    OwnerReplies(OwnerReports ownerReports, OwnerBids bids, Mediation mediation, Handoffs handoffs, OfficeAlerts alerts, AgentVoice voice, AgentRuns runs) {
         this.ownerReports = ownerReports;
         this.bids = bids;
+        this.mediation = mediation;
         this.handoffs = handoffs;
         this.alerts = alerts;
         this.voice = voice;
@@ -31,7 +34,7 @@ class OwnerReplies implements BeforeTheAgent {
 
     @Override
     public boolean settles(Incoming in) {
-        if (!IncomingText.Text.asksToStop(in.message().body()) && aboutABid(in)) return true;
+        if (!IncomingText.Text.asksToStop(in.message().body()) && (aboutABid(in) || aboutTheContract(in))) return true;
         Optional<String> property = ownerReports.answeredBy(in.chat.waId());
         if (property.isEmpty()) return false;
         if (IncomingText.Text.asksToStop(in.message().body())) {
@@ -51,6 +54,15 @@ class OwnerReplies implements BeforeTheAgent {
         if (s == null) return false;
         voice.say(in.conversation(), s.reply());
         if (s.toOffice() != null) handoffs.toOffice(in, s.toOffice() + in.said());
+        runs.record(in, Outcome.OWNER_REPLY);
+        return true;
+    }
+
+    private boolean aboutTheContract(Incoming in) {
+        Mediation.Settled s = mediation.settle(in.chat.waId(), in.message().body()).orElse(null);
+        if (s == null) return false;
+        voice.say(in.conversation(), s.reply());
+        handoffs.toOffice(in, s.toOffice());
         runs.record(in, Outcome.OWNER_REPLY);
         return true;
     }

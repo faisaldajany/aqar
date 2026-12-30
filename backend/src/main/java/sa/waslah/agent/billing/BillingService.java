@@ -121,12 +121,27 @@ public class BillingService {
         return invoices.find(inv.id()).orElseThrow();
     }
 
+    /** Invoices paid without us hearing of it (a lost notification, a closed tab): asked about again before anything is stopped. */
+    void confirmUnheard() {
+        for (UUID id : invoices.unpaidWithPage()) {
+            try {
+                confirm(id);
+            } catch (RuntimeException e) {
+                log.warn("Invoice {} not checked with its provider: {}", id, e.getMessage());
+            }
+        }
+    }
+
     /** Called after the customer returns from the payment page, or from the provider's notification. */
     public Invoice confirm(UUID invoiceId) {
         Invoice inv = invoices.require(invoiceId);
         if (inv.paid() || inv.providerRef() == null) return inv;
         if (!gateways.isPaid(inv.provider(), inv.providerRef())) return inv;
-        boolean changed = markPaid(inv);
+        // Paid and started together or not at all, one payment at a time: two at once would each add to the same old end date.
+        boolean changed = Boolean.TRUE.equals(tx.execute(status -> {
+            promos.lockOffice();
+            return markPaid(inv);
+        }));
         if (changed) mail.paid(invoices.find(invoiceId).orElseThrow());
         if (changed && inv.kind() == Invoice.Kind.OVERAGE) subscription.settled();
         return invoices.find(invoiceId).orElseThrow();

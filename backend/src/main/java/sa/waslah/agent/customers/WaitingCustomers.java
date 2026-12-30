@@ -39,7 +39,7 @@ class WaitingCustomers {
         return new Matching.Waiting(jdbc.sql(CANDIDATES + """
                           and l.stage not in ('WON', 'LOST')
                           and coalesce(c.last_message_at, c.created_at) > now() - interval '180 days'
-                        limit 5000""")
+                        order by coalesce(c.last_message_at, c.created_at) desc limit 5000""")
                 .param("sandbox", ConversationStore.SANDBOX).query(WaitingCustomers::candidate).list());
     }
 

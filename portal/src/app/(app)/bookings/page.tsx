@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { usePoll } from "@/lib/usePoll";
 import { useOwner } from "../session";
 import { latinDigits, ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 import { ViewingAnswer } from "@/components/ViewingAnswer";
@@ -30,11 +31,8 @@ export default function BookingsPage() {
       setError("تعذر تحميل المواعيد");
     }
   }, []);
-  useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 30000);
-    return () => clearInterval(t);
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  usePoll(load, 30000);
 
   const pending = list.filter((b) => b.status === "PENDING_APPROVAL");
   const byDay = new Map<string, Booking[]>();

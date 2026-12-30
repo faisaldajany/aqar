@@ -90,7 +90,12 @@ class WorkspaceTest extends IntegrationTest {
         TenantContext.run(office, () -> jdbc.sql("""
                 insert into leads (conversation_id, office_id, customer_name) values (?, ?, 'أم خالد')""")
                 .params(conversation, office).update());
+        TenantContext.run(office, () -> jdbc.sql("insert into office_alerts (office_id, kind, subject_id, message, dedupe_key) values (?, 'VIEWING_CANCELLED', ?, 'ألغى معاينة', 'x-erase')")
+                .params(office, conversation).update());
+        String number = TenantContext.call(office, () -> jdbc.sql("select k.wa_id from contacts k join conversations c on c.contact_id = k.id where c.id = ?").param(conversation).query(String.class).single());
         TenantContext.run(office, () -> privacy.erase(conversation));
+        assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from office_alerts where subject_id = ?").param(conversation).query(Integer.class).single())).isZero();
+        assertThat(jdbc.sql("select count(*) from webhook_events where office_id = ? and position(? in payload::text) > 0").params(office, number).query(Integer.class).single()).isZero();
         assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from messages").query(Integer.class).single())).isZero();
         assertThat(TenantContext.call(office, () -> jdbc.sql("select count(*) from leads").query(Integer.class).single())).isZero();
         String wa = TenantContext.call(office, () -> jdbc.sql("select wa_id from contacts").query(String.class).single());

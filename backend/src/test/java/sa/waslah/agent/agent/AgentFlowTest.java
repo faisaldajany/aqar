@@ -20,6 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.Riyadh;
+import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.customers.Sandbox;
 import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
@@ -118,6 +119,37 @@ class AgentFlowTest extends IntegrationTest {
         assertThat(seen).hasSize(3);
         assertThat(seen.get(1).toString()).contains("كم ميزانيتك؟");
         assertThat(seen.get(2)).isEqualTo(new Llm.UserText("وبحدود مليونين"));
+    }
+
+    @Autowired MissedMessages missed;
+    @Autowired ConversationStore chats;
+
+    @Test
+    void aMessageLeftByARestartIsAnsweredOnce() throws Exception {
+        ((ScriptedLlmClient) llm).thenText("هلا بك").thenText("وصلتني رسالتك، كم ميزانيتك؟");
+        inbound("wamid.miss1", "السلام عليكم");
+        await(() -> lastSentText());
+        assertThat(TenantContext.call(office, () -> missed.pickUp(office))).as("answered already").isZero();
+        // Stored, and then the server stopped.
+        UUID chat = TenantContext.call(office, () -> jdbc.sql("select id from conversations").query(UUID.class).single());
+        TenantContext.run(office, () -> {
+            jdbc.sql("update messages set created_at = created_at - interval '20 minutes'").update();
+            jdbc.sql("update agent_runs set created_at = created_at - interval '20 minutes'").update();
+            chats.insertMessage(office, chat, "wamid.miss2", ConversationStore.Sender.CUSTOMER, "text", "أبي فيلا", null, "received", Instant.now().minusSeconds(300));
+        });
+        assertThat(TenantContext.call(office, () -> missed.pickUp(office))).isEqualTo(1);
+        await(() -> "وصلتني رسالتك، كم ميزانيتك؟".equals(lastSentText()) ? "yes" : null);
+        await(() -> TenantContext.call(office, () -> jdbc.sql("select count(*) from agent_runs").query(Integer.class).single()).equals(2) ? "yes" : null);
+        assertThat(TenantContext.call(office, () -> missed.pickUp(office))).isZero();
+    }
+
+    @Test
+    void aReplyThatCouldNotBeSentReachesTheOffice() throws Exception {
+        ((ScriptedLlmClient) llm).thenText("هلا بك");
+        ((MockWhatsAppClient) whatsapp).refuse(customer);
+        inbound("wamid.ref1", "السلام عليكم");
+        assertThat(await(() -> TenantContext.call(office, () -> jdbc.sql("select message from office_alerts where kind = 'REPLY_FAILED'").query(String.class).optional().orElse(null))))
+                .contains("رد عليه");
     }
 
     @Test

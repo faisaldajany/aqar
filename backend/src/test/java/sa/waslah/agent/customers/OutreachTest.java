@@ -21,7 +21,9 @@ import sa.waslah.agent.listing.ListingInput;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
+import sa.waslah.agent.whatsapp.MockWhatsAppClient;
 import sa.waslah.agent.whatsapp.WebhookProcessor;
+import sa.waslah.agent.whatsapp.WhatsAppClient;
 
 /** A new listing told to the customers it fits, «إيقاف» respected, and check-ins with quiet serious customers. */
 class OutreachTest extends IntegrationTest {
@@ -33,6 +35,7 @@ class OutreachTest extends IntegrationTest {
     @Autowired NewListings newListings;
     @Autowired PriceDrops priceDrops;
     @Autowired CheckIns checkIns;
+    @Autowired WhatsAppClient whatsapp;
     @Autowired OutreachSettings settings;
     @Autowired JdbcClient jdbc;
 
@@ -157,6 +160,20 @@ class OutreachTest extends IntegrationTest {
                 .query(Boolean.class).single())).isTrue();
         // Once per quiet spell.
         assertThat(as(() -> checkIns.sendDue())).isZero();
+    }
+
+    @Test
+    void oneNumberWhatsAppRefusesDoesNotHoldBackTheRest() throws Exception {
+        UUID gone = customer("966550000311", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", "خلال شهر");
+        UUID there = customer("966550000312", "SALE", "فيلا", "الملقا", 2_500_000, "CASH", "خلال شهر");
+        quietFor(gone, 4);
+        quietFor(there, 5); // the refused one comes first
+        approve("CHECKIN");
+        as(() -> settings.setFollowUpDays(3));
+        ((MockWhatsAppClient) whatsapp).refuse("966550000311");
+        assertThat(as(() -> checkIns.sendDue())).isEqualTo(1);
+        assertThat(as(() -> jdbc.sql("select count(*) from conversations where checked_in_at is not null").query(Integer.class).single()))
+                .as("not tried again every hour").isEqualTo(2);
     }
 
     @Test

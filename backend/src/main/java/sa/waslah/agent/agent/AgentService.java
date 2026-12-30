@@ -76,7 +76,11 @@ public class AgentService {
         } catch (RuntimeException ex) {
             log.error("Agent failed for conversation {}", e.conversationId(), ex);
             try {
-                TenantContext.run(e.officeId(), () -> runs.failed(e, ex));
+                TenantContext.run(e.officeId(), () -> {
+                    runs.failed(e, ex);
+                    alerts.raise(e.officeId(), "REPLY_FAILED", e.conversationId(), "عميل كتب لكم وما قدر حداء يرد عليه بسبب خلل. افتح المحادثة ورد عليه",
+                            "reply-failed-" + e.conversationId() + "-" + Riyadh.today());
+                });
             } catch (RuntimeException ignored) {
                 // nothing more to do
             }

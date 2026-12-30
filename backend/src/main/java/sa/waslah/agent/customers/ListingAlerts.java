@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppSender;
 
 /** Telling customers about a listing, and the record of who was told what. Runs as the office. */
@@ -43,6 +44,11 @@ public class ListingAlerts {
                             error = excluded.error, created_at = now()""")
                 .params(TenantContext.require(), listing, conversation, kind.name(), s.ok() ? "SENT" : "FAILED", s.via(), s.error()).update();
         return new Result(conversation, s.ok(), s.via(), s.error());
+    }
+
+    /** Whether anyone can be told at all: the office has a number and Meta approved the template. */
+    boolean ready(Kind kind) {
+        return sender.ready(kind == Kind.NEW ? WaTemplates.Kind.NEW_LISTING : WaTemplates.Kind.PRICE_DROP);
     }
 
     /** How many more Hidaa may send by itself today, over all listings. */

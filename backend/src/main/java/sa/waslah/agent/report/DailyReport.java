@@ -48,9 +48,9 @@ public class DailyReport {
         });
     }
 
-    /** Must run under the office's tenant. */
-    boolean due(int hour, LocalDate date) {
-        Boolean wanted = jdbc.sql("select report_enabled and report_hour = ? and suspended_at is null from offices").param(hour)
+    /** At its hour, or up to two hours later when that run did not happen. Must run under the office's tenant. */
+    public boolean due(int hour, LocalDate date) {
+        Boolean wanted = jdbc.sql("select report_enabled and report_hour between ? and ? and suspended_at is null from offices").params(hour - 2, hour)
                 .query(Boolean.class).single();
         if (!Boolean.TRUE.equals(wanted)) return false;
         return !jdbc.sql("select exists(select 1 from daily_reports where report_date = ?)")

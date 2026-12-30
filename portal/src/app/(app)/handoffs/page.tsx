@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
+import { usePoll } from "@/lib/usePoll";
 import { api, timeAr, type Handoff } from "@/lib/api";
 import { Few } from "@/components/Few";
 
@@ -13,12 +14,10 @@ export default function HandoffsPage() {
   const [list, setList] = useState<Handoff[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then(setList).catch(() => setError("تعذر التحميل")), [tab]);
-  useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 20000);
-    return () => clearInterval(t);
-  }, [load]);
+  const shown = useRef(tab); // an answer for a tab no longer open came too late
+  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then((l) => { if (shown.current === tab) setList(l); }).catch(() => setError("تعذر التحميل")), [tab]);
+  useEffect(() => { shown.current = tab; void load(); }, [load, tab]);
+  usePoll(load, 20000);
 
   async function act(h: Handoff, action: "claim" | "close") {
     await api(`/handoffs/${h.id}/${action}`, { method: "POST" });

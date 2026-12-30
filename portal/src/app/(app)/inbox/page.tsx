@@ -6,6 +6,7 @@ import { MessageBody } from "@/components/MessageBody";
 import { useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
 import { Status } from "@/components/Status";
+import { usePoll } from "@/lib/usePoll";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: "العميل", AGENT: "الوكيل", HUMAN: "المكتب", SYSTEM: "النظام" };
 
@@ -20,9 +21,11 @@ function Inbox() {
   const [list, setList] = useState<Conversation[]>([]);
   const [older, setOlder] = useState<Conversation | null>(null); // opened from a link, not among the latest
   const [active, setActive] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[] | null>(null); // null while a chat is opening
   const [error, setError] = useState("");
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const open = useRef<string | null>(null); // the chat on the screen: an answer for another one came too late
   const bottom = useRef<HTMLDivElement>(null);
 
   const loadList = useCallback(async () => {
@@ -34,23 +37,24 @@ function Inbox() {
   }, [params]);
 
   const loadThread = useCallback(async (id: string) => {
-    setMessages(await api<Message[]>(`/conversations/${id}/messages`));
+    const m = await api<Message[]>(`/conversations/${id}/messages`);
+    if (open.current === id) setMessages(m);
   }, []);
 
-  useEffect(() => {
-    void loadList().catch(() => setError("تعذر تحميل المحادثات"));
-    const t = setInterval(() => void loadList().catch(() => undefined), 5000);
-    return () => clearInterval(t);
-  }, [loadList]);
+  useEffect(() => { void loadList().catch(() => setError("تعذر تحميل المحادثات")); }, [loadList]);
+  usePoll(() => loadList().catch(() => undefined), 5000);
 
+  // Another chat: nothing of the last one stays, above all not a reply half written to someone else.
   useEffect(() => {
-    if (!active) return;
-    void loadThread(active);
-    const t = setInterval(() => void loadThread(active).catch(() => undefined), 4000);
-    return () => clearInterval(t);
+    open.current = active;
+    setMessages(null);
+    setText("");
+    setError("");
+    if (active) void loadThread(active).catch(() => setError("تعذر تحميل المحادثة"));
   }, [active, loadThread]);
+  usePoll(() => (active ? loadThread(active).catch(() => undefined) : undefined), 4000);
 
-  useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length]);
+  useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages?.length]);
 
   const conv = list.find((c) => c.id === active) ?? (older?.id === active ? older : undefined);
   const needle = q.trim();
@@ -66,14 +70,17 @@ function Inbox() {
 
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!conv || !text.trim()) return;
+    if (!conv || !text.trim() || sending) return;
     setError("");
+    setSending(true);
     try {
       await api(`/conversations/${conv.id}/messages`, { method: "POST", json: { text } });
-      setText("");
+      if (open.current === conv.id) setText("");
       await Promise.all([loadThread(conv.id), loadList()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تعذر الإرسال");
+    } finally {
+      setSending(false);
     }
   }
 
@@ -110,8 +117,8 @@ function Inbox() {
                 <button className="btn" onClick={toggleAgent}>{conv.agentActive ? "تول المحادثة" : "أعدها للوكيل"}</button>
               </div>
               <div className="msgs">
-                {messages.length === 0 && <p className="small muted">لا رسائل مع هذا العميل</p>}
-                {messages.map((m) => (
+                {messages?.length === 0 && <p className="small muted">لا رسائل مع هذا العميل</p>}
+                {messages?.map((m) => (
                   <div key={m.id} className={`msg m-${m.sender}`}>
                     <span className="who">{WHO[m.sender]}</span>
                     <MessageBody m={m} />
@@ -124,14 +131,14 @@ function Inbox() {
                 <input type="text" aria-label="اكتب ردا" value={text} onChange={(e) => setText(e.target.value)}
                   placeholder={windowOpen(conv.lastInboundAt) ? "اكتب ردا باسم المكتب" : "انتهت نافذة 24 ساعة: لا يسمح إلا بقالب معتمد"}
                   disabled={!windowOpen(conv.lastInboundAt)} />
-                <button className="btn primary" disabled={!windowOpen(conv.lastInboundAt) || !text.trim()}>إرسال</button>
+                <button className="btn primary" disabled={!windowOpen(conv.lastInboundAt) || !text.trim() || sending}>إرسال</button>
               </form>
             </>
           ) : (
             <p className="muted" style={{ padding: 16 }}>اختر محادثة</p>
           )}
         </div>
-        {conv && <LeadPanel id={conv.id} onChanged={loadList} />}
+        {conv && <LeadPanel key={conv.id} id={conv.id} onChanged={loadList} />}
       </div>
     </>
   );
@@ -144,11 +151,8 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
   const [pick, setPick] = useState("");
   const [erase, setErase] = useState(false);
   const load = useCallback(() => api<ConversationDetails>(`/conversations/${id}/details`).then(setD).catch(() => undefined), [id]);
-  useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 10000);
-    return () => clearInterval(t);
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
+  usePoll(load, 10000);
   useEffect(() => { if (owner) api<Marketer[]>("/marketers").then((m) => setMarketers(m.filter((x) => x.active))).catch(() => undefined); }, [owner]);
 
   async function assign() {

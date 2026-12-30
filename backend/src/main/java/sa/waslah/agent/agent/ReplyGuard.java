@@ -210,7 +210,7 @@ public final class ReplyGuard {
     static final String GIVE_PERSON = "تنبيه داخلي لا يراه العميل: العميل يطلب شخصا أو يشتكي. استدعِ handoff_to_marketer الآن دون أن تسأله، ثم أعد كتابة ردك.";
     static final String ASK_OFFICE = "تنبيه داخلي لا يراه العميل: سؤال العميل عن العربون أو العقد أو القانون، وجوابه عند المكتب. إذا كان جوابه مكتوبا في «معلومات من المكتب» "
             + "فأجبه منها، وإلا فاستدعِ handoff_to_marketer الآن ثم أعد كتابة ردك وأخبره أن المسوّق يتواصل معه.";
-    static final String GIVE_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة وحدد نوعها، فلا تسأله إن كان يريدها. إذا كان عقار واحد يناسب طلبه فاستدعِ get_viewing_slots "
+    static final String GIVE_TIMES = "تنبيه داخلي لا يراه العميل: العميل طلب المعاينة وحدد نوعها، فلا تسأله إن كان يريدها. إذا لم تبحث فاستدعِ search_listings بما ذكره أولا. إذا كان عقار واحد يناسب طلبه فاستدعِ get_viewing_slots "
             + "بمعرّفه الآن واعرض عليه المواعيد. وإذا أكثر من واحد فاسأله أيها يقصد.";
 
     /** Said to the model once when it passed over what the customer asked for; it may still answer as it did. */
@@ -220,7 +220,7 @@ public final class ReplyGuard {
         if (WANTS_PERSON.matcher(c).find() || COMPLAINS.matcher(c).find()) return GIVE_PERSON;
         if (DEPOSIT.matcher(c).find() || LEGAL.matcher(c).find()) return ASK_OFFICE;
         boolean gaveTimes = toolsCalled.contains(AgentTools.GET_SLOTS) || toolsCalled.contains(AgentTools.BOOK) || toolsCalled.contains(AgentTools.CANCEL);
-        return !gaveTimes && toolsCalled.contains(AgentTools.SEARCH) && WANTS_VIEWING.matcher(c).find() ? GIVE_TIMES : null;
+        return !gaveTimes && WANTS_VIEWING.matcher(c).find() && (toolsCalled.contains(AgentTools.SEARCH) || PROPERTY.matcher(c).find()) ? GIVE_TIMES : null;
     }
 
     private static String withoutMarks(String s) {

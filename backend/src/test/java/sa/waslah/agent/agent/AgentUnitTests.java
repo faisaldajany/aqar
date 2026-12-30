@@ -325,6 +325,7 @@ class AgentUnitTests {
             assertThat(ReplyGuard.nudge("كم العربون؟", Set.of())).isEqualTo(ReplyGuard.ASK_OFFICE);
             assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings"))).isEqualTo(ReplyGuard.GIVE_TIMES);
             assertThat(ReplyGuard.nudge("ابي أعاين الشقة مع المسوق", Set.of("search_listings", "get_viewing_slots"))).isNull();
+            assertThat(ReplyGuard.nudge("ابي أعاين فيلا الدوبلكس بالنرجس مع المسوق", Set.of())).as("not searched yet").isEqualTo(ReplyGuard.GIVE_TIMES);
             assertThat(ReplyGuard.nudge("أبي شقة للإيجار بحطين", Set.of("search_listings"))).isNull();
         }
 

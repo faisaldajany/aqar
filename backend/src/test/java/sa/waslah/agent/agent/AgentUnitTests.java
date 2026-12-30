@@ -154,6 +154,7 @@ class AgentUnitTests {
         @Test
         void correctsHandoffPromisesButNotOffers() {
             assertThat(ReplyGuard.correction("أبشر، بيعطيك المسؤول خبر ويراجع معك طلبك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
+            assertThat(ReplyGuard.correction("بالنسبة للعقد بيححولك المسوّق المختص. دقيقة ويخدمك", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("سأقوم بتحويلك فوراً للمسوّق.", Set.of(), false)).isEqualTo(ReplyGuard.MUST_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), false)).isEqualTo(ReplyGuard.OFFER_HANDOFF);
             assertThat(ReplyGuard.correction("تبي أحولك للمسوّق؟", Set.of(), true)).isNull();

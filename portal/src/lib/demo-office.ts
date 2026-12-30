@@ -1,7 +1,7 @@
 import front from "@/assets/demo-front.jpg";
 import gate from "@/assets/demo-gate.jpg";
 import street from "@/assets/demo-street.jpg";
-import villa from "@/assets/villa.jpg";
+import { PICTURES, type PropertyType } from "@/lib/property-pictures";
 import {
   ApiError, latinDigits, saudiMobile, type Alert, type Bid, type Billing, type Booking, type BookingSettings, type Conversation, type Handoff,
   type Insights, type Listing, type ListingForm, type WaNumber, type Analytics, type Funnel, type Marketer, type MarketerLogin, type ListingOwner, type FollowUpState, type Offer, type Rental, type RentalPage, type MissedCallState, type CommissionMonth, type Feature, type Me, type Message, type OfficeSettings, type Plan,
@@ -266,7 +266,8 @@ const office = () => (D ??= build());
 export function resetDemo() { D = null; resetGrowth(); }
 
 function photosOf(l: Listing): { id: string; url: string }[] {
-  const pictures = l.propertyType === "فيلا" ? [villa, front, gate, street] : [front, street, gate];
+  // An apartment is shown from inside, then from the street; a plot of land has nothing else to show.
+  const own = PICTURES[l.propertyType as PropertyType] ?? front, pictures = l.propertyType === "أرض" ? [own] : [own, front, gate, street];
   return pictures.slice(0, l.uploadedPhotos).map((p, i) => ({ id: `${l.id}-${i}`, url: p.src }));
 }
 

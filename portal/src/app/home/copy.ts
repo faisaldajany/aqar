@@ -1,4 +1,8 @@
 /** Everything the home page says, in Arabic and English. */
+import type { PropertyType } from "@/lib/property-pictures";
+
+/** What one type of property shows in the chat: the customer's question, and the property in the answer. */
+export type Sample = { name: string; ask: string; what: string; price: string };
 export type Listing = { kind: string; title: string; asked: string; district: string; min: number; max: number; step: number; price: number };
 export type Seeker = { name: string; listing: number; budget: number; days: number };
 
@@ -37,7 +41,19 @@ const ar = {
     title: "يلقى طلبه ويحجز، في نفس المحادثة",
     steps: ["يبحث في عقاراتك أنت", "يرسل الصور والموقع والسعر", "يحجز المعاينة ويغيرها"],
     office: "مكتب الأفق العقاري", by: "يرد عن المكتب: حداء، 11:42 مساء",
-    ask: "السلام عليكم، عندكم فيلا بالنرجس حدود 2 مليون؟", villa: ["فيلا في النرجس، 5 غرف، 375 م²", "1,950,000 ريال"],
+    pick: "نوع العقار",
+    types: {
+      "فيلا": { name: "فيلا", ask: "السلام عليكم، عندكم فيلا بالنرجس حدود 2 مليون؟", what: "فيلا في النرجس، 5 غرف، 375 م²", price: "1,950,000 ريال" },
+      "شقة": { name: "شقة", ask: "أبي شقة إيجار بالياسمين حدود 65 ألف", what: "شقة في الياسمين، 3 غرف، 150 م²", price: "60,000 ريال بالسنة" },
+      "دور": { name: "دور", ask: "عندكم دور أرضي بحطين؟", what: "دور أرضي في حطين، 4 غرف، 260 م²", price: "95,000 ريال بالسنة" },
+      "دوبلكس": { name: "دوبلكس", ask: "أدور دوبلكس للشراء بالياسمين", what: "دوبلكس في الياسمين، 5 غرف، 320 م²", price: "2,350,000 ريال" },
+      "أرض": { name: "أرض", ask: "فيه أرض سكنية بالقيروان؟", what: "أرض سكنية في القيروان، شارع 15، 400 م²", price: "1,250,000 ريال" },
+      "عمارة": { name: "عمارة", ask: "أبي عمارة استثمار بالعارض", what: "عمارة سكنية في العارض، 600 م²", price: "6,500,000 ريال" },
+      "محل": { name: "محل", ask: "عندكم محل للإيجار بالصحافة؟", what: "محل في الصحافة على شارع تجاري، 90 م²", price: "110,000 ريال بالسنة" },
+      "مكتب": { name: "مكتب", ask: "أبي مكتب بالعليا حدود 130 ألف", what: "مكتب في العليا، 180 م²", price: "120,000 ريال بالسنة" },
+      "استراحة": { name: "استراحة", ask: "عندكم استراحة للبيع بالعمارية؟", what: "استراحة في العمارية بمسبح، 1,200 م²", price: "1,900,000 ريال" },
+      "مستودع": { name: "مستودع", ask: "أبي مستودع إيجار بالسلي", what: "مستودع في السلي، 800 م²", price: "160,000 ريال بالسنة" },
+    } as Record<PropertyType, Sample>,
     rest: ["أحجز لك معاينة؟ عندنا بكرة 4:30 العصر أو 6:00 المغرب", "4:30 العصر", "تم، موعدك بكرة 4:30 العصر مع خالد"],
   },
   compare: {
@@ -120,7 +136,19 @@ const en: HomeCopy = {
     title: "They find it and book it, in the same chat",
     steps: ["It searches your own listings", "It sends the photos, location and price", "It books the viewing, and moves it"],
     office: "Al Ofoq Real Estate", by: "Hidaa is answering for the office, 11:42 pm",
-    ask: "Hello, do you have a villa in Al Narjis, around 2 million?", villa: ["Villa in Al Narjis, 5 bedrooms, 375 m²", "SAR 1,950,000"],
+    pick: "Property type",
+    types: {
+      "فيلا": { name: "Villa", ask: "Hello, do you have a villa in Al Narjis for around 2 million?", what: "Villa in Al Narjis, 5 bedrooms, 375 m²", price: "SAR 1,950,000" },
+      "شقة": { name: "Apartment", ask: "I need an apartment to rent in Al Yasmin, up to 65,000", what: "Apartment in Al Yasmin, 3 bedrooms, 150 m²", price: "SAR 60,000 a year" },
+      "دور": { name: "Floor", ask: "Do you have a ground floor in Hittin?", what: "Ground floor in Hittin, 4 bedrooms, 260 m²", price: "SAR 95,000 a year" },
+      "دوبلكس": { name: "Duplex", ask: "I want to buy a duplex in Al Yasmin", what: "Duplex in Al Yasmin, 5 bedrooms, 320 m²", price: "SAR 2,350,000" },
+      "أرض": { name: "Land", ask: "Any residential land in Al Qairawan?", what: "Residential land in Al Qairawan, 15 m street, 400 m²", price: "SAR 1,250,000" },
+      "عمارة": { name: "Building", ask: "I want a building to invest in, in Al Arid", what: "Residential building in Al Arid, 600 m²", price: "SAR 6,500,000" },
+      "محل": { name: "Shop", ask: "Do you have a shop to rent in Al Sahafah?", what: "Shop in Al Sahafah on a commercial street, 90 m²", price: "SAR 110,000 a year" },
+      "مكتب": { name: "Office", ask: "I need an office in Al Olaya, around 130,000", what: "Office in Al Olaya, 180 m²", price: "SAR 120,000 a year" },
+      "استراحة": { name: "Rest house", ask: "Do you have a rest house for sale in Al Ammariyah?", what: "Rest house in Al Ammariyah with a pool, 1,200 m²", price: "SAR 1,900,000" },
+      "مستودع": { name: "Warehouse", ask: "I need a warehouse to rent in Al Sulay", what: "Warehouse in Al Sulay, 800 m²", price: "SAR 160,000 a year" },
+    } as Record<PropertyType, Sample>,
     rest: ["Shall I book you a viewing? Tomorrow we have 4:30 pm or 6:00 pm", "4:30 pm", "Done, you're booked for tomorrow at 4:30 pm with Khalid"],
   },
   compare: {

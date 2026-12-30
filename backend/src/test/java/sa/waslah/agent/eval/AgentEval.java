@@ -267,7 +267,7 @@ class AgentEval {
             return listings.stream()
                     .filter(l -> !l.expiry().isBefore(LocalDate.now()))
                     .filter(l -> q.purpose() == null || l.purpose().equals(q.purpose()))
-                    .filter(l -> q.propertyType() == null || typeMatches(l, PropertyTypes.canonical(q.propertyType())))
+                    .filter(l -> PropertyTypes.suiting(q.propertyType()).isEmpty() || PropertyTypes.suiting(q.propertyType()).stream().anyMatch(t -> typeMatches(l, t)))
                     .filter(l -> q.districts().isEmpty() || q.districts().stream().anyMatch(d -> ar(l.district()).contains(ar(d))))
                     .filter(l -> q.excludeDistricts().stream().noneMatch(d -> ar(l.district()).contains(ar(d))))
                     .filter(l -> q.maxPrice() == null || l.price().compareTo(q.maxPrice()) <= 0)

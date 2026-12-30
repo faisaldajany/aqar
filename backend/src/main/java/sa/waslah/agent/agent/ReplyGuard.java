@@ -57,7 +57,7 @@ public final class ReplyGuard {
             "فيل|فلل|فل[ةه]|شق[ةه]|شقق|أرض|ارض|أراضي|اراضي|دور|دوبلكس|عمار|محل|عقار|villa|apartment|land|shop",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern HANDOFF_PROMISE = Pattern.compile(
-            "أحو[ّ]?ل|احو[ّ]?ل|بحو[ّ]?ل|سأحو[ّ]?ل|محو[ّ]?لك|يحو[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
+            "[أا]ح+و[ّ]?ل|بح+و[ّ]?ل|س[أا]ح+و[ّ]?ل|مح+و[ّ]?لك|يح+و[ّ]?لك|سأقوم بتحويل|تحويلك|يتواصل معك|سيتواصل|بيتواصل|بيكلمك|يكلمك|(بـ?|س)?يراجع معك|(بـ?|س)?يتابع معك|(بـ?|س)يرد عليك|يعطيك\\s+(ال)?(مس[ؤو]|زميل|مكتب|أحد|احد)|transfer|connect you",
             Pattern.CASE_INSENSITIVE);
 
     /** The model sometimes writes a tool call as text instead of calling it; that must never reach a customer. */

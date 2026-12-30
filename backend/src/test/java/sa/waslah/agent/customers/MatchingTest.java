@@ -69,6 +69,15 @@ class MatchingTest {
     }
 
     @Test
+    void whatPeopleCallAPropertyFindsIt() {
+        Matching.Waiting waiting = new Matching.Waiting(List.of(customer("SALE", "فلة", "العارض", null, null), customer("SALE", "بيت", "العارض", null, null),
+                customer("SALE", "أراضي", "العارض", null, null)));
+        assertThat(waiting.wanting(listing("SALE", "فيلا", "العارض", 1_000_000, "FIXED")).customers()).extracting(Candidate::type).containsExactlyInAnyOrder("فلة", "بيت");
+        assertThat(waiting.wanting(listing("SALE", "دور", "العارض", 1_000_000, "FIXED")).customers()).extracting(Candidate::type).containsExactly("بيت");
+        assertThat(waiting.wanting(listing("SALE", "أرض", "العارض", 1_000_000, "FIXED")).customers()).extracting(Candidate::type).containsExactly("أراضي");
+    }
+
+    @Test
     void aLowBidRulesNobodyOut() {
         Candidate c = customer("SALE", "أرض", "العارض", BigDecimal.valueOf(2_000_000), BigDecimal.valueOf(2_500_000));
         assertThat(Matching.affords(c, listing("SALE", "أرض", "العارض", 1_000_000, "FIXED"))).isFalse();

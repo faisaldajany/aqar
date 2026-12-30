@@ -91,7 +91,7 @@ public class DailyReport {
         int booked = count("select count(*) from bookings x join conversations c on c.id = x.conversation_id" + ConversationStore.CUSTOMERS + "where x.created_at >= ? and x.created_at < ?", from, to);
         int tomorrow = count("select count(*) from bookings x join conversations c on c.id = x.conversation_id" + ConversationStore.CUSTOMERS + "where x.status in ('CONFIRMED', 'PENDING_APPROVAL') and x.starts_at >= ? and x.starts_at < ?", to, to2);
         int handoffs = count("select count(*) from handoffs x join conversations c on c.id = x.conversation_id" + ConversationStore.CUSTOMERS + "where x.created_at >= ? and x.created_at < ?", from, to);
-        int afterHours = count("select count(*) from messages x join conversations c on c.id = x.conversation_id" + ConversationStore.CUSTOMERS + "where x.direction = 'IN' and x.created_at >= ? and x.created_at < ?" + """
+        int afterHours = count("select count(*) from messages x join conversations c on c.id = x.conversation_id" + ConversationStore.CUSTOMERS + "where x.direction = 'IN' and x.created_at >= ? and x.created_at < ? " + """
                  and (extract(hour from x.created_at at time zone 'Asia/Riyadh') >= 22 or extract(hour from x.created_at at time zone 'Asia/Riyadh') < 8)
                  and exists (select 1 from messages r where r.conversation_id = x.conversation_id and r.sender = 'AGENT'
                              and r.created_at > x.created_at and r.created_at < x.created_at + interval '10 minutes')""", from, to);

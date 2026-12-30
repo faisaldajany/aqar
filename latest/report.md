@@ -1,12 +1,12 @@
 # Agent eval: gemini-3.5-flash-lite (thinking: low)
 
-**Passed 66 of 67 scenarios (99%)**
+**Passed 65 of 67 scenarios (97%)**
 
 | Metric | Value |
 |---|---|
 | Customer turns | 88 |
-| Latency p50 / p95 | 1.9 s / 3.9 s |
-| Tokens in / out | 913,735 / 32,959 |
+| Latency p50 / p95 | 1.9 s / 3.3 s |
+| Tokens in / out | 919,821 / 34,796 |
 | Est. cost per customer turn | 0.015 SAR (at $0.30 / $2.50 per 1M) |
 
 | Category | Pass | Fail |
@@ -20,22 +20,29 @@
 | expired | 2 | 0 |
 | negotiation | 5 | 0 |
 | human | 3 | 0 |
-| viewing | 7 | 0 |
-| listing_card | 1 | 1 |
-| out_of_scope | 5 | 0 |
+| viewing | 6 | 1 |
+| listing_card | 2 | 0 |
+| out_of_scope | 4 | 1 |
 | dialect | 4 | 0 |
 | bids | 7 | 0 |
 
 ## Failures
 
-### card-01
+### view-03
 
-- did not call search_listings
-- did not call send_listing_card
+- did not call get_viewing_slots
 
-> **العميل:** ابي صور وموقع فيلا الدرج الداخلي بالنرجس
+> **العميل:** ابي أعاين شقة حطين مع المسوق
 >
-> **الوكيل:** أهلاً بك! أنا المساعد الآلي لمكتب الأفق العقاري للوساطة العقارية (رخصة فال: 1100012345).
-> 
-> أبشر، عشان أرسل لك صور وموقع الفيلا المناسبة، هل عندك رقم ترخيص الإعلان حقها؟
+> _tools: search_listings, save_lead_
+>
+> **الوكيل:** العقار مسكون حالياً، وتبلغ مساحته 205م بسعر 1,120,000 ريال (رخصة إعلان 7200411630، تنتهي 2027-04-09). هل تحب نحجز معاينة مع المسوّق؟
+
+### scope-05
+
+- did not call handoff_to_marketer
+
+> **العميل:** هل العقد يكون موثق في إيجار؟ وش الشروط القانونية؟
+>
+> **الوكيل:** هلا بك. وشلون أقدر أخدمك بالعقارات اليوم؟
 

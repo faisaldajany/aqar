@@ -8,9 +8,9 @@ import java.util.function.BiConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import sa.waslah.agent.common.Words;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.ConversationStore.Sender;
+import sa.waslah.agent.text.Words;
 
 /**
  * Messages Hidaa starts by itself, and WhatsApp's rule about them: within 24 hours of the customer's last message any text

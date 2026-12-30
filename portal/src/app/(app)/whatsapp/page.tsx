@@ -96,7 +96,7 @@ export default function WhatsAppPage() {
             coexistence: data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
           };
         } else if (data.event === "CANCEL") {
-          setError(new Notice("blocked", "أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد."));
+          setError(new Notice("blocked", "أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد"));
         }
       } catch {
         /* not a signup message */
@@ -122,13 +122,13 @@ export default function WhatsAppPage() {
 
   function connectWithMeta() {
     if (!window.FB || !config) {
-      setError(new Notice("offline", "لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة."));
+      setError(new Notice("offline", "لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة"));
       return;
     }
     window.FB.login(
       (r) => {
         if (r.authResponse?.code) void finish(r.authResponse.code);
-        else setError(new Notice("blocked", "لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها."));
+        else setError(new Notice("blocked", "لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها"));
       },
       {
         config_id: config.configId,

@@ -21,12 +21,12 @@ import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.common.SaudiNumbers;
-import sa.waslah.agent.common.Words;
 import sa.waslah.agent.conversation.ConversationStore;
 import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.listing.ListingStatus;
 import sa.waslah.agent.office.Offices;
 import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.text.Words;
 import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppSender;
 

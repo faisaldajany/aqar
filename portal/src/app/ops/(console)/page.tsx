@@ -23,7 +23,7 @@ export default function OpsOffices() {
   useEffect(() => {
     Promise.all([api<OpsOverview>("/ops/overview"), api<OpsOffice[]>("/ops/offices")])
       .then(([o, list]) => { setOverview(o); setOffices(list); })
-      .catch(() => setError("تعذر تحميل المكاتب."));
+      .catch(() => setError("تعذر تحميل المكاتب"));
   }, []);
 
   const shown = useMemo(() => (offices ?? []).filter((o) => {
@@ -40,7 +40,7 @@ export default function OpsOffices() {
     <>
       <h1>المكاتب</h1>
       {!overview.mailConfigured && (
-        <p className="card small" role="status">البريد غير مضبوط (MAIL_HOST): رسائل الدعم وروابط استعادة كلمة المرور لا ترسل بالبريد بعد.</p>
+        <p className="card small" role="status">البريد غير مضبوط (MAIL_HOST): رسائل الدعم وروابط استعادة كلمة المرور لا ترسل بالبريد بعد</p>
       )}
       <section className="kpis" aria-label="ملخص">
         <div className="kpi"><b>{fmt(overview.offices)}</b><span>مكتب مسجل، {overview.whatsappConnected} ربط واتساب</span></div>
@@ -63,7 +63,7 @@ export default function OpsOffices() {
       <div className="tbl"><table>
         <thead><tr><th>المكتب</th><th>الحالة</th><th>الباقة</th><th>فال</th><th>واتساب</th><th>محادثات الشهر</th><th>آخر دخول</th><th>التسجيل</th></tr></thead>
         <tbody>
-          {shown.length === 0 && <tr><td colSpan={8} className="muted">لا مكاتب مطابقة.</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={8} className="muted">لا مكاتب مطابقة</td></tr>}
           {shown.map((o) => {
             const [label, cls] = SUB_LABELS[o.subscription];
             const [falLabel, falCls] = FAL_LABELS[o.falStatus];

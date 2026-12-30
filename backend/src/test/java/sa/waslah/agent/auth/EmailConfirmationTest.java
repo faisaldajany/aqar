@@ -68,7 +68,7 @@ class EmailConfirmationTest extends IntegrationTest {
         String right = confirmations.issue(other).code();
         String bad = right.equals("999999") ? "888888" : "999999";
         for (int i = 0; i < 5; i++) assertThatThrownBy(() -> confirmations.verifyCode(other, bad)).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> confirmations.verifyCode(other, right)).as("locked after 5 wrong tries").hasMessageContaining("رمزاً جديداً");
+        assertThatThrownBy(() -> confirmations.verifyCode(other, right)).as("locked after 5 wrong tries").hasMessageContaining("رمزا جديدا");
         assertThat(confirmed(other)).isFalse();
         String fresh = confirmations.issue(other).code();
         confirmations.verifyCode(other, fresh);

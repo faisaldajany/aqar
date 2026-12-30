@@ -29,7 +29,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
       setPreview(p);
       setMapping(Object.fromEntries(p.fields.map((f) => [f.field, f.column])));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر قراءة الملف.");
+      setError(e instanceof ApiError ? e.message : "تعذر قراءة الملف");
     } finally {
       setBusy(false);
     }
@@ -42,7 +42,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
     try {
       setPreview(await api<ImportPreview>(`/imports/${preview.batchId}/preview`, { method: "POST", json: { mapping: next } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر تحديث المعاينة.");
+      setError(e instanceof ApiError ? e.message : "تعذر تحديث المعاينة");
     }
   }
 
@@ -53,7 +53,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
     try {
       setResult(await api<ImportCommitted>(`/imports/${preview.batchId}/commit`, { method: "POST", json: { mapping } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الاستيراد.");
+      setError(e instanceof ApiError ? e.message : "تعذر الاستيراد");
     } finally {
       setBusy(false);
     }
@@ -112,7 +112,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
                   </tr>
                 ))}
               </Table>
-          {preview.total > preview.rows.length && <p className="small muted">تعرض أول {preview.rows.length} صفا.</p>}
+          {preview.total > preview.rows.length && <p className="small muted">تعرض أول {preview.rows.length} صفا</p>}
           <div className="row">
             <button className="btn primary" disabled={busy || preview.ready + preview.withWarnings === 0} onClick={commit}>
               استورد {preview.ready + preview.withWarnings} عقارا

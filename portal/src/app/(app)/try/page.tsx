@@ -29,11 +29,11 @@ export default function TryAgentPage() {
     return r.messages;
   }, []);
 
-  useEffect(() => { void load().catch(() => setError("تعذر تحميل المحادثة.")); }, [load]);
+  useEffect(() => { void load().catch(() => setError("تعذر تحميل المحادثة")); }, [load]);
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => void load().catch(() => undefined), 1500);
-    const stop = setTimeout(() => { setWaiting(false); setError("لم يصل رد خلال 40 ثانية. حاول مرة أخرى."); }, 40000);
+    const stop = setTimeout(() => { setWaiting(false); setError("لم يصل رد خلال 40 ثانية. حاول مرة أخرى"); }, 40000);
     return () => { clearInterval(t); clearTimeout(stop); };
   }, [waiting, load]);
   useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length, waiting]);
@@ -47,7 +47,7 @@ export default function TryAgentPage() {
       setWaiting(true);
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الإرسال.");
+      setError(err instanceof ApiError ? err.message : "تعذر الإرسال");
     }
   }
 

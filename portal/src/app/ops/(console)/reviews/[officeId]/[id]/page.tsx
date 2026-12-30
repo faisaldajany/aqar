@@ -24,7 +24,7 @@ export default function OpsConversationPage() {
 
   useEffect(() => {
     api<OpsConversation>(`/ops/offices/${officeId}/conversations/${id}`).then(setC)
-      .catch((e) => setError(e instanceof ApiError ? e.message : "تعذر تحميل المحادثة."));
+      .catch((e) => setError(e instanceof ApiError ? e.message : "تعذر تحميل المحادثة"));
   }, [officeId, id]);
 
   if (!c) return <p className="muted">{error || "جار التحميل…"}</p>;
@@ -44,10 +44,10 @@ export default function OpsConversationPage() {
       <div className="grid2" style={{ alignItems: "stretch" }}>
         <section className="card" style={{ alignSelf: "stretch" }}>
           <h2>تقييم الذكاء الاصطناعي</h2>
-          {!c.review ? <p className="small muted">لم تراجع بعد. شغل المراجعة من صفحة «مراجعة الردود».</p> : (
+          {!c.review ? <p className="small muted">لم تراجع بعد. شغل المراجعة من صفحة «مراجعة الردود»</p> : (
             <>
               <p><Status tone={scoreTone(c.review.score)}>{c.review.score} / 5</Status> {c.review.summary}</p>
-              {c.review.stale && <p className="small muted">روجعت قبل رسائل جديدة في المحادثة.</p>}
+              {c.review.stale && <p className="small muted">روجعت قبل رسائل جديدة في المحادثة</p>}
               {c.review.issues.length > 0 && (
                 <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
                   {c.review.issues.map((i, k) => <li key={k}><a href={`#m${i.turn}`}>رسالة {i.turn}</a> · <b>{ISSUE_LABELS[i.type] ?? i.type}</b>: {i.detail}</li>)}
@@ -59,7 +59,7 @@ export default function OpsConversationPage() {
         </section>
         <section className="card" style={{ alignSelf: "stretch" }}>
           <h2>ملاحظات القواعد</h2>
-          {c.flagList.length === 0 ? <p className="small muted">لا ملاحظات.</p> : (
+          {c.flagList.length === 0 ? <p className="small muted">لا ملاحظات</p> : (
             <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
               {c.flagList.map((f, k) => <li key={k}>{f.n != null && <><a href={`#m${f.n}`}>رسالة {f.n}</a> · </>}<b>{FLAG_LABELS[f.code] ?? f.code}</b>{f.detail ? `: ${f.detail}` : ""}</li>)}
             </ul>
@@ -71,7 +71,7 @@ export default function OpsConversationPage() {
                 c.lead.budgetMax ? `حتى ${Number(c.lead.budgetMax).toLocaleString("en-US")} ريال` : null, c.lead.payment, c.lead.timeline]
                 .filter(Boolean).join(" · ") || "—"}
             </p>
-          ) : <p className="small muted" style={{ margin: 0 }}>لا شيء.</p>}
+          ) : <p className="small muted" style={{ margin: 0 }}>لا شيء</p>}
           <p className="small muted" style={{ marginBottom: 0 }}>
             {c.handoffs.length > 0 ? `حول لمسوق ${c.handoffs.length} مرة` : "لم يحول"} · {c.bookings > 0 ? `${c.bookings} موعد` : "لا مواعيد"}
           </p>

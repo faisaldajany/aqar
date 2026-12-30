@@ -21,8 +21,8 @@ export default function OpsLogin() {
       router.replace("/ops");
     } catch (err) {
       setError(err instanceof ApiError
-        ? err.status === 404 ? "لوحة الإدارة غير مفعلة على هذا الخادم (ADMIN_TOKEN)." : err.message
-        : "تعذر الاتصال بالخادم.");
+        ? err.status === 404 ? "لوحة الإدارة غير مفعلة على هذا الخادم (ADMIN_TOKEN)" : err.message
+        : "تعذر الاتصال بالخادم");
     } finally {
       setBusy(false);
     }

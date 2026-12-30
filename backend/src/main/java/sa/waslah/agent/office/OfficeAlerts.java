@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import sa.waslah.agent.text.Words;
 
 /** Notices for the office (license expiry, usage near the plan limit, handoffs to review). Tenant-scoped. */
 @Repository
@@ -26,7 +27,7 @@ public class OfficeAlerts {
         return jdbc.sql("""
                 insert into office_alerts (office_id, kind, subject_id, message, dedupe_key)
                 values (?, ?, ?::uuid, ?, ?) on conflict (office_id, dedupe_key) do nothing""")
-                .params(officeId, kind, subjectId, message, dedupeKey)
+                .params(officeId, kind, subjectId, Words.plain(message), dedupeKey)
                 .update() > 0;
     }
 

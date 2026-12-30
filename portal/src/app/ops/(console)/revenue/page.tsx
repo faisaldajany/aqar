@@ -35,7 +35,7 @@ export default function OpsRevenuePage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
-  const load = useCallback(() => api<OpsRevenue>("/ops/revenue").then(setData).catch(() => setError("تعذر تحميل الإيرادات.")), []);
+  const load = useCallback(() => api<OpsRevenue>("/ops/revenue").then(setData).catch(() => setError("تعذر تحميل الإيرادات")), []);
   useEffect(() => { void load(); }, [load]);
 
   const shown = useMemo(() => (data?.invoices ?? []).filter((i) => {
@@ -45,17 +45,17 @@ export default function OpsRevenuePage() {
   }), [data, filter, q]);
 
   async function markPaid(inv: OpsInvoice) {
-    if (!note.trim()) { setMsg("اكتب مرجع التحويل أو ملاحظة للسجل."); return; }
+    if (!note.trim()) { setMsg("اكتب مرجع التحويل أو ملاحظة للسجل"); return; }
     setBusy(true);
     setMsg("");
     try {
       await api(`/ops/invoices/${inv.id}/paid`, { method: "POST", json: { officeId: inv.officeId, note } });
       setPaying(null);
       setNote("");
-      setMsg(`سجلت الفاتورة ${inv.number} مدفوعة، وفعل ما تشمله.`);
+      setMsg(`سجلت الفاتورة ${inv.number} مدفوعة، وفعل ما تشمله`);
       await load();
     } catch (e) {
-      setMsg(e instanceof ApiError ? e.message : "تعذر تسجيل الدفعة.");
+      setMsg(e instanceof ApiError ? e.message : "تعذر تسجيل الدفعة");
     } finally {
       setBusy(false);
     }
@@ -80,7 +80,7 @@ export default function OpsRevenuePage() {
 
       <section className="card" aria-labelledby="months-h">
         <h2 id="months-h">المحصل شهريا</h2>
-        <p className="small muted">الفواتير المدفوعة حسب شهر الدفع، بدون ضريبة القيمة المضافة.</p>
+        <p className="small muted">الفواتير المدفوعة حسب شهر الدفع، بدون ضريبة القيمة المضافة</p>
         <ColumnChart
           label="الإيراد المحصل شهريا بالريال"
           format={sar}
@@ -113,7 +113,7 @@ export default function OpsRevenuePage() {
       <div className="tbl"><table>
         <thead><tr><th>الفاتورة</th><th>المكتب</th><th>البيان</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th><th /></tr></thead>
         <tbody>
-          {shown.length === 0 && <tr><td colSpan={7} className="muted">لا فواتير مطابقة.</td></tr>}
+          {shown.length === 0 && <tr><td colSpan={7} className="muted">لا فواتير مطابقة</td></tr>}
           {shown.map((i) => (
             <tr key={i.id}>
               <td><span className="mono">{i.number}</span><br /><span className="small muted">{KIND[i.kind]}{i.provider === "MANUAL" ? " · دفعة يدوية" : ""}</span></td>
@@ -143,8 +143,8 @@ export default function OpsRevenuePage() {
           ))}
         </tbody>
       </table></div>
-      <p className="small muted">الفواتير «التجريبية» لحسابات فريق حداء الداخلية (بريد مؤكد على نطاق hidaaco.com): تدفع ببطاقات اختبار Moyasar ولا تدخل في الإيرادات.</p>
-      <p className="small muted">«تسجيل دفعة» لما يدفع خارج صفحة الدفع (تحويل بنكي): تصبح الفاتورة مدفوعة ويفعل الاشتراك كأنه دفع إلكترونيا، ويحفظ المرجع في سجل العمليات.</p>
+      <p className="small muted">الفواتير «التجريبية» لحسابات فريق حداء الداخلية (بريد مؤكد على نطاق hidaaco.com): تدفع ببطاقات اختبار Moyasar ولا تدخل في الإيرادات</p>
+      <p className="small muted">«تسجيل دفعة» لما يدفع خارج صفحة الدفع (تحويل بنكي): تصبح الفاتورة مدفوعة ويفعل الاشتراك كأنه دفع إلكترونيا، ويحفظ المرجع في سجل العمليات</p>
     </>
   );
 }

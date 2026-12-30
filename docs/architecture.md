@@ -16,7 +16,7 @@ A package uses only the ones below it.
 | 4 | `whatsapp`, `auth` |
 | 3 | `billing`, `privacy` |
 | 2 | `office`, `common` |
-| 1 | `conversation` the chats themselves, `llm` the model, `tenant` which office is asking, `config` |
+| 1 | `conversation` the chats themselves, `llm` the model, `tenant` which office is asking, `text` how words are written, `config` |
 
 When a lower package has to tell a higher one something, the lower one declares an interface and the higher one implements it:
 

@@ -20,13 +20,13 @@ export class ApiError extends Error {
 function fallbackMessage(status: number): string {
   const en = browserLang() === "en";
   if (status === 0) {
-    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة.";
+    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة";
   }
   if (status >= 500) {
     return en ? "Something went wrong on our side and your request didn't complete. Try again; if it happens again, report it."
-      : "حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا.";
+      : "حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا";
   }
-  return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى.`;
+  return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى`;
 }
 
 /** "عميل واحد", "عميلان", "5 عملاء", "12 عميلا". */
@@ -54,6 +54,9 @@ export function saudiMobile(raw: string): string | null {
   else if (d.startsWith("5") && d.length === 9) d = "966" + d;
   return /^9665\d{8}$/.test(d) ? d : null;
 }
+
+/** A stored Saudi mobile the way people write it: 0551234567. Any other number with its +. */
+export const phoneAr = (waId: string) => (/^9665\d{8}$/.test(waId) ? `0${waId.slice(3)}` : `+${waId}`);
 
 /** Calls the Spring API through the same-origin /api proxy; the session cookie rides along. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {

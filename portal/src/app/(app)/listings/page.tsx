@@ -55,7 +55,7 @@ function Listings() {
     try {
       setListings(await api<Listing[]>("/listings"));
     } catch {
-      setError("تعذر تحميل العقارات.");
+      setError("تعذر تحميل العقارات");
     }
     if (!owner) return;
     // Customers each listing fits who have not been told about it yet.
@@ -157,7 +157,7 @@ function Listings() {
         ))}
       </div>
       {listings.length === 0 ? (
-        <div className="card"><p>لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار.</p></div>
+        <div className="card"><p>لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار</p></div>
       ) : (
         <Table head={["العقار", "السعر (ريال)", "العملاء آخر 30 يوم", "ترخيص الإعلان", "الحالة", ""]}>
               {shown.map((l) => (
@@ -311,7 +311,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
     } catch (err) {
       // Aqar refuses automated reads: take the office straight to pasting, with the reason.
       if (err instanceof ApiError && err.code === "page_blocked") {
-        setBlocked(new Notice("blocked", `${err.message} أو استخدم زر «أرسل إلى حداء» على الكمبيوتر.`));
+        setBlocked(new Notice("blocked", `${err.message} أو استخدم زر «أرسل إلى حداء» على الكمبيوتر`));
         setTab("text");
         return;
       }
@@ -337,14 +337,14 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
         <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
           {blocked && <ErrorNote error={blocked} />}
           <Field name="text" label="نص الإعلان">
-            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا." />
+            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا" />
           </Field>
           <Submit busyLabel="جار القراءة…">استخرج بيانات العقار</Submit>
         </Form>
       ) : (
         <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
           <Field name="url" label="رابط الإعلان">
-            <input type="url" dir="ltr" required data-required="الصق رابط إعلانك على عقار." />
+            <input type="url" dir="ltr" required data-required="الصق رابط إعلانك على عقار" />
           </Field>
           <Submit busyLabel="جار القراءة…">اقرأ الإعلان</Submit>
         </Form>
@@ -354,9 +354,9 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || "إعلان"}</b>
           <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? priceText(draft.listing) : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
-          {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية.</p>}
+          {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية</p>}
           {pending && pending.version < BOOKMARK_VERSION && (
-            <ErrorNote error={new Notice("blocked", "زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء».")} />
+            <ErrorNote error={new Notice("blocked", "زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء»")} />
           )}
           {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
           <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK", photoUrls: files.length ? [] : draft.listing.photoUrls }, files)}>{files.length || draft.listing.photoUrls?.length ? "راجع واحفظ" : "راجع وأضف الصور واحفظ"}</button>
@@ -386,14 +386,14 @@ function BookmarkButton() {
   return (
     <div className="stack-form">
       <ol className="steps">
-        <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك.</li>
+        <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك</li>
         <li>
           اسحب هذا الزر إلى الشريط:{" "}
           <a ref={ref} className="btn primary bookmarklet" draggable onClick={(e) => { e.preventDefault(); setHint(true); }}>أرسل إلى حداء</a>
         </li>
-        <li>افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط.</li>
+        <li>افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط</li>
       </ol>
-      {hint && <ErrorNote error={new Notice("blocked", "اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار.")} />}
+      {hint && <ErrorNote error={new Notice("blocked", "اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار")} />}
     </div>
   );
 }

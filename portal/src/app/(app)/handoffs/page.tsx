@@ -13,7 +13,7 @@ export default function HandoffsPage() {
   const [list, setList] = useState<Handoff[]>([]);
   const [error, setError] = useState("");
 
-  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then(setList).catch(() => setError("تعذر التحميل.")), [tab]);
+  const load = useCallback(() => api<Handoff[]>(`/handoffs?status=${tab}`).then(setList).catch(() => setError("تعذر التحميل")), [tab]);
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), 20000);
@@ -35,7 +35,7 @@ export default function HandoffsPage() {
       </div>
       {error && <p className="err">{error}</p>}
       <div className="card">
-        {list.length === 0 ? <p className="muted small">لا شيء هنا.</p> : <Few key={tab} kind="list">{list.map((h) => (
+        {list.length === 0 ? <p className="muted small">لا شيء هنا</p> : <Few key={tab} kind="list">{list.map((h) => (
           <div key={h.id} className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1px solid var(--line)", padding: "10px 0" }}>
             <div style={{ minWidth: 0 }}>
               <b>{h.customer}</b> <span className="small muted">· {timeAr(h.createdAt)}{h.marketer ? ` · ${h.marketer}` : ""}</span>

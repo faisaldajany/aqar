@@ -22,8 +22,8 @@ import sa.waslah.agent.billing.PlanLimits;
 import sa.waslah.agent.billing.Subscription;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Digits;
-import sa.waslah.agent.common.Words;
 import sa.waslah.agent.tenant.TenantContext;
+import sa.waslah.agent.text.Words;
 import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppSender;
 

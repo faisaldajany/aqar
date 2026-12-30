@@ -36,7 +36,7 @@ function check(v: Record<Field, string>, t: T): Errors {
   for (const k of ORDER) if (k !== "promoCode" && !v[k].trim()) e[k] = required[k];
   if (!e.officeName && v.officeName.trim().length > 120) e.officeName = t("120 حرفا على الأكثر", "120 characters at most");
   const fal = cleanFal(v.falLicense);
-  const falDigits = fal.replace(/\D/g, "");
+  const falDigits = latinDigits(fal).replace(/\D/g, "");
   if (!e.falLicense && !/^[0-9\s-]+$/.test(fal)) {
     e.falLicense = t("أرقام فقط، بلا حروف أو رموز", "Digits only, no letters or symbols");
   } else if (!e.falLicense && (falDigits.length < 7 || falDigits.length > 12)) {

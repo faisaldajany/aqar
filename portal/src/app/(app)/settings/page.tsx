@@ -17,7 +17,7 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<OfficeSettings>("/office").then(setS).catch(() => setError("تعذر التحميل."));
+    api<OfficeSettings>("/office").then(setS).catch(() => setError("تعذر التحميل"));
     api<{ enabled: boolean }>("/recap").then((r) => setRecap(r.enabled)).catch(() => undefined);
     api<DailyReportRow[]>("/reports").then(setReports).catch(() => undefined);
     api<{ body: string }>("/reports/today").then((r) => setToday(r.body)).catch(() => undefined);
@@ -32,9 +32,9 @@ export default function SettingsPage() {
     setError("");
     try {
       setS(await api<OfficeSettings>("/office", { method: "PUT", json: s }));
-      setMsg("حفظت الإعدادات.");
+      setMsg("حفظت الإعدادات");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
     }
   }
 
@@ -83,7 +83,7 @@ export default function SettingsPage() {
         </div>
         <div className="card">
           <h2>التقارير السابقة</h2>
-          {reports.length === 0 ? <p className="small muted">لا تقارير بعد.</p> : reports.map((r) => (
+          {reports.length === 0 ? <p className="small muted">لا تقارير بعد</p> : reports.map((r) => (
             <details key={r.date} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <summary className="small">{r.date} · {r.sentTo ? <Status tone="ok">وصل جوالك</Status> : <Status tone="idle">في البوابة فقط</Status>}</summary>
               <div className="small" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{r.body}</div>

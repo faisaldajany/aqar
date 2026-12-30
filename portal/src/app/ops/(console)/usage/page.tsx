@@ -39,10 +39,10 @@ export default function OpsUsagePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<OpsUsage>(`/ops/usage?month=${month}`).then(setUsage).catch(() => setError("تعذر تحميل الاستخدام."));
+    api<OpsUsage>(`/ops/usage?month=${month}`).then(setUsage).catch(() => setError("تعذر تحميل الاستخدام"));
   }, [month]);
   useEffect(() => {
-    api<OpsFunnel>(`/ops/funnel?days=${days}`).then(setFunnel).catch(() => setError("تعذر تحميل مسار التسجيل."));
+    api<OpsFunnel>(`/ops/funnel?days=${days}`).then(setFunnel).catch(() => setError("تعذر تحميل مسار التسجيل"));
   }, [days]);
 
   if (!usage || !funnel) return <p className="muted">{error || "جار التحميل…"}</p>;
@@ -70,7 +70,7 @@ export default function OpsUsagePage() {
       <div className="tbl"><table>
         <thead><tr><th>المكتب</th><th>الحالة</th><th>محادثات</th><th>ردود</th><th>أخطاء</th><th>تكلفة الذكاء الاصطناعي</th><th>الإيراد الشهري</th><th>الفرق</th></tr></thead>
         <tbody>
-          {usage.offices.length === 0 && <tr><td colSpan={8} className="muted">لا مكاتب.</td></tr>}
+          {usage.offices.length === 0 && <tr><td colSpan={8} className="muted">لا مكاتب</td></tr>}
           {usage.offices.map((o) => (
             <tr key={o.officeId}>
               <td><Link href={`/ops/offices/${o.officeId}`}>{o.office}</Link><br /><span className="small muted">{PLAN_NAMES[o.plan]}</span></td>
@@ -97,7 +97,7 @@ export default function OpsUsagePage() {
             {FUNNEL_PERIODS.map(([d, l]) => <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>{l}</button>)}
           </div>
         </div>
-        <p className="small muted">من المكاتب التي سجلت في الفترة: كم وصل إلى كل خطوة.</p>
+        <p className="small muted">من المكاتب التي سجلت في الفترة: كم وصل إلى كل خطوة</p>
         <BarList label="مسار المكاتب" rows={funnel.steps.map((s) => ({
           name: FUNNEL_LABELS[s.key], value: s.count,
           note: s.key === "SIGNED_UP" ? undefined : <span className="muted">{signed === 0 ? "—" : `${Math.round((s.count / signed) * 100)}٪`}</span>,

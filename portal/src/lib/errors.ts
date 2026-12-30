@@ -31,7 +31,7 @@ export function kindOf(e: unknown): ErrorKind {
 
 export function errorText(e: unknown, t: <V>(ar: V, en: V) => V): string {
   if (e instanceof ApiError || e instanceof Notice) return e.message;
-  return t("حدث خطأ في الصفحة. أعد تحميلها وحاول مرة أخرى، وإن تكرر فأبلغنا.",
+  return t("حدث خطأ في الصفحة. أعد تحميلها وحاول مرة أخرى، وإن تكرر فأبلغنا",
     "Something went wrong on this page. Reload it and try again; if it happens again, report it.");
 }
 

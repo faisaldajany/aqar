@@ -34,9 +34,9 @@ function BillingView() {
     setConfirmMsg("");
     try {
       const r = await api<{ sent: boolean }>("/billing/confirm-email", { method: "POST" });
-      setConfirmMsg(r.sent ? "أرسلنا رابط التأكيد إلى بريدك." : "البريد مؤكد من قبل، أو ليس على نطاق حداء.");
+      setConfirmMsg(r.sent ? "أرسلنا رابط التأكيد إلى بريدك" : "البريد مؤكد من قبل، أو ليس على نطاق حداء");
     } catch (e) {
-      setConfirmMsg(e instanceof ApiError ? e.message : "تعذر الإرسال. حاول لاحقا.");
+      setConfirmMsg(e instanceof ApiError ? e.message : "تعذر الإرسال. حاول لاحقا");
     }
   }
 
@@ -49,7 +49,7 @@ function BillingView() {
   useEffect(() => {
     const returned = params.get("invoice");
     (returned ? api(`/billing/invoices/${returned}/confirm`, { method: "POST" }).catch(() => undefined) : Promise.resolve())
-      .then(load).catch(() => setError("تعذر التحميل."));
+      .then(load).catch(() => setError("تعذر التحميل"));
   }, [load, params]);
 
   async function choose(plan: string) {
@@ -59,7 +59,7 @@ function BillingView() {
       const inv = await api<Invoice>("/billing/checkout", { method: "POST", json: { plan, cycle } });
       if (inv.payUrl) window.location.href = inv.payUrl;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع.");
+      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع");
     } finally {
       setBusy("");
     }
@@ -74,7 +74,7 @@ function BillingView() {
       if (inv.status === "DUE" && inv.payUrl) window.location.href = inv.payUrl;
       else await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع.");
+      setError(e instanceof ApiError ? e.message : "تعذر فتح صفحة الدفع");
     } finally {
       setBusy("");
     }
@@ -91,7 +91,7 @@ function BillingView() {
       setB(x);
       setPromoMsg({ ok: true, text: `تم تطبيق الكود: ${x.applied ?? ""}` });
     } catch (err) {
-      setPromoMsg({ ok: false, text: err instanceof ApiError ? err.message : "تعذر تطبيق الكود." });
+      setPromoMsg({ ok: false, text: err instanceof ApiError ? err.message : "تعذر تطبيق الكود" });
     } finally {
       setBusy("");
     }
@@ -103,7 +103,7 @@ function BillingView() {
     try {
       setB(await api<Billing>("/billing/promo", { method: "DELETE" }));
     } catch {
-      setPromoMsg({ ok: false, text: "تعذر إزالة الكود." });
+      setPromoMsg({ ok: false, text: "تعذر إزالة الكود" });
     } finally {
       setBusy("");
     }
@@ -120,10 +120,10 @@ function BillingView() {
       <h1>الاشتراك</h1>
       <div className="card">
         <p><Status tone={cls}>{label}</Status>{" "}
-          {b.status === "TRIAL" && <>باقي {b.trialDaysLeft} يوم من التجربة المجانية (تنتهي {riyadhDay(b.trialEndsAt)}). وكل مزايا النمو مفتوحة لك فيها. اشترك الآن ولن تخسر الأيام المتبقية.</>}
+          {b.status === "TRIAL" && <>باقي {b.trialDaysLeft} يوم من التجربة المجانية (تنتهي {riyadhDay(b.trialEndsAt)}). وكل مزايا النمو مفتوحة لك فيها. اشترك الآن ولن تخسر الأيام المتبقية</>}
           {b.status === "ACTIVE" && b.paidUntil && <>باقة {b.plans.find((p) => p.id === b.plan)?.name} · يتجدد في {riyadhDay(b.paidUntil)}</>}
-          {b.status === "PAST_DUE" && <>فاتورة التجديد بانتظار الدفع. يتوقف الوكيل إن لم تدفع خلال أيام.</>}
-          {b.status === "EXPIRED" && <>الوكيل متوقف ولا يرد على العملاء. اختر باقة ليعود فورا.</>}
+          {b.status === "PAST_DUE" && <>فاتورة التجديد بانتظار الدفع. يتوقف الوكيل إن لم تدفع خلال أيام</>}
+          {b.status === "EXPIRED" && <>الوكيل متوقف ولا يرد على العملاء. اختر باقة ليعود فورا</>}
         </p>
         {b.suspended && <p className="err" role="alert">حساب المكتب موقوف من فريق حداء والوكيل لا يرد. تواصل معنا على support@hidaaco.com.</p>}
       </div>
@@ -132,13 +132,13 @@ function BillingView() {
 
       {declined && (
         <div className="banner bad" role="alert">
-          <span>لم تكتمل آخر محاولة دفع للفاتورة <bdi className="mono">{declined.number}</bdi>: {failureText(declined.lastFailureReason!)}. جرب بطاقة أخرى أو تواصل مع بنكك، ثم ادفع من جديد.</span>
+          <span>لم تكتمل آخر محاولة دفع للفاتورة <bdi className="mono">{declined.number}</bdi>: {failureText(declined.lastFailureReason!)}. جرب بطاقة أخرى أو تواصل مع بنكك، ثم ادفع من جديد</span>
           <button type="button" className="btn" disabled={!!busy} onClick={() => void pay(declined)}>ادفع</button>
         </div>
       )}
       {b.paymentMode === "TEST" && (
         <div className="banner" role="status">
-          <span><b>حساب داخلي لفريق حداء:</b> الدفع هنا تجريبي عبر Moyasar ببطاقات الاختبار (مثل 4111 1111 1111 1111)، ولا يخصم أي مبلغ.</span>
+          <span><b>حساب داخلي لفريق حداء:</b> الدفع هنا تجريبي عبر Moyasar ببطاقات الاختبار (مثل 4111 1111 1111 1111)، ولا يخصم أي مبلغ</span>
         </div>
       )}
       {b.paymentMode === "INTERNAL_UNCONFIRMED" && (
@@ -219,7 +219,7 @@ function BillingView() {
 
       <div className="card">
         <h2>الفواتير</h2>
-        {invoices.length === 0 ? <p className="small muted">لا فواتير بعد.</p> : (
+        {invoices.length === 0 ? <p className="small muted">لا فواتير بعد</p> : (
           <Table head={["الرقم", "الوصف", b.vatPercent > 0 ? "المبلغ شامل الضريبة" : "المبلغ", "الحالة", ""]}>
               {invoices.map((i) => (
                 <tr key={i.id}>

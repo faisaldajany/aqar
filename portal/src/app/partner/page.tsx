@@ -19,7 +19,7 @@ export default function PartnerHome() {
   useEffect(() => {
     api<PartnerPage>("/partner/me").then(setPage).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.replace("/partner/login");
-      else setError("تعذر التحميل. حدث الصفحة.");
+      else setError("تعذر التحميل. حدث الصفحة");
     });
   }, [router]);
 

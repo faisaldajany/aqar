@@ -182,7 +182,7 @@ class PromoFlowTest extends IntegrationTest {
         Promo c = codes.create(new NewPromo("CCC" + tag, "PERCENT", 50, null, null, 1,
                 List.of(), List.of(), false, null, null, null, null, null));
         assertThatThrownBy(() -> as(fresh, () -> promos.apply(c.code())))
-                .as("b is running").hasMessageContaining("خصم فعّال");
+                .as("b is running").hasMessageContaining("خصم فعال");
     }
 
     @Test
@@ -262,7 +262,7 @@ class PromoFlowTest extends IntegrationTest {
     void operatorCanSwitchACodeOff() {
         Promo p = percent("OFF", 10, 1);
         codes.setActive(p.id(), false);
-        assertThatThrownBy(() -> promos.usable(p.code())).hasMessageContaining("غير فعّال");
+        assertThatThrownBy(() -> promos.usable(p.code())).hasMessageContaining("غير فعال");
         codes.setActive(p.id(), true);
         assertThat(promos.usable(p.code()).code()).isEqualTo(p.code());
     }
@@ -294,7 +294,7 @@ class PromoFlowTest extends IntegrationTest {
         Promo p = percent("USED", 10, null);
         as(office, () -> promos.apply(p.code()));
         assertThatThrownBy(() -> codes.update(p.id(), edit(p, "PERCENT", 20, null, null, null, null, null)))
-                .isInstanceOf(ApiException.class).hasMessageContaining("أنشئ كوداً جديداً");
+                .isInstanceOf(ApiException.class).hasMessageContaining("أنشئ كودا جديدا");
         assertThatThrownBy(() -> codes.update(p.id(), edit(p, "PERCENT", 10, null, 3, null, null, null)))
                 .as("nor how many payments it covers").isInstanceOf(ApiException.class);
 

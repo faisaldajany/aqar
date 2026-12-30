@@ -170,7 +170,7 @@ export function BarList({ rows, color = "var(--viz-1)", format = num, label }: {
 /** One whole split into parts (buy vs rent, hot/warm/cold), with a labelled legend. */
 export function SplitBar({ parts, label }: { parts: { label: string; value: number; color: string }[]; label: string }) {
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (total === 0) return <p className="small muted">لا بيانات بعد.</p>;
+  if (total === 0) return <p className="small muted">لا بيانات بعد</p>;
   return (
     <div className="split">
       <div className="split-bar" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join("، ")}`}>

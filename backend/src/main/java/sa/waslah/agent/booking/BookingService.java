@@ -14,11 +14,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.ListingStore;
 import sa.waslah.agent.listing.MarketerStore;
 import sa.waslah.agent.office.OfficeAlerts;
+import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.WaTemplates;
 import sa.waslah.agent.whatsapp.WhatsAppSender;
 
@@ -50,11 +52,13 @@ public class BookingService {
     private final MarketerStore marketers;
     private final OfficeAlerts alerts;
     private final JdbcClient jdbc;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(WhatsAppSender sender, BookingStore bookings, BookingSettings.Store settings, ListingStore listings,
                           MarketerStore marketers, OfficeAlerts alerts,
-                          JdbcClient jdbc) {
+                          JdbcClient jdbc, TransactionTemplate tx) {
+        this.tx = tx;
         this.sender = sender;
         this.bookings = bookings;
         this.settings = settings;
@@ -91,39 +95,51 @@ public class BookingService {
         if (self) checkSelfVisitAllowed(s, l, conversationId);
         MarketerStore.Marketer m = marketerFor(l, conversationId);
 
-        List<SlotEngine.Slot> free = SlotEngine.free(s, self, now,
-                bookings.busy(self ? null : m.id(), l.id(), now, now.plus(Duration.ofDays(15))),
-                start.atZone(Riyadh.ZONE).toLocalDate(), 1, 100);
-        SlotEngine.Slot slot = free.stream().filter(x -> x.start().equals(start)).findFirst()
-                .orElseThrow(() -> new BookingRefused("slot_unavailable",
-                        "هذا الموعد غير متاح. استدعِ get_viewing_slots واعرض على العميل المواعيد المتاحة."));
-        if (!bookings.forConversation(conversationId).stream().filter(b -> b.listingId().equals(listingId)).toList().isEmpty()) {
-            throw new BookingRefused("already_booked", "لدى العميل موعد قائم لهذا العقار.");
-        }
-
         BookingStatus status = self && s.selfVisitRequiresApproval() ? BookingStatus.PENDING_APPROVAL : BookingStatus.CONFIRMED;
-        UUID id = bookings.create(officeId, conversationId, listingId, self ? null : m.id(), mode, slot.start(), slot.end(),
-                status, customerName, null);
-        BookingStore.Booking b = bookings.find(id).orElseThrow();
+        BookingStore.Booking b = take(officeId, conversationId, l, s, m, start, mode, status, customerName, now);
+        UUID id = b.id();
+        String label = SlotEngine.label(b.startsAt(), Riyadh.today());
 
         if (status == BookingStatus.PENDING_APPROVAL) {
             alerts.raise(officeId, "SELF_VISIT_REQUEST", id, "طلب زيارة ذاتية لـ" + l.title() + " في " + l.district() + " — "
-                    + slot.label() + ". راجع الطلب ووافق أو اعتذر.", "self-" + id);
+                    + label + ". راجع الطلب ووافق أو اعتذر.", "self-" + id);
         } else if (self) {
             EntryMethod method = EntryMethod.valueOf(l.selfVisitAccess().get(0));
             confirm(officeId, b, l, s, method, method == EntryMethod.LOCK ? newCode() : null);
         } else {
             confirm(officeId, b, l, s, null, null);
-            alerts.raise(officeId, "BOOKING", id, "معاينة جديدة مع " + m.name() + ": " + l.title() + " — " + slot.label() + ".", "booking-" + id);
+            alerts.raise(officeId, "BOOKING", id, "معاينة جديدة مع " + m.name() + ": " + l.title() + " — " + label + ".", "booking-" + id);
         }
-        return new Booked(id, status, slot.label(), m.name().split("\\s+")[0]);
+        return new Booked(id, status, label, m.name().split("\\s+")[0]);
     }
 
+    /** One at a time in an office, so two chats cannot both find the same hour free and take it. */
+    private BookingStore.Booking take(UUID officeId, UUID conversationId, ListingStore.Listing l, BookingSettings s, MarketerStore.Marketer m,
+                                      Instant start, VisitMode mode, BookingStatus status, String customerName, Instant now) {
+        UUID marketer = mode.self() ? null : m.id();
+        return tx.execute(t -> {
+            jdbc.sql("select pg_advisory_xact_lock(hashtextextended('booking:' || ?, 0))").param(officeId.toString()).query((rs, n) -> 1).list();
+            SlotEngine.Slot slot = SlotEngine.free(s, mode.self(), now, bookings.busy(marketer, l.id(), now, now.plus(Duration.ofDays(15))),
+                            start.atZone(Riyadh.ZONE).toLocalDate(), 1, 100).stream().filter(x -> x.start().equals(start)).findFirst()
+                    .orElseThrow(() -> new BookingRefused("slot_unavailable",
+                            "هذا الموعد غير متاح. استدعِ get_viewing_slots واعرض على العميل المواعيد المتاحة."));
+            if (bookings.forConversation(conversationId).stream().anyMatch(b -> b.listingId().equals(l.id()))) {
+                throw new BookingRefused("already_booked", "لدى العميل موعد قائم لهذا العقار.");
+            }
+            UUID id = bookings.create(officeId, conversationId, l.id(), marketer, mode, slot.start(), slot.end(), status, customerName, null);
+            return bookings.find(id).orElseThrow();
+        });
+    }
+
+    /** Off the marketer's day, and the office is told before anyone drives there. */
     public void cancelByCustomer(UUID conversationId, UUID bookingId) {
         BookingStore.Booking b = bookings.find(bookingId)
                 .filter(x -> x.conversationId().equals(conversationId))
                 .orElseThrow(() -> new BookingRefused("no_booking", "لا يوجد موعد بهذا المعرّف لهذا العميل."));
+        if (!b.ahead(Instant.now())) throw new BookingRefused("not_ahead", "هذا الموعد ليس قائماً؛ ربما أُلغي من قبل أو انتهى وقته.");
         bookings.setStatus(b.id(), BookingStatus.CANCELLED);
+        alerts.raise(TenantContext.require(), "VIEWING_CANCELLED", conversationId, named(b) + " ألغى معاينة «" + b.listingTitle() + "» " + when(b)
+                + (b.marketerName() == null ? "" : " مع " + b.marketerName()), "cancelled-" + b.id());
     }
 
     // ---- office actions --------------------------------------------------------------------
@@ -146,16 +162,36 @@ public class BookingService {
 
     public void reject(UUID officeId, UUID bookingId, String reason) {
         BookingStore.Booking b = require(bookingId);
+        if (b.status() != BookingStatus.PENDING_APPROVAL) throw ApiException.conflict("not_pending", "هذا الطلب ليس بانتظار الموافقة.");
         bookings.decide(b.id(), BookingStatus.REJECTED, null, null, null);
         String text = "نعتذر، الزيارة الذاتية لـ" + b.listingTitle() + " غير متاحة في هذا الموعد"
                 + (reason == null || reason.isBlank() ? "" : " (" + reason.trim() + ")")
                 + ". تبي أحجز لك معاينة مع المسوّق بدلاً منها؟";
-        sendToCustomer(b.conversationId(), text, null, List.of());
+        tellOrAsk(b, text);
     }
 
+    /** A viewing still ahead that the office calls off: the customer is told, so they do not come. */
     public void setStatus(UUID bookingId, BookingStatus status) {
-        require(bookingId);
+        BookingStore.Booking b = require(bookingId);
         bookings.setStatus(bookingId, status);
+        if (status == BookingStatus.CANCELLED && b.ahead(Instant.now())) {
+            tellOrAsk(b, "نعتذر منك، انلغت معاينة " + b.listingTitle() + " " + when(b) + ". تبي أحجز لك وقت ثاني؟");
+        }
+    }
+
+    /** Tells the customer, or asks the office to when WhatsApp no longer lets us. */
+    private void tellOrAsk(BookingStore.Booking b, String text) {
+        if (sendToCustomer(b.conversationId(), text, null, List.of())) return;
+        alerts.raise(TenantContext.require(), "CANCEL_NOT_SENT", b.conversationId(), "ما وصل " + named(b) + " إن موعد «" + b.listingTitle() + "» " + when(b)
+                + " ملغى، لأن آخر رسالة منه قبل أكثر من 24 ساعة. كلمه بنفسك", "cancel-not-sent-" + b.id());
+    }
+
+    private static String named(BookingStore.Booking b) {
+        return b.customerName() == null || b.customerName().isBlank() ? "عميل" : b.customerName();
+    }
+
+    private static String when(BookingStore.Booking b) {
+        return SlotEngine.dayLabel(b.startsAt(), Riyadh.today()) + " " + SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
     }
 
     /** Fills the office's template; unknown placeholders stay visible so mistakes are noticed in the preview. */

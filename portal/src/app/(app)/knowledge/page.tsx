@@ -21,7 +21,7 @@ export default function KnowledgePage() {
   const answer = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    api<Fact[]>("/agent/facts").then(setFacts).catch(() => setError("تعذر التحميل."));
+    api<Fact[]>("/agent/facts").then(setFacts).catch(() => setError("تعذر التحميل"));
     api<Gap[]>("/agent/gaps?days=30").then(setGaps).catch(() => setGaps([]));
   }, []);
 
@@ -35,7 +35,7 @@ export default function KnowledgePage() {
       setFacts(await api<Fact[]>("/agent/facts", { method: "POST", json: { question: f.get("question"), answer: f.get("answer") } }));
       form.reset();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الحفظ.");
+      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
     } finally {
       setBusy(false);
     }

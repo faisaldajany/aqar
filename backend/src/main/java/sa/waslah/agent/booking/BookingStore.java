@@ -20,6 +20,10 @@ public class BookingStore {
                           String note, String confirmation, Instant reminderSentAt, Instant followUpAt, Instant createdAt,
                           String listingTitle, String listingDistrict, String customerWaId, String marketerName,
                           Integer rating, String ratingNote, Instant comingAt, Instant changeAskedAt) {
+        /** Still to happen: not called off, and its time has not come. */
+        boolean ahead(Instant now) {
+            return (status == BookingStatus.CONFIRMED || status == BookingStatus.PENDING_APPROVAL) && startsAt.isAfter(now);
+        }
     }
 
     private static final String SELECT = """
@@ -106,10 +110,11 @@ public class BookingStore {
                 .params(Timestamp.from(now), Timestamp.from(now)).query(BookingStore::map).list();
     }
 
+    /** Also those the marketer already marked done: their customer is asked how it was all the same. */
     public List<Booking> dueFollowUps(Instant now) {
         return jdbc.sql(SELECT + """
                  join booking_settings s on s.office_id = b.office_id
-                 where b.status = 'CONFIRMED' and b.follow_up_at is null and s.follow_up_enabled
+                 where b.status in ('CONFIRMED', 'DONE') and b.follow_up_at is null and s.follow_up_enabled
                    and b.ends_at <= cast(? as timestamptz) - interval '1 hour'
                    and b.ends_at > cast(? as timestamptz) - interval '2 days'""")
                 .params(Timestamp.from(now), Timestamp.from(now)).query(BookingStore::map).list();
@@ -120,7 +125,7 @@ public class BookingStore {
     }
 
     public void markFollowedUp(UUID id) {
-        jdbc.sql("update bookings set follow_up_at = now(), status = 'DONE' where id = ? and status = 'CONFIRMED'").param(id).update();
+        jdbc.sql("update bookings set follow_up_at = now(), status = 'DONE' where id = ? and status in ('CONFIRMED', 'DONE')").param(id).update();
     }
 
     private static Booking map(ResultSet rs, int n) throws SQLException {

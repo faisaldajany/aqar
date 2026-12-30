@@ -1,4 +1,4 @@
-package sa.waslah.agent.common;
+package sa.waslah.agent.text;
 
 /** What people type, made ready to put inside a sentence of ours. */
 public final class Words {
@@ -9,6 +9,11 @@ public final class Words {
     /** No line breaks or runs of spaces: Meta refuses a template parameter with one. */
     public static String oneLine(String s) {
         return s == null ? "" : s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** The way Hidaa writes on its pages: no vowel marks, and nothing after the last word. */
+    public static String plain(String s) {
+        return s == null ? null : s.replaceAll("[\\u064b-\\u0652]", "").replaceAll("\\.\\s*$", "");
     }
 
     /** Trimmed, or null when nothing was written. */

@@ -37,6 +37,7 @@ import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.listing.Bids;
 import sa.waslah.agent.listing.Installments;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.ListingUnits;
 import sa.waslah.agent.listing.PriceType;
 import sa.waslah.agent.listing.PropertyTypes;
 import sa.waslah.agent.llm.GeminiClient;
@@ -323,7 +324,7 @@ class AgentEval {
                     for (Listing l : hits) {
                         licenses.add(l.license());
                         ObjectNode shown = arr.addObject();
-                        if (!l.units().isEmpty()) shown.put("free_units", l.units().size()).set("units", JSON.valueToTree(l.units()));
+                        if (!l.units().isEmpty()) shown.put("free_units", l.units().size()).put("units_note", ListingUnits.FOR_AGENT).set("units", JSON.valueToTree(l.units()));
                         shown.put("id", l.id()).put("title", l.title()).put("district", l.district())
                                 .put("property_type", l.type()).put("purpose", l.purpose()).put("price_sar", l.price()).put("price_type", l.priceType())
                                 .put("area_sqm", l.area()).put("rooms", l.rooms()).put("ad_license", l.license())

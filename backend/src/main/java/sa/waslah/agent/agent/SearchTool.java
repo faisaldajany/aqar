@@ -70,7 +70,7 @@ class SearchTool implements AgentTool {
     }
 
     private static void units(ObjectNode listing, List<ListingUnits.Unit> free) {
-        listing.put("free_units", free.size());
+        listing.put("free_units", free.size()).put("units_note", ListingUnits.FOR_AGENT);
         ArrayNode arr = listing.putArray("units");
         for (ListingUnits.Unit u : free.subList(0, Math.min(UNITS, free.size()))) {
             ObjectNode o = arr.addObject().put("unit", u.name()).put("price_sar", u.price());

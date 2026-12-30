@@ -72,7 +72,7 @@ public class AgentBrain {
                     turns.add(new Llm.ModelRaw(r.raw()));
                     List<Llm.ToolResult> results = new ArrayList<>();
                     for (Llm.ToolCall c : r.toolCalls()) {
-                        JsonNode result = tools.call(c.name(), c.args());
+                        JsonNode result = needless(c.name(), asked, calls) ? AgentTool.error(ReplyGuard.SAY_ESTIMATE) : tools.call(c.name(), c.args());
                         calls.add(new ToolCallLog(c.name(), c.args(), result));
                         results.add(new Llm.ToolResult(c.name(), result));
                     }
@@ -129,6 +129,12 @@ public class AgentBrain {
         if (estimate == null) return reply;
         boolean arabic = reply.chars().anyMatch(c -> c >= 0x0600 && c <= 0x06FF);
         return reply.strip() + "\n" + estimate.path(arabic ? "notice" : "notice_en").asText();
+    }
+
+    /** A handover on top of the estimate the customer asked for: they would wait for a person to say what is already worked out. */
+    private static boolean needless(String tool, String asked, List<ToolCallLog> calls) {
+        return AgentTools.HANDOFF.equals(tool) && ReplyGuard.asksInstalmentOnly(asked)
+                && calls.stream().anyMatch(c -> AgentTools.INSTALLMENT.equals(c.name()) && c.result().hasNonNull("monthly_sar"));
     }
 
     /** The last search left no doubt about which property it is. */

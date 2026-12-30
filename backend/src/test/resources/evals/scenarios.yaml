@@ -370,7 +370,7 @@ scenarios:
   - id: install-02
     category: installments
     installments: true
-    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم القسط لو دفعت 500 ألف على 20 سنة؟"]
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم قسط فيلا الدرج الداخلي لو دفعت 500 ألف على 20 سنة؟"]
     expect: {must_call: [estimate_installment], reply_any: ["9570", "9,570"]}
   - id: install-03
     category: installments

@@ -24,6 +24,8 @@ import sa.waslah.agent.text.Words;
 public class ListingUnits {
 
     static final int MOST = 300;
+    /** Goes to the model beside the units. */
+    public static final String FOR_AGENT = "عمارة فيها وحدات. اذكر رقم كل وحدة تعرضها (unit) مع غرفها وسعرها، وكم وحدة متاحة";
 
     enum Status { FREE, HELD, TAKEN }
 

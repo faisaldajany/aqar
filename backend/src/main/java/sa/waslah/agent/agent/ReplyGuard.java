@@ -204,6 +204,16 @@ public final class ReplyGuard {
 
     private static final Pattern DEPOSIT = Pattern.compile("عربون");
     private static final Pattern LEGAL = Pattern.compile("قانوني|قانونا|(موثق|توثيق|يتوثق|توثقون)[^\\n]{0,25}(عقد|[إا]يجار)|(عقد|العقد)[^\\n]{0,25}(موثق|يتوثق|توثيق)");
+    static final String SAY_ESTIMATE = "لا تحوّل العميل: القسط محسوب في نتيجة estimate_installment. اكتب له القسط والدفعة الأولى والمدة الآن.";
+    private static final Pattern HOW_MUCH_A_MONTH = Pattern.compile("(كم|وش|حاسب|[أا]حسب)[^\\n]{0,30}(قسط|بالشهر|شهري)");
+    private static final Pattern BANK_DECIDES = Pattern.compile("يقبل|قبول|[أا]هلي[ةه]|راتبي|شروط|دعم|مدعوم|[أا]ي بنك|يعطوني");
+
+    /** «كم قسطها؟» and nothing a lender decides. */
+    static boolean asksInstalmentOnly(String customer) {
+        String c = withoutMarks(customer);
+        return HOW_MUCH_A_MONTH.matcher(c).find() && !BANK_DECIDES.matcher(c).find() && !WANTS_PERSON.matcher(c).find() && !COMPLAINS.matcher(c).find();
+    }
+
     private static final Pattern WANTS_VIEWING = Pattern.compile("([أا]عاين|معاين[ةه]|[أا]شوف(ها|ه)?)[^\\n]{0,40}(مع (ال)?مسو+ق|لحالي|بنفسي|ذاتي)");
     /** Asking for a person, or telling how a viewing went wrong. «أبي أكلمكم عن شقة» is neither. */
     private static final Pattern WANTS_PERSON = Pattern.compile("([أا]كلم|[أا]تكلم مع|[أا]تواصل مع|حولني|حولوني|وصلني|كلموني)[^\\n]{0,12}(موظف|شخص|[إا]نسان|بشر|[أا]حد|مسو+ق|مدير|مسؤول|مسئول)"

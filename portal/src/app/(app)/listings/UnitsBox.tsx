@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { Sure } from "@/components/Sure";
 import { Table } from "@/components/Table";
 import { Upgrade } from "@/components/Upgrade";
 import { api, fmt, latinDigits, type Unit } from "@/lib/api";
@@ -55,7 +56,7 @@ export function UnitsBox({ listingId }: { listingId: string }) {
               <td className="num">{fmt(u.price)} ريال</td>
               <td><select aria-label={`حالة ${u.name}`} value={u.status} disabled={busy} onChange={(e) => void run(`/${u.id}`, "PUT", { status: e.target.value })}>
                 <option value="FREE">متاحة</option><option value="HELD">محجوزة</option><option value="TAKEN">راحت</option></select></td>
-              <td><div className="rowbtns"><button type="button" className="btn" disabled={busy} onClick={() => void run(`/${u.id}`, "DELETE")}>حذف</button></div></td>
+              <td><div className="rowbtns"><Sure ask="تأكيد" onSure={() => run(`/${u.id}`, "DELETE")}>حذف</Sure></div></td>
             </tr>
           ))}
         </Table>

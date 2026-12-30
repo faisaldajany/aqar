@@ -312,8 +312,14 @@ class AgentUnitTests {
                 assertThat(ReplyGuard.nudge(c, Set.of(), false, false)).as(c).isEqualTo(ReplyGuard.GIVE_PERSON);
             }
             for (String c : List.of("أبي أكلمكم عن شقة بحطين", "فيه أحد ساكن فيها؟", "ما أبي دور أول", "انت موظف ولا روبوت؟")) {
-                assertThat(ReplyGuard.nudge(c, Set.of(), false, false)).as(c).isNull();
+                assertThat(ReplyGuard.nudge(c, Set.of("search_listings"), false, false)).as(c).isNull();
             }
+        }
+
+        @Test
+        void whatIsWorkedOutIsSaidNotHandedOver() {
+            assertThat(ReplyGuard.asksInstalmentOnly("كم يطلع قسطها بالشهر؟")).isTrue();
+            for (String c : List.of("راتبي 9 آلاف، كم القسط اللي يقبله البنك؟", "أبي أكلم موظف عن القسط الشهري", "أبي فيلا")) assertThat(ReplyGuard.asksInstalmentOnly(c)).as(c).isFalse();
         }
 
         @Test

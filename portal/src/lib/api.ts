@@ -58,6 +58,8 @@ export function saudiMobile(raw: string): string | null {
 /** A stored Saudi mobile the way people write it: 0551234567. Any other number with its +. */
 export const phoneAr = (waId: string) => (/^9665\d{8}$/.test(waId) ? `0${waId.slice(3)}` : `+${waId}`);
 
+export const SIGNED_OUT = "hidaa:signed-out";
+
 /** Calls the Spring API through the same-origin /api proxy; the session cookie rides along. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {};
@@ -88,6 +90,8 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     data = undefined; // not JSON, e.g. a proxy's error page
   }
   if (!res.ok) {
+    // Also from a page that reloads quietly in the background, which would otherwise go on showing old data (app/(app)/layout.tsx).
+    if (res.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
     // The request id finds this call in the server logs; it rides along when the person reports the error.
     call.requestId = res.headers.get("X-Request-Id") ?? (typeof data?.requestId === "string" ? data.requestId : undefined);
     throw new ApiError(res.status, data?.error ?? "error", data?.message ?? fallbackMessage(res.status),

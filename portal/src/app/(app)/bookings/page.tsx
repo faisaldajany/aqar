@@ -128,8 +128,15 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
 
   async function reject() {
     setBusy(true);
-    await api(`/bookings/${booking.id}/reject`, { method: "POST", json: { reason } }).catch(() => undefined);
-    onClose();
+    setError("");
+    try {
+      await api(`/bookings/${booking.id}/reject`, { method: "POST", json: { reason } });
+      onClose();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الاعتذار عن الطلب");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

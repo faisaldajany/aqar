@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Me } from "@/lib/api";
+import { api, ApiError, SIGNED_OUT, type Me } from "@/lib/api";
 import { SessionContext } from "./session";
 import { Icon } from "@/components/Icon";
 import { DemoGuide } from "@/components/DemoGuide";
+import { Failures } from "@/components/Failures";
 import { Shell } from "@/components/Shell";
 import { demoOn, stopDemo } from "@/lib/demo";
 
@@ -58,6 +59,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    const out = () => router.replace("/login");
+    window.addEventListener(SIGNED_OUT, out);
+    return () => window.removeEventListener(SIGNED_OUT, out);
+  }, [router]);
+
   async function logout() {
     if (demoOn()) {
       stopDemo();
@@ -89,6 +96,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>خروج</button>
         </>}>
         {children}
+        <Failures />
       </Shell>
     </SessionContext.Provider>
   );

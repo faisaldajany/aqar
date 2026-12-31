@@ -130,6 +130,8 @@ input[type=tel], input[type=url], input[type=email], input.mono { direction: ltr
 [dir=rtl] input[type=tel], [dir=rtl] input[type=url], [dir=rtl] input[type=email], [dir=rtl] input.mono { text-align: right; }
 /* A Latin-only field (codes, links) still shows its Arabic placeholder from the right while empty. */
 [dir=rtl] input[dir=ltr]:placeholder-shown { text-align: right; }
+/* English pages sit inside the right-to-left document. */
+[lang=en] input[type=tel], [lang=en] input[type=url], [lang=en] input[type=email], [lang=en] input[dir=ltr]:placeholder-shown { text-align: left; }
 input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--btn); margin: 0; flex: none; }
 .f .lbl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .92rem; cursor: pointer; }

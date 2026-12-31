@@ -48,7 +48,7 @@ public class EmbeddedSignupService {
         if (props.whatsapp().isMock()) {
             int already = accounts.count();
             String phoneId = blank(r.phoneNumberId())
-                    ? "mock-pn-" + officeId.toString().substring(0, 8) + (already == 0 ? "" : "-" + UUID.randomUUID().toString().substring(0, 4))
+                    ? TestNumbers.PREFIX + officeId.toString().substring(0, 8) + (already == 0 ? "" : "-" + UUID.randomUUID().toString().substring(0, 4))
                     : r.phoneNumberId();
             requireRoom(officeId, phoneId);
             String shown = "+966 50 000 000" + already % 10;
@@ -66,9 +66,7 @@ public class EmbeddedSignupService {
         meta.subscribeApp(r.wabaId(), token);
         MetaGraphClient.PhoneInfo info = meta.phoneInfo(r.phoneNumberId(), token);
 
-        if (r.coexistence()) {
-            meta.startCoexistenceSync(r.phoneNumberId(), token);
-        } else if (!blank(props.whatsapp().registrationPin())) {
+        if (!r.coexistence() && !blank(props.whatsapp().registrationPin())) {
             meta.register(r.phoneNumberId(), token, props.whatsapp().registrationPin());
         }
 
@@ -78,6 +76,8 @@ public class EmbeddedSignupService {
             return accounts.save(officeId, r.wabaId(), r.phoneNumberId(), info.displayPhone(), info.verifiedName(), token, r.coexistence());
         });
         log.info("Office {} connected WhatsApp number {} (coexistence={})", officeId, r.phoneNumberId(), r.coexistence());
+        // Once the number is ours, so what Meta sends back finds its office.
+        if (r.coexistence()) meta.startCoexistenceSync(r.phoneNumberId(), token);
         provisionTemplates(id);
         return new Result(id, info.displayPhone(), r.coexistence());
     }
@@ -141,6 +141,14 @@ public class EmbeddedSignupService {
         } catch (RuntimeException e) {
             log.warn("WhatsApp account {} not unsubscribed: {}", a.wabaId(), e.getMessage());
         }
+    }
+
+    /** The same by Meta's id for the number, from the team's page. Returns the number as it was shown. */
+    public String disconnect(String phoneNumberId) {
+        WaAccounts.Account a = accounts.byPhoneNumberId(phoneNumberId).orElseThrow(() -> ApiException.notFound("no_number", "الرقم غير مربوط"));
+        String shown = accounts.numbers().stream().filter(n -> n.id().equals(a.id())).map(WaAccounts.Number::displayPhone).findFirst().orElse(phoneNumberId);
+        disconnect(a);
+        return shown;
     }
 
     /** The office's own copies of Hidaa's templates; a failure here never fails the connection (the sync job retries). */

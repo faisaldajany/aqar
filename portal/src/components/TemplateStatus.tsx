@@ -1,11 +1,12 @@
 "use client";
 
 import { Status, type Tone } from "@/components/Status";
-import { t } from "@/lib/i18n";
+import { said, t } from "@/lib/i18n";
 
-export type TemplateRow = { kind: "HANDOFF" | "REMINDER" | "FOLLOWUP" | "REPORT" | "NEW_LISTING" | "CHECKIN" | "OWNER_REPORT" | "PRICE_DROP" | "MISSED_CALL" | "RENEWAL"; name: string; status: string; reason?: string | null; updatedAt: string };
+export type TemplateRow = { kind: string; name: string; status: string; reason?: string | null; updatedAt: string };
 
-const KINDS: Record<TemplateRow["kind"], string> = {
+/** Every kind of WaTemplates.Kind on the server. */
+const KINDS: Record<string, string> = {
   HANDOFF: t("تنبيه المسوق بعميل جديد"),
   REMINDER: t("تذكير العميل بموعد المعاينة"),
   FOLLOWUP: t("سؤال العميل بعد المعاينة"),
@@ -16,12 +17,29 @@ const KINDS: Record<TemplateRow["kind"], string> = {
   PRICE_DROP: t("نزول سعر عقار شافه العميل (تسويقي)"),
   MISSED_CALL: t("الرد على مكالمة ما انرد عليها"),
   RENEWAL: t("تذكير تجديد عقد الإيجار"),
+  OWNER_BID: t("سومة جديدة لمالك العقار"),
+  WHY_NOT: t("سؤال اللي عاين وما كمل عن السبب"),
+  MARKETER_DAY: t("معاينات اليوم للمسوق"),
+  NO_SHOW: t("موعد ثاني للي ما حضر"),
+  AFTER_DEAL: t("شكر وتقييم بعد الصفقة (تسويقي)"),
+  OPEN_HOUSE: t("دعوة ليوم مفتوح (تسويقي)"),
+  MEDIATION: t("تجديد عقد الوساطة للمالك"),
+  RENT_DUE: t("تذكير المستأجر بدفعة الإيجار"),
+  RENT_PAID: t("وصول دفعة الإيجار للمالك"),
+  MAINTENANCE: t("تحديث بلاغ الصيانة"),
 };
 
 const STATUS: Record<string, [string, Tone]> = {
   APPROVED: [t("معتمد"), "ok"], PENDING: [t("قيد مراجعة Meta"), "warn"], IN_APPEAL: [t("قيد الاعتراض"), "warn"],
   PAUSED: [t("موقوف مؤقتا"), "warn"], REJECTED: [t("مرفوض"), "bad"], DISABLED: [t("معطل"), "bad"], ERROR: [t("تعذر الإنشاء"), "bad"],
 };
+
+/** Each reason once, with what it stopped. One that stopped everything is about the number, not the templates. */
+function reasons(rows: TemplateRow[]): string[] {
+  const by = new Map<string, string[]>();
+  for (const r of rows) if (r.reason) by.set(r.reason, [...(by.get(r.reason) ?? []), KINDS[r.kind] ?? r.name]);
+  return [...by].map(([reason, kinds]) => (kinds.length > 3 ? said(reason) : `${kinds.join(t("، "))}: ${said(reason)}`));
+}
 
 /** Meta's review of the office's message templates, used for messages outside WhatsApp's 24-hour window. */
 export function TemplateStatus({ rows, busy, onSync }: { rows: TemplateRow[]; busy: boolean; onSync: () => void }) {
@@ -34,14 +52,14 @@ export function TemplateStatus({ rows, busy, onSync }: { rows: TemplateRow[]; bu
             const [label, cls] = STATUS[r.status] ?? [r.status, "idle"];
             return (
               <li key={r.kind} className="row" style={{ justifyContent: "space-between" }}>
-                <span>{KINDS[r.kind] ?? r.kind}</span>
+                <span>{KINDS[r.kind] ?? r.name}</span>
                 <Status tone={cls} title={r.reason ?? undefined}>{label}</Status>
               </li>
             );
           })}
         </ul>
       )}
-      {rows.some((r) => r.reason) && <p className="small muted">{rows.filter((r) => r.reason).map((r) => `${KINDS[r.kind] ?? r.kind}: ${r.reason}`).join(" · ")}</p>}
+      {reasons(rows).map((r) => <p key={r} className="small" role="status" style={{ margin: 0, overflowWrap: "anywhere" }}>{r}</p>)}
       <div><button type="button" className="btn" disabled={busy} onClick={onSync}>{busy ? t("جار التحديث…") : t("تحديث")}</button></div>
     </div>
   );

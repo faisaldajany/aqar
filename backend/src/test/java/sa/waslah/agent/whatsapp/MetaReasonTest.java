@@ -20,6 +20,13 @@ class MetaReasonTest {
     }
 
     @Test
+    void aLostLinkIsToldApart() {
+        assertThat(MetaGraphClient.tokenRefused("{\"error\":{\"message\":\"Invalid OAuth access token - Cannot parse access token\",\"type\":\"OAuthException\",\"code\":190}}")).isTrue();
+        assertThat(MetaGraphClient.tokenRefused("{\"error\":{\"message\":\"(#200) Permissions error\",\"code\":200}}")).isFalse();
+        assertThat(MetaGraphClient.tokenRefused("<html>502</html>")).isFalse();
+    }
+
+    @Test
     void emptyOrUnreadableBodiesGiveNoReason() {
         assertThat(MetaGraphClient.metaReason(null)).isEmpty();
         assertThat(MetaGraphClient.metaReason("<html>502</html>")).isEmpty();

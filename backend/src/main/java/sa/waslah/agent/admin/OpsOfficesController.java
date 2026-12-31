@@ -47,6 +47,11 @@ class OpsOfficesController {
         return officeAdmin.linkNumber(id, m);
     }
 
+    @PostMapping("/api/ops/offices/{id}/whatsapp/{phoneNumberId}/disconnect")
+    Map<String, Object> freeNumber(@PathVariable UUID id, @PathVariable String phoneNumberId) {
+        return officeAdmin.freeNumber(id, phoneNumberId);
+    }
+
     @PostMapping({"/api/ops/offices/{id}/fal", "/admin/offices/{id}/fal"})
     Map<String, Object> fal(@PathVariable UUID id, @RequestBody OfficeAdmin.FalDecision d) {
         return officeAdmin.fal(id, d);

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -27,6 +29,7 @@ public class MetaGraphClient {
     public record TemplateState(String id, String name, String status, String rejectedReason) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(MetaGraphClient.class);
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final RestClient http;
@@ -78,17 +81,25 @@ public class MetaGraphClient {
     }
 
     /**
-     * Coexistence (number stays on the WhatsApp Business app): asks Meta to sync the app's contacts
-     * and then its recent chat history. Must be called soon after onboarding.
+     * Coexistence (number stays on the WhatsApp Business app): asks Meta for the app's contacts and its recent chats. Meta
+     * gives each once per onboarding, so a number that was connected before is refused (#135000), and the number works
+     * without them. So a refusal is logged and never thrown. Returns what Meta agreed to send.
      */
-    public void startCoexistenceSync(String phoneNumberId, String token) {
-        for (String syncType : new String[] {"smb_app_state_sync", "history"}) {
-            call(() -> http.post().uri("/{id}/smb_app_data", phoneNumberId)
-                    .headers(h -> h.setBearerAuth(token))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("messaging_product", "whatsapp", "sync_type", syncType))
-                    .retrieve().body(JsonNode.class));
+    public List<String> startCoexistenceSync(String phoneNumberId, String token) {
+        List<String> agreed = new ArrayList<>();
+        for (String syncType : List.of("smb_app_state_sync", "history")) {
+            try {
+                call(() -> http.post().uri("/{id}/smb_app_data", phoneNumberId)
+                        .headers(h -> h.setBearerAuth(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of("messaging_product", "whatsapp", "sync_type", syncType))
+                        .retrieve().body(JsonNode.class));
+                agreed.add(syncType);
+            } catch (ApiException e) {
+                log.warn("{} not synced for number {}: {}", syncType, phoneNumberId, e.getMessage());
+            }
         }
+        return agreed;
     }
 
     /** Only for numbers moved fully to the Cloud API (not coexistence). */
@@ -132,8 +143,7 @@ public class MetaGraphClient {
                 return findTemplate(wabaId, token, name, language)
                         .orElseThrow(() -> ApiException.badGateway("meta_error", "رفضت Meta إنشاء القالب " + name + "."));
             }
-            throw ApiException.badGateway("meta_template_failed", "رفضت Meta إنشاء القالب " + name + " (" + e.getStatusCode().value()
-                    + "): " + truncate(err, 300));
+            throw refused(e);
         }
     }
 
@@ -169,11 +179,30 @@ public class MetaGraphClient {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
-            String reason = metaReason(e.getResponseBodyAsString());
-            throw ApiException.badGateway("meta_error", "رفضت Meta الطلب (" + e.getStatusCode().value() + ")"
-                    + (reason.isEmpty() ? "." : ": \u2068" + reason + "\u2069")); // isolate Meta's English inside Arabic
+            throw refused(e);
         } catch (RestClientException e) {
             throw ApiException.badGateway("meta_unreachable", "لم يصل رد مفهوم من Meta: " + truncate(e.getMessage(), 200));
+        }
+    }
+
+    /** The code of a refusal because the number's key is wrong, expired or taken back: nothing works until it is connected again. */
+    static final String LINK_LOST = "meta_link_lost";
+
+    private static ApiException refused(RestClientResponseException e) {
+        String body = e.getResponseBodyAsString();
+        if (tokenRefused(body)) return ApiException.badGateway(LINK_LOST, "انقطع ربط الرقم مع Meta. افصله واربطه من جديد");
+        String reason = metaReason(body);
+        return ApiException.badGateway("meta_error", "رفضت Meta الطلب (" + e.getStatusCode().value() + ")"
+                + (reason.isEmpty() ? "." : ": \u2068" + reason + "\u2069")); // isolate Meta's English inside Arabic
+    }
+
+    /** Meta's error 190. */
+    static boolean tokenRefused(String body) {
+        if (body == null || body.isBlank()) return false;
+        try {
+            return JSON.readTree(body).path("error").path("code").asInt() == 190;
+        } catch (Exception e) {
+            return false;
         }
     }
 

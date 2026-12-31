@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import sa.waslah.agent.common.ApiException;
 import sa.waslah.agent.common.Riyadh;
 import sa.waslah.agent.config.ReportProperties;
 import sa.waslah.agent.config.WaslahProperties;
@@ -180,6 +181,11 @@ public class WaTemplates {
             } catch (RuntimeException e) {
                 log.warn("Template {} not created for account {}: {}", k.templateName, acct.id(), e.getMessage());
                 upsert(acct, k, TemplateStatus.ERROR.name(), null, e.getMessage());
+                // The same answer awaits the rest, and it is not about any of them.
+                if (e instanceof ApiException a && MetaGraphClient.LINK_LOST.equals(a.code())) {
+                    jdbc.sql("update wa_templates set reason = ? where wa_account_id = ? and status = 'ERROR'").params(e.getMessage(), acct.id()).update();
+                    return;
+                }
             }
         }
     }

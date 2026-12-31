@@ -92,6 +92,13 @@ public class OfficeAdmin {
         return r;
     }
 
+    /** Frees a number, so another office can connect it. The office's conversations stay. */
+    Map<String, Object> freeNumber(UUID id, String phoneNumberId) {
+        String shown = TenantContext.call(id, () -> signup.disconnect(phoneNumberId));
+        audit.record("WA_DISCONNECTED", id, phoneNumberId, shown);
+        return Map.of("disconnected", true);
+    }
+
     Map<String, Object> fal(UUID id, FalDecision d) {
         if (d == null || (d.status() != FalStatus.VERIFIED && d.status() != FalStatus.REJECTED)) {
             throw ApiException.badRequest("bad_status", "VERIFIED or REJECTED");

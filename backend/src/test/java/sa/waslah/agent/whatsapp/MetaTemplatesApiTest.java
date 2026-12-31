@@ -50,6 +50,16 @@ class MetaTemplatesApiTest {
     }
 
     @Test
+    void oldChatsRefusedDoNotStopTheConnection() {
+        String url = "https://graph.facebook.com/v23.0/PN1/smb_app_data";
+        server.expect(requestTo(url)).andExpect(jsonPath("$.sync_type").value("smb_app_state_sync"))
+                .andRespond(withBadRequest().contentType(MediaType.APPLICATION_JSON).body("{\"error\":{\"message\":\"(#135000) Generic user error\",\"code\":135000}}"));
+        server.expect(requestTo(url)).andExpect(jsonPath("$.sync_type").value("history")).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        assertThat(meta.startCoexistenceSync("PN1", "tok")).containsExactly("history");
+        server.verify();
+    }
+
+    @Test
     void theReminderAsksWithTwoButtons() {
         WaTemplates.Kind k = WaTemplates.Kind.REMINDER;
         server.expect(requestTo("https://graph.facebook.com/v23.0/WABA1/message_templates"))

@@ -6,6 +6,8 @@
 .office { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 18px 0; }
 .office b { font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; }
 .office span { color: var(--muted); font-size: .85rem; }
+.kind::first-letter { text-transform: uppercase; }
+.other { font-size: .85rem; color: inherit; }
 
 .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; background: var(--line); }
 .track::-webkit-scrollbar { display: none; }

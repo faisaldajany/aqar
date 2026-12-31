@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
 import { api, ApiError, timeAgoAr, type MissedCallState } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 /** A WhatsApp message to whoever called the office and got no answer; the office's phone reports the call to an address. */
 export function MissedCalls() {
@@ -23,7 +24,7 @@ export function MissedCalls() {
     try {
       setS(await api<MissedCallState>("/missed-calls/address", { method }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+      setError(e instanceof ApiError ? e.message : t("تعذر الحفظ"));
     } finally {
       setBusy(false);
     }
@@ -31,9 +32,9 @@ export function MissedCalls() {
   async function copy(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setNote("انتسخ العنوان");
+      setNote(t("انتسخ العنوان"));
     } catch {
-      setNote("انسخ العنوان من الخانة");
+      setNote(t("انسخ العنوان من الخانة"));
     }
   }
 
@@ -41,32 +42,32 @@ export function MissedCalls() {
     <section className="card" aria-labelledby="mc-h" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="followups">
         <div style={{ flex: "1 1 340px" }}>
-          <h2 id="mc-h">المكالمات اللي ما انرد عليها</h2>
+          <h2 id="mc-h">{t("المكالمات اللي ما انرد عليها")}</h2>
         </div>
-        {!s.url && <button type="button" className="btn primary" disabled={busy} onClick={() => void run("POST")}>شغلها</button>}
+        {!s.url && <button type="button" className="btn primary" disabled={busy} onClick={() => void run("POST")}>{t("شغلها")}</button>}
       </div>
       {s.url && (
         <>
           <ol className="steps">
-            <li>ثبت تطبيق أتمتة على جوال المكتب، مثل MacroDroid</li>
-            <li>أنشئ أمر جديد: المشغل «مكالمة فائتة»، والإجراء «طلب HTTP» من نوع POST</li>
+            <li>{t("ثبت تطبيق أتمتة على جوال المكتب، مثل MacroDroid")}</li>
+            <li>{t("أنشئ أمر جديد: المشغل «مكالمة فائتة»، والإجراء «طلب HTTP» من نوع POST")}</li>
             <li>
-              انسخ هذا العنوان في خانة الرابط
+              {t("انسخ هذا العنوان في خانة الرابط")}
               <div className="row" style={{ marginTop: 6 }}>
-                <input readOnly dir="ltr" className="mono" value={s.url} aria-label="عنوان المكالمات" onFocus={(e) => e.target.select()} style={{ flex: "1 1 260px" }} />
-                <button type="button" className="btn" onClick={() => void copy(s.url!)}>نسخ</button>
+                <input readOnly dir="ltr" className="mono" value={s.url} aria-label={t("عنوان المكالمات")} onFocus={(e) => e.target.select()} style={{ flex: "1 1 260px" }} />
+                <button type="button" className="btn" onClick={() => void copy(s.url!)}>{t("نسخ")}</button>
               </div>
             </li>
-            <li>في محتوى الطلب اختر رقم المتصل من قائمة المتغيرات، ثم جربها من جوال ثاني</li>
+            <li>{t("في محتوى الطلب اختر رقم المتصل من قائمة المتغيرات، ثم جربها من جوال ثاني")}</li>
           </ol>
-          <p className="small muted" style={{ margin: 0 }}>لا تشارك العنوان مع أحد، من يملكه يقدر يرسل من رقمك</p>
+          <p className="small muted" style={{ margin: 0 }}>{t("لا تشارك العنوان مع أحد، من يملكه يقدر يرسل من رقمك")}</p>
           <p className="small" role="status" style={{ margin: 0 }}>
-            {s.templateStatus !== "APPROVED" ? "تبدأ الرسائل بعد أن تعتمد Meta قالب «الرد على مكالمة ما انرد عليها» على رقمكم"
-              : !s.last ? "ما وصلتنا أي مكالمة حتى الآن" : s.last.sent ? `آخر رسالة ${timeAgoAr(s.last.at)}، والمجموع ${s.sentLast30Days} خلال 30 يوم` : `آخر مكالمة ما انرسلت لها رسالة: ${s.last.error}`}
+            {s.templateStatus !== "APPROVED" ? t("تبدأ الرسائل بعد أن تعتمد Meta قالب «الرد على مكالمة ما انرد عليها» على رقمكم")
+              : !s.last ? t("ما وصلتنا أي مكالمة حتى الآن") : s.last.sent ? t`آخر رسالة ${timeAgoAr(s.last.at)}، والمجموع ${s.sentLast30Days} خلال 30 يوم` : t`آخر مكالمة ما انرسلت لها رسالة: ${s.last.error}`}
           </p>
           <div className="row">
-            <button type="button" className="btn" disabled={busy} onClick={() => void run("POST")}>عنوان جديد</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => void run("DELETE")}>إيقاف</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void run("POST")}>{t("عنوان جديد")}</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void run("DELETE")}>{t("إيقاف")}</button>
           </div>
         </>
       )}

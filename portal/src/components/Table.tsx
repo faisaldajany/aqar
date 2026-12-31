@@ -3,6 +3,7 @@
 import { Children, cloneElement, isValidElement, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { FACTS, type Density } from "@/lib/density";
 import { useFew } from "./Few";
+import { t } from "@/lib/i18n";
 
 type RowProps = { children?: ReactNode; "data-open"?: boolean };
 
@@ -11,7 +12,7 @@ function row(tr: ReactElement<RowProps>, open: boolean, toggle: () => void): Rea
   const cells = Children.toArray(tr.props.children);
   if (cells.length <= FACTS + 2) return tr; // the name, the facts and the actions
   return cloneElement(tr, { "data-open": open }, ...cells,
-    <td key="more" className="morecell"><button type="button" className="linkbtn" aria-expanded={open} onClick={toggle}>{open ? "أقل" : "كل التفاصيل"}</button></td>);
+    <td key="more" className="morecell"><button type="button" className="linkbtn" aria-expanded={open} onClick={toggle}>{open ? t("أقل") : t("كل التفاصيل")}</button></td>);
 }
 
 /**

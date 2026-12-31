@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Lang } from "@/lib/i18n";
+import type { SiteLang } from "@/lib/i18n";
 import { COPY } from "./copy";
 import s from "./home.module.css";
 
@@ -11,7 +11,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const useSafeLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** A new property, and which earlier customers it fits: the same rule the portal uses (budget, or up to 10% over it). */
-export function Matches({ lang }: { lang: Lang }) {
+export function Matches({ lang }: { lang: SiteLang }) {
   const c = COPY[lang].match;
   const [at, setAt] = useState(0);
   const [price, setPrice] = useState(c.listings[0].price);
@@ -79,7 +79,7 @@ export function Matches({ lang }: { lang: Lang }) {
 }
 
 /** The same three messages, with Hidaa and without it. */
-export function Compare({ lang }: { lang: Lang }) {
+export function Compare({ lang }: { lang: SiteLang }) {
   const c = COPY[lang].compare;
   const [on, setOn] = useState(true);
   const [touched, setTouched] = useState(false);
@@ -119,7 +119,7 @@ export function Minutes({ children }: { children: ReactNode }) {
 const PLANS = [{ price: 199, chats: 100 }, { price: 499, chats: 500 }, { price: 999, chats: 2000 }];
 
 /** The month's price for a number of conversations: the cheapest plan, with its extra conversations (the first plan sells none). */
-export function Pricing({ lang }: { lang: Lang }) {
+export function Pricing({ lang }: { lang: SiteLang }) {
   const c = COPY[lang].pricing;
   const [n, setN] = useState(300);
   const costs = PLANS.map((p, i) => (i === 0 && n > p.chats ? Infinity : p.price + Math.max(0, n - p.chats) * 0.5));
@@ -154,7 +154,7 @@ export function Pricing({ lang }: { lang: Lang }) {
 }
 
 /** A question to the support inbox. */
-export function Talk({ lang }: { lang: Lang }) {
+export function Talk({ lang }: { lang: SiteLang }) {
   const c = COPY[lang].talk;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null);

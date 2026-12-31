@@ -19,19 +19,19 @@ export default function LoginPage() {
   return (
     <AuthPage>
       <Form className="authform" onSubmit={signIn}>
-        <h1>{t("تسجيل الدخول", "Sign in")}</h1>
-        <Field name="email" label={t("البريد الإلكتروني", "Email")}>
+        <h1>{t("تسجيل الدخول")}</h1>
+        <Field name="email" label={t("البريد الإلكتروني")}>
           <input type="email" autoComplete="email" maxLength={200} required
-            data-required={t("اكتب بريدك الذي سجلت به", "Enter the email you registered with")} />
+            data-required={t("اكتب بريدك الذي سجلت به")} />
         </Field>
         <Field name="password"
-          label={<span className="lbl">{t("كلمة المرور", "Password")} <Link href="/forgot" className="small">{t("نسيت كلمة المرور؟", "Forgot your password?")}</Link></span>}>
+          label={<span className="lbl">{t("كلمة المرور")} <Link href="/forgot" className="small">{t("نسيت كلمة المرور؟")}</Link></span>}>
           <input type="password" autoComplete="current-password" maxLength={128} required
-            data-required={t("اكتب كلمة المرور", "Enter your password")} />
+            data-required={t("اكتب كلمة المرور")} />
         </Field>
-        <Submit busyLabel={t("جار الدخول…", "Signing in…")}>{t("دخول", "Sign in")}</Submit>
+        <Submit busyLabel={t("جار الدخول…")}>{t("دخول")}</Submit>
         <p className="small muted">
-          {t("مكتب جديد؟", "New office?")} <Link href="/signup">{t("سجل مكتبك", "Register your office")}</Link> · <Link href="/contact">{t("تواصل معنا", "Contact us")}</Link>
+          {t("مكتب جديد؟")} <Link href="/signup">{t("سجل مكتبك")}</Link> · <Link href="/contact">{t("تواصل معنا")}</Link>
         </p>
       </Form>
     </AuthPage>

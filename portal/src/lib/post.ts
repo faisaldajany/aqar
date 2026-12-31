@@ -1,13 +1,16 @@
 import type { Listing, WantedItem } from "@/lib/api";
 import { priceText } from "@/lib/price";
+import { dirOf, t, translate, type Lang, type Translate } from "@/lib/i18n";
+import { nameIn } from "@/lib/names";
 import { qrImage } from "@/lib/qr";
 import { COLOURS } from "@/theme";
 
+
 export type PostFormat = { id: string; name: string; w: number; h: number };
 export const FORMATS: PostFormat[] = [
-  { id: "story", name: "سناب", w: 1080, h: 1920 },
-  { id: "square", name: "انستقرام", w: 1080, h: 1080 },
-  { id: "x", name: "إكس", w: 1600, h: 900 },
+  { id: "story", name: t("سناب"), w: 1080, h: 1920 },
+  { id: "square", name: t("انستقرام"), w: 1080, h: 1080 },
+  { id: "x", name: t("إكس"), w: 1600, h: 900 },
 ];
 
 function load(src: string): Promise<HTMLImageElement> {
@@ -20,12 +23,13 @@ function load(src: string): Promise<HTMLImageElement> {
 }
 
 const n = (x: number) => Number(x).toLocaleString("en-US");
+const first = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fonts = () => Promise.all([document.fonts.load("700 40px Ghain", "ا1"), document.fonts.load("400 30px Ghain", "ا1")]);
 
-/** Writes lines that end at {@code right}. A long one gets smaller, never cut. */
-function writer(c: CanvasRenderingContext2D, right: number, max: number, u: number) {
-  c.direction = "rtl";
-  c.textAlign = "right";
+/** Writes lines that start at the reader's side of {@code left} and {@code left + max}. A long one gets smaller, never cut. */
+function writer(c: CanvasRenderingContext2D, left: number, max: number, u: number, rtl: boolean) {
+  c.direction = rtl ? "rtl" : "ltr";
+  c.textAlign = rtl ? "right" : "left";
   c.textBaseline = "alphabetic";
   return (s: string, y: number, size: number, color: string, head = false, width = max) => {
     let px = size * u;
@@ -33,17 +37,18 @@ function writer(c: CanvasRenderingContext2D, right: number, max: number, u: numb
     c.font = font();
     while (c.measureText(s).width > width && px > 16 * u) { px -= 2 * u; c.font = font(); }
     c.fillStyle = color;
-    c.fillText(s, right, y);
+    c.fillText(s, rtl ? left + max : left, y);
   };
 }
 
 /** Who made it, on the photo's lower left corner: quiet words, then Hidaa's mark and name together, then the site. */
-function madeBy(c: CanvasRenderingContext2D, pic: { x: number; y: number; w: number; h: number }, u: number, dark: string, bright: string) {
+function madeBy(c: CanvasRenderingContext2D, pic: { x: number; y: number; w: number; h: number }, u: number, dark: string, bright: string, lang: Lang) {
+  const rtl = dirOf(lang) === "rtl", tl = translate(lang), brand = tl("حداء");
   const h = 60 * u, pad = 20 * u, mark = 40 * u;
   const font = (weight: number, px: number) => `${weight} ${px * u}px Ghain, sans-serif`;
-  const words = [ // right to left, each with the space before it
-    { text: "التصميم من", font: font(400, 22), color: "rgba(255,255,255,.7)", before: 0 },
-    { text: "حداء", font: font(700, 30), color: "#fff", before: 14 * u + mark + 6 * u },
+  const words = [ // in reading order, each with the space before it
+    { text: tl("التصميم من"), font: font(400, 22), color: "rgba(255,255,255,.7)", before: 0 },
+    { text: brand, font: font(700, 30), color: "#fff", before: 14 * u + mark + 6 * u },
     { text: "hidaaco.com", font: font(400, 24), color: "#fff", before: 16 * u },
   ].map((w) => { c.font = w.font; return { ...w, width: c.measureText(w.text).width }; });
   const w = pad * 2 + words.reduce((t, x) => t + x.before + x.width, 0);
@@ -56,16 +61,17 @@ function madeBy(c: CanvasRenderingContext2D, pic: { x: number; y: number; w: num
   c.fill();
   c.restore();
   c.textBaseline = "middle";
-  c.textAlign = "right";
-  c.direction = "rtl";
-  let right = x + w - pad;
+  c.textAlign = "left";
+  c.direction = rtl ? "rtl" : "ltr";
+  let read = pad; // how far along, from the side reading starts
+  const at = (from: number, width: number) => (rtl ? x + w - from - width : x + from);
   for (const word of words) {
-    right -= word.before;
+    read += word.before;
     c.font = word.font;
     c.fillStyle = word.color;
-    c.fillText(word.text, right, mid + 2 * u);
-    if (word.text === "حداء") {
-      const k = mark / 64, mx = right + 6 * u, my = mid - 34 * k;
+    c.fillText(word.text, at(read, word.width), mid + 2 * u);
+    if (word.text === brand) {
+      const k = mark / 64, mx = at(read - 6 * u - mark, mark), my = mid - 34 * k;
       for (const [cx, cy, r, color] of [[12, 44, 8, "#fff"], [32, 44, 8, "#fff"], [52, 24, 9, bright]] as const) {
         c.fillStyle = color;
         c.beginPath();
@@ -73,19 +79,19 @@ function madeBy(c: CanvasRenderingContext2D, pic: { x: number; y: number; w: num
         c.fill();
       }
     }
-    right -= word.width;
+    read += word.width;
   }
 }
 
 /**
  * The photo above, and a dark band under it with what an ad must say: what it is, the price, and both licence numbers.
- * On the wide one the band stands beside the photo.
+ * On the wide one the band stands beside the photo. In {@code lang}, and laid out from its side.
  */
-export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l: Listing; photo: string; url: string; office: string; fal: string }) {
+export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l: Listing; photo: string; url: string; office: string; fal: string; lang: Lang }) {
   const [photo, qr] = await Promise.all([load(d.photo), qrImage(d.url).then(load), fonts()]);
   const c = canvas.getContext("2d");
   if (!c) throw new Error("no canvas");
-  const { dark, bright } = COLOURS;
+  const { dark, bright } = COLOURS, { lang } = d, rtl = dirOf(lang) === "rtl", tl = translate(lang);
   const wide = f.w > f.h, pad = f.w * (wide ? 0.035 : 0.065);
   const band = wide ? { x: 0, y: 0, w: f.w * 0.42, h: f.h } : { x: 0, y: f.h * (f.h > f.w ? 0.62 : 0.45), w: f.w, h: f.h * (f.h > f.w ? 0.38 : 0.55) };
   const pic = wide ? { x: band.w, y: 0, w: f.w - band.w, h: f.h } : { x: 0, y: 0, w: f.w, h: band.y };
@@ -95,65 +101,72 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   c.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, pic.x, pic.y, pic.w, pic.h);
   c.fillStyle = dark;
   c.fillRect(band.x, band.y, band.w, band.h);
-  madeBy(c, pic, Math.min(f.w, f.h) / 1080, dark, bright);
+  madeBy(c, pic, Math.min(f.w, f.h) / 1080, dark, bright, lang);
 
-  const right = band.x + band.w - pad, max = band.w - pad * 2, u = Math.min(f.w, f.h) / 1080;
-  const text = writer(c, right, max, u);
+  const max = band.w - pad * 2, u = Math.min(f.w, f.h) / 1080;
+  const text = writer(c, band.x + pad, max, u, rtl);
   const { l } = d, q = (wide ? 280 : 250) * u;
   let y = band.y + (wide ? f.h * 0.17 : pad + 34 * u);
-  text(`${l.purpose === "SALE" ? "للبيع" : "للإيجار"} في ${l.district}`, y, 38, bright);
+  text(first(tl`${l.purpose === "SALE" ? tl("للبيع") : tl("للإيجار")} في ${nameIn(lang, l.district)}`), y, 38, bright);
   y += 82 * u;
-  text(l.title, y, 58, "#fff", true);
+  text(nameIn(lang, l.title), y, 58, "#fff", true);
   y += 62 * u;
-  text([l.areaSqm ? `${n(l.areaSqm)} م²` : null, l.rooms ? `${l.rooms} غرف` : null].filter(Boolean).join("، "), y, 36, "rgba(255,255,255,.75)");
+  text([l.areaSqm ? tl`${n(l.areaSqm)} م²` : null, l.rooms ? tl`${l.rooms} غرف` : null].filter(Boolean).join(tl("، ")), y, 36, "rgba(255,255,255,.75)");
   y += 96 * u;
   const bottom = band.y + band.h - pad, beside = max - q - 30 * u;
-  text(priceText(l), y, 68, "#fff", true, y > bottom - q ? beside : max);
+  text(priceText(l, tl), y, 68, "#fff", true, y > bottom - q ? beside : max);
 
-  c.drawImage(qr, band.x + pad, bottom - q, q, q);
-  text(d.office, bottom - 76 * u, 34, "#fff", true, beside);
-  text(`رخصة فال ${d.fal}`, bottom - 36 * u, 25, "rgba(255,255,255,.75)", false, beside);
-  text(`ترخيص الإعلان ${l.adLicense}`, bottom, 25, "rgba(255,255,255,.75)", false, beside);
+  c.drawImage(qr, rtl ? band.x + pad : band.x + band.w - pad - q, bottom - q, q, q);
+  text(nameIn(lang, d.office), bottom - 76 * u, 34, "#fff", true, beside);
+  text(tl`رخصة فال ${d.fal}`, bottom - 36 * u, 25, "rgba(255,255,255,.75)", false, beside);
+  text(tl`ترخيص الإعلان ${l.adLicense}`, bottom, 25, "rgba(255,255,255,.75)", false, beside);
 }
 
-const waiting = (k: number) => (k === 1 ? "عندنا عميل ينتظر" : k === 2 ? "عندنا عميلين ينتظرون" : k <= 10 ? `عندنا ${k} عملاء ينتظرون` : `عندنا ${n(k)} عميل ينتظرون`);
-const kind = (w: WantedItem) => `${w.type} ${w.purpose === "SALE" ? "للشراء" : "للإيجار"} في ${w.district}`;
+const waiting = (k: number, tl: Translate) =>
+  (k === 1 ? tl("عندنا عميل ينتظر") : k === 2 ? tl("عندنا عميلين ينتظرون") : k <= 10 ? tl`عندنا ${k} عملاء ينتظرون` : tl`عندنا ${n(k)} عميل ينتظرون`);
+const looking = (w: WantedItem, tl: Translate) => (w.purpose === "SALE" ? tl("للشراء") : tl("للإيجار"));
+const money = (w: WantedItem, tl: Translate) => tl`ميزانيتهم حول ${priceText({ price: w.budget!, purpose: w.purpose }, tl)}`;
 
 /** The same words under the picture, to paste with it. */
-export const wantedWords = (w: WantedItem, office: string, fal: string, url: string) =>
-  [`مطلوب ${kind(w)}`, waiting(w.customers), w.budget ? `ميزانيتهم حول ${n(w.budget)} ريال${w.purpose === "RENT" ? " بالسنة" : ""}` : null, `عندك؟ راسلنا ${url}`, `${office}، رخصة فال ${fal}`].filter(Boolean).join("\n");
+export function wantedWords(w: WantedItem, office: string, fal: string, url: string, lang: Lang) {
+  const tl = translate(lang);
+  return [tl`مطلوب ${tl`${tl(w.type)} ${looking(w, tl)} في ${nameIn(lang, w.district)}`}`, waiting(w.customers, tl), w.budget ? money(w, tl) : null,
+    tl`عندك؟ راسلنا ${url}`, tl`${nameIn(lang, office)}، رخصة فال ${fal}`].filter(Boolean).join("\n");
+}
 
 /** Opens the office's WhatsApp with what an owner would say, so the agent takes the property's details from there. */
-export const ownerLink = (w: WantedItem, whatsapp: string) =>
-  `https://wa.me/${whatsapp}?text=${encodeURIComponent(`السلام عليكم، عندي ${w.type} ${w.purpose === "SALE" ? "للبيع" : "للإيجار"} في ${w.district} وأبي أعرضها عندكم`)}`;
+export function ownerLink(w: WantedItem, whatsapp: string, lang: Lang) {
+  const tl = translate(lang);
+  return `https://wa.me/${whatsapp}?text=${encodeURIComponent(tl`السلام عليكم، عندي ${tl(w.type)} ${w.purpose === "SALE" ? tl("للبيع") : tl("للإيجار")} في ${nameIn(lang, w.district)} وأبي أعرضها عندكم`)}`;
+}
 
 /** «مطلوب»: no photo, since there is no property yet. The number of customers is the picture. */
-export async function drawWanted(canvas: HTMLCanvasElement, f: PostFormat, d: { w: WantedItem; url: string; office: string; fal: string }) {
+export async function drawWanted(canvas: HTMLCanvasElement, f: PostFormat, d: { w: WantedItem; url: string; office: string; fal: string; lang: Lang }) {
   const [qr] = await Promise.all([qrImage(d.url).then(load), fonts()]);
   const c = canvas.getContext("2d");
   if (!c) throw new Error("no canvas");
-  const { dark, bright } = COLOURS, { w } = d, u = Math.min(f.w, f.h) / 1080, wide = f.w > f.h, pad = 84 * u;
+  const { dark, bright } = COLOURS, { w, lang } = d, u = Math.min(f.w, f.h) / 1080, wide = f.w > f.h, pad = 84 * u;
+  const rtl = dirOf(lang) === "rtl", tl = translate(lang);
   c.fillStyle = dark;
   c.fillRect(0, 0, f.w, f.h);
-  const text = writer(c, f.w - pad, f.w - pad * 2, u), bottom = f.h - pad, q = (wide ? 300 : 260) * u;
+  const text = writer(c, pad, f.w - pad * 2, u, rtl), bottom = f.h - pad, q = (wide ? 300 : 260) * u;
   // The kind and the place on lines of their own: read from across a feed, and larger on the tall one.
-  const tall = f.h > f.w, k = tall ? 1.3 : 1;
+  const tall = f.h > f.w, k = tall ? 1.3 : 1, beside = f.w - pad * 3 - q;
   let y = tall ? f.h * 0.24 : pad + 50 * u;
-  text("مطلوب", y, 64 * k, bright, true);
+  text(tl("مطلوب"), y, 64 * k, bright, true);
   y += 142 * u * k;
-  text(`${w.type} ${w.purpose === "SALE" ? "للشراء" : "للإيجار"}`, y, 118 * k, "#fff", true);
+  text(`${tl(w.type)} ${looking(w, tl)}`, y, 118 * k, "#fff", true);
   y += 132 * u * k;
-  text(`في ${w.district}`, y, 118 * k, "#fff", true);
+  text(tl`في ${nameIn(lang, w.district)}`, y, 118 * k, "#fff", true);
   y += 118 * u * k;
-  text(waiting(w.customers), y, 52 * k, "#fff", false, wide ? f.w - pad * 3 - q : undefined);
+  text(waiting(w.customers, tl), y, 52 * k, "#fff", false, wide ? beside : undefined);
   if (w.budget) {
     y += 74 * u * k;
-    text(`ميزانيتهم حول ${n(w.budget)} ريال${w.purpose === "RENT" ? " بالسنة" : ""}`, y, 42 * k, "rgba(255,255,255,.75)", false, wide ? f.w - pad * 3 - q : undefined);
+    text(money(w, tl), y, 42 * k, "rgba(255,255,255,.75)", false, wide ? beside : undefined);
   }
-  c.drawImage(qr, pad, bottom - q, q, q);
-  const beside = f.w - pad * 3 - q;
-  text("عندك مثل هذا العقار؟ صور الرمز", bottom - 190 * u, 44, bright, true, beside);
-  text(d.office, bottom - 118 * u, 40, "#fff", true, beside);
-  text(`رخصة فال ${d.fal}`, bottom - 72 * u, 28, "rgba(255,255,255,.75)", false, beside);
-  text("التصميم من حداء، hidaaco.com", bottom - 8 * u, 26, "rgba(255,255,255,.6)", false, beside);
+  c.drawImage(qr, rtl ? pad : f.w - pad - q, bottom - q, q, q);
+  text(tl("عندك مثل هذا العقار؟ صور الرمز"), bottom - 190 * u, 44, bright, true, beside);
+  text(nameIn(lang, d.office), bottom - 118 * u, 40, "#fff", true, beside);
+  text(tl`رخصة فال ${d.fal}`, bottom - 72 * u, 28, "rgba(255,255,255,.75)", false, beside);
+  text(tl("التصميم من حداء، hidaaco.com"), bottom - 8 * u, 26, "rgba(255,255,255,.6)", false, beside);
 }

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, latinDigits, type InstallmentTerms } from "@/lib/api";
 import { useHas } from "../session";
+import { t, said } from "@/lib/i18n";
 
 const num = (f: FormData, k: string) => Number(latinDigits(String(f.get(k) ?? "")).replace(/[^\d.]/g, ""));
 
@@ -21,7 +22,7 @@ export function Installments() {
     try {
       setD(await api<InstallmentTerms>("/installments", init));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+      setError(e instanceof ApiError ? e.message : t("تعذر الحفظ"));
     }
   }
   function save(e: FormEvent<HTMLFormElement>) {
@@ -31,17 +32,17 @@ export function Installments() {
   }
   return (
     <form key={d.terms ? "on" : "off"} className="card" onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <h2>القسط التقريبي</h2>
+      <h2>{t("القسط التقريبي")}</h2>
       <div className="grid3">
-        <label className="f">نسبة الربح السنوية %<input name="rate" type="text" inputMode="decimal" required defaultValue={d.terms?.rate ?? ""} /></label>
-        <label className="f">المدة بالسنين<input name="years" type="text" inputMode="numeric" required defaultValue={d.terms?.years ?? ""} /></label>
-        <label className="f">الدفعة الأولى %<input name="down" type="text" inputMode="numeric" required defaultValue={d.terms?.down ?? ""} /></label>
+        <label className="f">{t("نسبة الربح السنوية %")}<input name="rate" type="text" inputMode="decimal" required defaultValue={d.terms?.rate ?? ""} /></label>
+        <label className="f">{t("المدة بالسنين")}<input name="years" type="text" inputMode="numeric" required defaultValue={d.terms?.years ?? ""} /></label>
+        <label className="f">{t("الدفعة الأولى %")}<input name="down" type="text" inputMode="numeric" required defaultValue={d.terms?.down ?? ""} /></label>
       </div>
-      {d.example && <p className="small" role="status">{d.example}</p>}
+      {d.example && <p className="small" role="status">{said(d.example)}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn primary">حفظ</button>
-        {d.terms && <button type="button" className="btn" onClick={() => void run({ method: "DELETE" })}>أوقف التقدير</button>}
+        <button className="btn primary">{t("حفظ")}</button>
+        {d.terms && <button type="button" className="btn" onClick={() => void run({ method: "DELETE" })}>{t("أوقف التقدير")}</button>}
       </div>
     </form>
   );

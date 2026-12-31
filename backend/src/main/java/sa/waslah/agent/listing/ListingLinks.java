@@ -36,8 +36,10 @@ public class ListingLinks {
     private final RateLimiter limits;
     private final PlanLimits plans;
     private final ListingUnits units;
+    private final Names names;
 
-    public ListingLinks(JdbcClient jdbc, ListingStore listings, PublicPages pages, RateLimiter limits, PlanLimits plans, ListingUnits units) {
+    public ListingLinks(JdbcClient jdbc, ListingStore listings, PublicPages pages, RateLimiter limits, PlanLimits plans, ListingUnits units, Names names) {
+        this.names = names;
         this.units = units;
         this.plans = plans;
         this.jdbc = jdbc;
@@ -84,13 +86,14 @@ public class ListingLinks {
         });
     }
 
-    Map<String, Object> page(String code) {
+    /** @param lang the language to show it in, where the office has it; null for Arabic */
+    Map<String, Object> page(String code, String lang) {
         Link k = find(code);
         return TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = available(k);
             Map<String, Object> out = new LinkedHashMap<>();
-            out.put("title", l.title());
-            out.put("district", l.district());
+            out.put("title", names.in(lang, l.title()));
+            out.put("district", names.in(lang, l.district()));
             out.put("propertyType", l.propertyType());
             out.put("purpose", l.purpose());
             out.put("price", l.price());
@@ -101,7 +104,7 @@ public class ListingLinks {
                     .query(BigDecimal.class).optional().orElse(null));
             out.put("areaSqm", l.areaSqm());
             out.put("rooms", l.rooms());
-            out.put("description", l.description());
+            out.put("description", names.in(lang, l.description()));
             out.put("videoUrl", l.videoUrl());
             out.put("latitude", l.latitude());
             out.put("longitude", l.longitude());
@@ -114,9 +117,10 @@ public class ListingLinks {
             out.put("photos", photos);
             out.put("units", units.free(l.id()));
             PublicPages.Office office = pages.office();
-            out.put("office", office.name());
+            out.put("office", names.in(lang, office.name()));
             out.put("falLicense", office.falLicense());
             out.put("whatsapp", pages.whatsappNumber().isPresent());
+            out.put("languages", names.languages(l.title()));
             return out;
         });
     }
@@ -140,13 +144,16 @@ public class ListingLinks {
      * property they came for.
      *
      * @param ad the code of the ad that led to the page, if one did
+     * @param lang the language the page was read in, null for Arabic
      */
-    URI whatsapp(String code, String ad, String visitor) {
+    URI whatsapp(String code, String ad, String visitor, String lang) {
         Link k = find(code);
         URI to = TenantContext.call(k.office(), () -> {
             ListingStore.Listing l = available(k);
             String number = pages.whatsappNumber().orElseThrow(() -> ApiException.notFound("no_whatsapp", "المكتب لم يربط واتساب بعد"));
-            String text = "السلام عليكم، أبي تفاصيل " + l.title() + " في " + l.district() + "، ترخيص الإعلان " + l.adLicense();
+            // In English from a page in any other language, so the agent answers in English too.
+            String text = lang == null || !Names.supported(lang) ? "السلام عليكم، أبي تفاصيل " + l.title() + " في " + l.district() + "، ترخيص الإعلان " + l.adLicense()
+                    : "Hello, I would like the details of " + names.in(lang, l.title()) + " in " + names.in(lang, l.district()) + ", ad licence " + l.adLicense();
             return PublicPages.whatsapp(number, AdTag.on(text, ad));
         });
         if (limits.tryAcquire("page-click:" + k.code() + ":" + visitor, 3, Duration.ofHours(1))) {

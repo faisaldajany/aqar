@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { t } from "@/lib/i18n";
 
 /**
  * Small charts without a library, drawn in SVG to the card's real width so text and rounded bar ends never stretch.
@@ -61,8 +62,8 @@ export function ColumnChart({ data, series, height = 190, label, format = num, h
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const totals = data.map((d) => series.reduce((s, x) => s + (d.values[x.key] ?? 0), 0));
-  const t = ticks(Math.max(...totals, 0));
-  const top = t[t.length - 1];
+  const one = ticks(Math.max(...totals, 0));
+  const top = one[one.length - 1];
   const padL = 38, padB = 22, padT = 8;
   const plotW = Math.max(0, width - padL - 4), plotH = height - padB - padT;
   const slot = data.length ? plotW / data.length : 0;
@@ -93,7 +94,7 @@ export function ColumnChart({ data, series, height = 190, label, format = num, h
         {width > 0 && (
           <svg width={width} height={height} style={{ direction: "ltr" }} role="img" aria-label={label} tabIndex={0} onKeyDown={onKey}
                onBlur={() => setActive(null)} onPointerLeave={() => setActive(null)}>
-            {t.map((v) => (
+            {one.map((v) => (
               <g key={v}>
                 <line x1={padL} x2={width - 4} y1={y(v)} y2={y(v)} className="grid" />
                 <text x={padL - 6} y={y(v)} dy="0.32em" textAnchor="end" className="tick">{compact(v)}</text>
@@ -133,7 +134,7 @@ export function ColumnChart({ data, series, height = 190, label, format = num, h
         )}
       </div>
       <details className="tableview">
-        <summary className="small">عرض كجدول</summary>
+        <summary className="small">{t("عرض كجدول")}</summary>
         <div className="tablewrap">
           <table className="table small">
             <thead><tr><th>{label}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
@@ -170,15 +171,15 @@ export function BarList({ rows, color = "var(--viz-1)", format = num, label }: {
 /** One whole split into parts (buy vs rent, hot/warm/cold), with a labelled legend. */
 export function SplitBar({ parts, label }: { parts: { label: string; value: number; color: string }[]; label: string }) {
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (total === 0) return <p className="small muted">لا بيانات بعد</p>;
+  if (total === 0) return <p className="small muted">{t("لا بيانات بعد")}</p>;
   return (
     <div className="split">
-      <div className="split-bar" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join("، ")}`}>
+      <div className="split-bar" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(t("، "))}`}>
         {parts.filter((p) => p.value > 0).map((p) => <i key={p.label} style={{ flexGrow: p.value, background: p.color }} title={`${p.label}: ${p.value}`} />)}
       </div>
       <ul className="legend">
         {parts.map((p) => (
-          <li key={p.label}><i style={{ background: p.color }} />{p.label} <b>{num(p.value)}</b> <span className="muted">({Math.round((p.value / total) * 100)}٪)</span></li>
+          <li key={p.label}><i style={{ background: p.color }} />{p.label} <b>{num(p.value)}</b> <span className="muted">{t`(${Math.round((p.value / total) * 100)}٪)`}</span></li>
         ))}
       </ul>
     </div>
@@ -188,9 +189,9 @@ export function SplitBar({ parts, label }: { parts: { label: string; value: numb
 /** "+12٪" against the previous period, or "جديد" when there was nothing before. */
 export function Delta({ now, before, upIsGood = true }: { now: number; before: number; upIsGood?: boolean }) {
   if (before === 0 && now === 0) return null;
-  if (before === 0) return <span className="delta up">جديد</span>;
+  if (before === 0) return <span className="delta up">{t("جديد")}</span>;
   const pct = Math.round(((now - before) / before) * 100);
-  if (pct === 0) return <span className="delta">كما هو</span>;
+  if (pct === 0) return <span className="delta">{t("كما هو")}</span>;
   const good = pct > 0 === upIsGood;
   return <span className={`delta ${good ? "up" : "down"}`} dir="ltr">{pct > 0 ? "▲" : "▼"} {Math.abs(pct)}%</span>;
 }

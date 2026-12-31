@@ -73,7 +73,7 @@ class PublicPagesTest extends IntegrationTest {
 
         http.postForEntity(api + "/view", null, Void.class);
         assertThat(TenantContext.call(office, () -> links.link(villa)).get("views")).isEqualTo(1);
-        String to = links.whatsapp(path(url).substring(3), null, "visitor").toString();
+        String to = links.whatsapp(path(url).substring(3), null, "visitor", null).toString();
         assertThat(to).startsWith("https://wa.me/966550000800?text=").contains("7100000001");
 
         // Sold, or its license over: the page and its photos are gone.

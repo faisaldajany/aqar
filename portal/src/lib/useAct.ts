@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "./api";
+import { t } from "@/lib/i18n";
 
 /** One action at a time, with what to say after it: {@code note} when it worked, {@code error} when it did not. */
 export function useAct() {
@@ -14,7 +15,7 @@ export function useAct() {
       setNote((await what()) ?? "");
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+      setError(e instanceof ApiError ? e.message : t("تعذر الحفظ"));
       return false;
     } finally {
       setBusy(false);

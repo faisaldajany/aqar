@@ -7,6 +7,7 @@ import { Upgrade } from "@/components/Upgrade";
 import { api, fmt, latinDigits, type Unit } from "@/lib/api";
 import { useAct } from "@/lib/useAct";
 import { useHas } from "../session";
+import { t } from "@/lib/i18n";
 
 const num = (f: FormData, k: string) => Number(latinDigits(String(f.get(k) ?? "")).replace(/[^\d.]/g, "")) || null;
 
@@ -31,32 +32,32 @@ export function UnitsBox({ listingId }: { listingId: string }) {
   return (
     <section className="card" aria-labelledby="units-h" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id="units-h">{units.length ? `الوحدات، المتاح ${free} من ${units.length}` : "الوحدات"}</h2>
-        {!adding && <button type="button" className="btn" onClick={() => setAdding(true)}>أضف وحدات</button>}
+        <h2 id="units-h">{units.length ? t`الوحدات، المتاح ${free} من ${units.length}` : t("الوحدات")}</h2>
+        {!adding && <button type="button" className="btn" onClick={() => setAdding(true)}>{t("أضف وحدات")}</button>}
       </div>
       {adding && (
         <form onSubmit={(e) => void add(e)} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="grid3">
-            <label className="f">من رقم<input name="from" type="text" required maxLength={40} /></label>
-            <label className="f">إلى رقم<input name="to" type="text" inputMode="numeric" /></label>
-            <label className="f">السعر بالريال<input name="price" type="text" inputMode="numeric" required /></label>
-            <label className="f">الغرف<input name="rooms" type="text" inputMode="numeric" /></label>
-            <label className="f">المساحة (م²)<input name="area" type="text" inputMode="decimal" /></label>
+            <label className="f">{t("من رقم")}<input name="from" type="text" required maxLength={40} /></label>
+            <label className="f">{t("إلى رقم")}<input name="to" type="text" inputMode="numeric" /></label>
+            <label className="f">{t("السعر بالريال")}<input name="price" type="text" inputMode="numeric" required /></label>
+            <label className="f">{t("الغرف")}<input name="rooms" type="text" inputMode="numeric" /></label>
+            <label className="f">{t("المساحة (م²)")}<input name="area" type="text" inputMode="decimal" /></label>
           </div>
-          <div className="row"><button className="btn primary" disabled={busy}>حفظ</button><button type="button" className="btn" onClick={() => setAdding(false)}>إلغاء</button></div>
+          <div className="row"><button className="btn primary" disabled={busy}>{t("حفظ")}</button><button type="button" className="btn" onClick={() => setAdding(false)}>{t("إلغاء")}</button></div>
         </form>
       )}
       {error && <p className="err" role="alert">{error}</p>}
       {units.length > 0 && (
-        <Table head={["الوحدة", "الغرف", "السعر", "الحالة", ""]}>
+        <Table head={[t("الوحدة"), t("الغرف"), t("السعر"), t("الحالة"), ""]}>
           {units.map((u) => (
             <tr key={u.id}>
-              <td><b>{u.name}</b>{u.areaSqm != null && <div className="small muted">{fmt(u.areaSqm)} م²</div>}</td>
+              <td><b>{u.name}</b>{u.areaSqm != null && <div className="small muted">{t`${fmt(u.areaSqm)} م²`}</div>}</td>
               <td className="num">{u.rooms ?? "—"}</td>
-              <td className="num">{fmt(u.price)} ريال</td>
-              <td><select aria-label={`حالة ${u.name}`} value={u.status} disabled={busy} onChange={(e) => void run(`/${u.id}`, "PUT", { status: e.target.value })}>
-                <option value="FREE">متاحة</option><option value="HELD">محجوزة</option><option value="TAKEN">راحت</option></select></td>
-              <td><div className="rowbtns"><Sure ask="تأكيد" onSure={() => run(`/${u.id}`, "DELETE")}>حذف</Sure></div></td>
+              <td className="num">{t`${fmt(u.price)} ريال`}</td>
+              <td><select aria-label={t`حالة ${u.name}`} value={u.status} disabled={busy} onChange={(e) => void run(`/${u.id}`, "PUT", { status: e.target.value })}>
+                <option value="FREE">{t("متاحة")}</option><option value="HELD">{t("محجوزة")}</option><option value="TAKEN">{t("راحت")}</option></select></td>
+              <td><div className="rowbtns"><Sure ask={t("تأكيد")} onSure={() => run(`/${u.id}`, "DELETE")}>{t("حذف")}</Sure></div></td>
             </tr>
           ))}
         </Table>

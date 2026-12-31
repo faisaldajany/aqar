@@ -1,5 +1,6 @@
 import type { Message } from "@/lib/api";
 import { Icon } from "./Icon";
+import { t } from "@/lib/i18n";
 
 /** Text, or the photo / map pin the agent sent with a listing card. */
 export function MessageBody({ m }: { m: Message }) {
@@ -7,7 +8,7 @@ export function MessageBody({ m }: { m: Message }) {
     return (
       <figure className="msgmedia">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={m.mediaId} alt={m.body ?? "صورة العقار"} loading="lazy" />
+        <img src={m.mediaId} alt={m.body ?? t("صورة العقار")} loading="lazy" />
         {m.body && <figcaption>{m.body}</figcaption>}
       </figure>
     );
@@ -16,11 +17,11 @@ export function MessageBody({ m }: { m: Message }) {
     const q = m.mediaId.slice(4);
     return (
       <a className="msgloc" href={`https://maps.google.com/?q=${q}`} target="_blank" rel="noopener noreferrer">
-        <Icon name="pin" size={16} />{m.body ?? "موقع العقار"} <span className="small muted">(افتح الخريطة)</span>
+        <Icon name="pin" size={16} />{m.body ?? t("موقع العقار")} <span className="small muted">{t("(افتح الخريطة)")}</span>
       </a>
     );
   }
   // What Hidaa heard; null when it could not.
-  if (m.type === "audio") return m.body ? <><span className="voicenote"><Icon name="mic" size={14} />رسالة صوتية</span>{m.body}</> : <>رسالة صوتية</>;
+  if (m.type === "audio") return m.body ? <><span className="voicenote"><Icon name="mic" size={14} />{t("رسالة صوتية")}</span>{m.body}</> : <>{t("رسالة صوتية")}</>;
   return <>{m.body ?? `[${m.type}]`}</>;
 }

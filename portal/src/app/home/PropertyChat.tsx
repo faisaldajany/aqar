@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { Lang } from "@/lib/i18n";
+import type { SiteLang } from "@/lib/i18n";
 import { PICTURES, TYPES, type PropertyType } from "@/lib/property-pictures";
 import { COPY } from "./copy";
 import s from "./home.module.css";
 
 /** A customer's chat with the office, for the type of property the visitor picks. */
-export function PropertyChat({ lang }: { lang: Lang }) {
+export function PropertyChat({ lang }: { lang: SiteLang }) {
   const c = COPY[lang].chat;
   const [type, setType] = useState<PropertyType>("فيلا");
   const x = c.types[type], photo = PICTURES[type];

@@ -9,6 +9,8 @@ import {
 import { growthRoutes, resetGrowth } from "./demo-growth";
 import { homeRoutes, resetHomes } from "./demo-homes";
 import { priceText } from "./price";
+import { inArabic } from "@/lib/i18n";
+import { NAMES } from "./demo-names";
 
 /**
  * A made-up office for the public demo. It lives in this tab's memory: what the visitor changes stays while they look
@@ -133,7 +135,7 @@ function build() {
     id: `x${++n}`, direction: sender === "CUSTOMER" ? "IN" : "OUT", sender, type: media?.type ?? "text", body, mediaId: media?.mediaId ?? null,
     status: sender === "CUSTOMER" ? null : "READ", createdAt: iso(when),
   });
-  const card = (l: Listing) => `${l.title} في ${l.district}${l.rooms ? `، ${l.rooms} غرف` : ""}، ${l.areaSqm} م²\n${priceText(l)}\nرقم ترخيص الإعلان ${l.adLicense}`;
+  const card = (l: Listing) => `${l.title} في ${l.district}${l.rooms ? `، ${l.rooms} غرف` : ""}، ${l.areaSqm} م²\n${priceText(l, inArabic)}\nرقم ترخيص الإعلان ${l.adLicense}`;
   const showing = (l: Listing, when: number): Message[] => [
     l.uploadedPhotos ? msg("AGENT", card(l), when, { type: "image", mediaId: photosOf(l)[0].url }) : msg("AGENT", card(l), when),
     msg("AGENT", `موقع ${l.title}`, when + 1000, { type: "location", mediaId: `geo:${l.latitude},${l.longitude}` }),
@@ -201,10 +203,10 @@ function build() {
   }));
 
   const alerts: Alert[] = [
-    { id: "a1", kind: "SELF_VISIT_REQUEST", subjectId: "b4", message: "سلطان يطلب زيارة ذاتية لفيلا القيروان بكرة 5:00 العصر", read: false, createdAt: iso(now - 40 * MIN) },
-    { id: "a2", kind: "HANDOFF_WAITING", subjectId: "h1", message: "ناصر ينتظر ردا على آخر سعر للشقة في الملقا", read: false, createdAt: iso(now - 13 * MIN) },
+    { id: "a1", kind: "SELF_VISIT_REQUEST", subjectId: "b4", message: "طلب زيارة ذاتية لـفيلا مودرن درج صالة في القيروان — بكرة. راجع الطلب ووافق أو اعتذر", read: false, createdAt: iso(now - 40 * MIN) },
+    { id: "a2", kind: "HANDOFF_WAITING", subjectId: "h1", message: "لم يرد أي مسوق على العميل ناصر حتى الآن. افتح التحويلات وتابعه بنفسك", read: false, createdAt: iso(now - 13 * MIN) },
     { id: "a4", kind: "BID", subjectId: "9", message: `سومة جديدة على «أرض سكنية على شارع 15»: 1,360,000 ريال من ${bids[0].customer}، ووصلت الحد`, read: false, createdAt: iso(now - 52 * MIN) },
-    { id: "a3", kind: "LICENSE_EXPIRING", subjectId: "6", message: "ترخيص إعلان «فيلا مودرن درج صالة» ينتهي بعد 7 أيام", read: false, createdAt: iso(now - 5 * HOUR) },
+    { id: "a3", kind: "LICENSE_EXPIRING", subjectId: "6", message: "ترخيص إعلان فيلا مودرن درج صالة ينتهي خلال 7 يوم", read: false, createdAt: iso(now - 5 * HOUR) },
   ];
   const facts: Fact[] = [
     { id: "f1", question: "كم العمولة؟", answer: "2.5% من قيمة البيع، وفي الإيجار 2.5% من قيمة العقد السنوي", createdAt: iso(now - 20 * DAY) },
@@ -580,6 +582,9 @@ const person = (id: string) => found(office().people.find((c) => c.conversationI
 const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT", "MARKETER_DAY", "INSTALLMENTS", "DEPOSITS", "NO_SHOWS", "SHORTLISTS", "AFTER_DEAL", "OPEN_HOUSES", "MEDIATION", "RENT_PAYMENTS", "MAINTENANCE", "UNITS"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
+  ["GET", /^\/names\/([^/]+)$/, NAMES.known],
+  ["POST", /^\/names\/([^/]+)$/, NAMES.known],
+  ["PUT", /^\/names\/([^/]+)$/, NAMES.set],
   ["GET", /^\/me$/, (): Me => {
     const d = office();
     return { plan: { id: "GROWTH", name: "النمو", trial: false, features: ALL }, user: { id: "demo", email: "demo@example.com", fullName: "فهد", role: "OWNER", emailVerified: true }, office: { id: "demo", name: d.office.name, falLicense: d.office.falLicense, status: "ACTIVE" },
@@ -763,7 +768,7 @@ const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
     const d = office(), l = listing(id), ids = (b.conversationIds as string[]) ?? [];
     const results = ids.map((cid) => {
       const c = person(cid), open = windowOpen(c);
-      threadOf(c).push(d.msg("AGENT", `أهلا ${c.name}، وصلنا عقار قد يناسب طلبك: ${l.title} في ${l.district}، ${priceText(l)}. أرسل لك الصور؟`, Date.now()));
+      threadOf(c).push(d.msg("AGENT", `أهلا ${c.name}، وصلنا عقار قد يناسب طلبك: ${l.title} في ${l.district}، ${priceText(l, inArabic)}. أرسل لك الصور؟`, Date.now()));
       d.sent.add(`${id}:${cid}`);
       return { conversationId: cid, sent: true, via: open ? "TEXT" : "TEMPLATE", error: null };
     });

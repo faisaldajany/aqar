@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { siInstagram, siSnapchat, siX } from "simple-icons";
 import type { PostFormat } from "@/lib/post";
+import { t } from "@/lib/i18n";
 
 const LOGOS: Record<string, { path: string }> = { story: siSnapchat, square: siInstagram, x: siX };
 
@@ -53,14 +54,14 @@ export function Shot({ f, draw, name, alt, words, url }: {
     a.download = picture.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setNote(f.id === "x" ? "نزلت الصورة، أرفقها بالمنشور" : `نزلت الصورة، ارفعها في ${f.name}`);
+    setNote(f.id === "x" ? t("نزلت الصورة، أرفقها بالمنشور") : t`نزلت الصورة، ارفعها في ${f.name}`);
   }
 
   return (
     <figure>
-      <canvas ref={ref} width={f.w} height={f.h} role="img" aria-label={`صورة ${f.name}: ${alt}`} />
+      <canvas ref={ref} width={f.w} height={f.h} role="img" aria-label={t`صورة ${f.name}: ${alt}`} />
       <button type="button" className="btn" disabled={state !== "ready"} onClick={() => void publish()}>
-        {state === "failed" ? "تعذر رسم الصورة" : <><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d={LOGOS[f.id].path} /></svg>{`انشر في ${f.name}`}</>}
+        {state === "failed" ? t("تعذر رسم الصورة") : <><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d={LOGOS[f.id].path} /></svg>{t`انشر في ${f.name}`}</>}
       </button>
       {note && <figcaption className="small" role="status">{note}</figcaption>}
     </figure>

@@ -15,6 +15,9 @@ type Config = { mode: "mock" | "cloud"; appId: string; configId: string; graphVe
 
 type SignupInfo = { wabaId?: string; phoneNumberId?: string; coexistence: boolean };
 
+/** Why Meta's window ended without a number: its own error, the screen it was closed on, or no word from it at all. */
+type Stopped = { error?: string; step?: string } | null;
+
 declare global {
   interface Window {
     FB?: {
@@ -23,6 +26,13 @@ declare global {
     };
     fbAsyncInit?: () => void;
   }
+}
+
+/** What to tell the office. Silence means Meta did not know this address or the window was blocked, which the team must see. */
+function whyNot(s: Stopped): Notice {
+  if (s?.error) return new Notice("system", t`رفضت Meta الربط: ${s.error}`);
+  if (s) return new Notice("blocked", t("أغلقت نافذة Meta قبل اكتمال الربط. أعد المحاولة وأكمل كل الخطوات"));
+  return new Notice("system", t`ما وصل رد من نافذة Meta على ${window.location.host}. أعد المحاولة، وإذا تكرر أبلغنا`);
 }
 
 /**
@@ -69,6 +79,7 @@ export default function WhatsAppPage() {
     }
   }
   const info = useRef<SignupInfo>({ coexistence: true });
+  const stopped = useRef<Stopped>(null);
 
   useEffect(() => {
     api<Config>("/whatsapp/config").then(setConfig).catch(setError);
@@ -90,14 +101,16 @@ export default function WhatsAppPage() {
       try {
         const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
-        if (data.event === "FINISH" || data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
+        if (data.data?.error_message) {
+          stopped.current = { error: String(data.data.error_message) };
+        } else if (data.event === "FINISH" || data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
           info.current = {
             wabaId: data.data?.waba_id,
             phoneNumberId: data.data?.phone_number_id,
             coexistence: data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
           };
         } else if (data.event === "CANCEL") {
-          setError(new Notice("blocked", t("أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد")));
+          stopped.current = { step: String(data.data?.current_step ?? "") };
         }
       } catch {
         /* not a signup message */
@@ -126,10 +139,12 @@ export default function WhatsAppPage() {
       setError(new Notice("offline", t("لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة")));
       return;
     }
+    stopped.current = null;
+    setError(null);
     window.FB.login(
       (r) => {
         if (r.authResponse?.code) void finish(r.authResponse.code);
-        else setError(new Notice("blocked", t("لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها")));
+        else setTimeout(() => setError(whyNot(stopped.current)), 300); // its last word may come just after this
       },
       {
         config_id: config.configId,

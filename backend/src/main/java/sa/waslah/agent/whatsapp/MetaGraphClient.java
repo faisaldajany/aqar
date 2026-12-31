@@ -132,8 +132,7 @@ public class MetaGraphClient {
                 return findTemplate(wabaId, token, name, language)
                         .orElseThrow(() -> ApiException.badGateway("meta_error", "رفضت Meta إنشاء القالب " + name + "."));
             }
-            throw ApiException.badGateway("meta_template_failed", "رفضت Meta إنشاء القالب " + name + " (" + e.getStatusCode().value()
-                    + "): " + truncate(err, 300));
+            throw refused(e);
         }
     }
 
@@ -169,11 +168,30 @@ public class MetaGraphClient {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
-            String reason = metaReason(e.getResponseBodyAsString());
-            throw ApiException.badGateway("meta_error", "رفضت Meta الطلب (" + e.getStatusCode().value() + ")"
-                    + (reason.isEmpty() ? "." : ": \u2068" + reason + "\u2069")); // isolate Meta's English inside Arabic
+            throw refused(e);
         } catch (RestClientException e) {
             throw ApiException.badGateway("meta_unreachable", "لم يصل رد مفهوم من Meta: " + truncate(e.getMessage(), 200));
+        }
+    }
+
+    /** The code of a refusal because the number's key is wrong, expired or taken back: nothing works until it is connected again. */
+    static final String LINK_LOST = "meta_link_lost";
+
+    private static ApiException refused(RestClientResponseException e) {
+        String body = e.getResponseBodyAsString();
+        if (tokenRefused(body)) return ApiException.badGateway(LINK_LOST, "انقطع ربط الرقم مع Meta. افصله واربطه من جديد");
+        String reason = metaReason(body);
+        return ApiException.badGateway("meta_error", "رفضت Meta الطلب (" + e.getStatusCode().value() + ")"
+                + (reason.isEmpty() ? "." : ": \u2068" + reason + "\u2069")); // isolate Meta's English inside Arabic
+    }
+
+    /** Meta's error 190. */
+    static boolean tokenRefused(String body) {
+        if (body == null || body.isBlank()) return false;
+        try {
+            return JSON.readTree(body).path("error").path("code").asInt() == 190;
+        } catch (Exception e) {
+            return false;
         }
     }
 

@@ -48,7 +48,7 @@ public class EmbeddedSignupService {
         if (props.whatsapp().isMock()) {
             int already = accounts.count();
             String phoneId = blank(r.phoneNumberId())
-                    ? "mock-pn-" + officeId.toString().substring(0, 8) + (already == 0 ? "" : "-" + UUID.randomUUID().toString().substring(0, 4))
+                    ? TestNumbers.PREFIX + officeId.toString().substring(0, 8) + (already == 0 ? "" : "-" + UUID.randomUUID().toString().substring(0, 4))
                     : r.phoneNumberId();
             requireRoom(officeId, phoneId);
             String shown = "+966 50 000 000" + already % 10;

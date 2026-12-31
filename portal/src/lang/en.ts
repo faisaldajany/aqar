@@ -1077,14 +1077,15 @@ export const en: Language = {
 
     // app/(app)/whatsapp/page.tsx
     "جار التحميل…": "Loading…",
-    "أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد": "Meta's window was closed before the connection finished. Press \"Connect with Meta\" to start again",
     "لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة": "Meta's window hasn't loaded yet. Wait a moment and try again; if it continues, turn off your ad blocker for this page",
-    "لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها": "Meta's window wasn't completed, so the number isn't connected. Try again and finish all its steps",
     "جار الربط…": "Connecting…",
     "أضف رقم": "Add a number",
     "ربط تجريبي": "Test connection",
     "وضع التطوير: لا اتصال بـ Meta.": "Development mode: no connection to Meta.",
     "اربط عبر Meta": "Connect with Meta",
+    "رفضت Meta الربط: {0}": "Meta refused the connection: {0}",
+    "أغلقت نافذة Meta قبل اكتمال الربط. أعد المحاولة وأكمل كل الخطوات": "Meta's window was closed before the connection finished. Try again and finish every step",
+    "ما وصل رد من نافذة Meta على {0}. أعد المحاولة، وإذا تكرر أبلغنا": "Meta's window sent no answer to {0}. Try again, and tell us if it happens again",
 
     // app/confirm-email/page.tsx
     "الرابط ناقص. افتحه كاملا من رسالة البريد": "The link is incomplete. Open the full link from the email",
@@ -1373,6 +1374,16 @@ export const en: Language = {
     "لم تنشأ بعد": "Not created yet",
     "جار التحديث…": "Refreshing…",
     "تحديث": "Refresh",
+    "سومة جديدة لمالك العقار": "New bid to the property owner",
+    "سؤال اللي عاين وما كمل عن السبب": "Asking people who viewed and stopped why",
+    "معاينات اليوم للمسوق": "The day's viewings for the marketer",
+    "موعد ثاني للي ما حضر": "Another time for a no-show",
+    "شكر وتقييم بعد الصفقة (تسويقي)": "Thanks and a review after the deal (marketing)",
+    "دعوة ليوم مفتوح (تسويقي)": "Open house invitation (marketing)",
+    "تجديد عقد الوساطة للمالك": "Brokerage contract renewal to the owner",
+    "تذكير المستأجر بدفعة الإيجار": "Rent payment reminder to the tenant",
+    "وصول دفعة الإيجار للمالك": "Rent received, to the owner",
+    "تحديث بلاغ الصيانة": "Maintenance report update",
 
     // components/Upgrade.tsx
     "يراسل حداء العملاء اللي سألوا قبل: بالعقار الجديد، وبنزول السعر، ولمن توقف عن الرد": "Hidaa messages people who asked before: about new properties, price drops, and when they stop replying",
@@ -2147,6 +2158,7 @@ export const en: Language = {
     "رقم الجوال غير صحيح، مثل 0512345678": "The mobile isn't valid. Example: 0512345678",
     "باقة النمو تسمح بـ 5 مسوقين": "The Growth plan allows 5 marketers",
     "غير موجود": "Not found",
+    "انقطع ربط الرقم مع Meta. افصله واربطه من جديد": "The number lost its connection with Meta. Disconnect it and connect it again",
     "هذا الاسم ما عاد على عقار عندك": "This name is no longer on any of your properties",
     "اكتب الاسم، حتى {0} حرف": "Enter the name, up to {0} characters",
   },

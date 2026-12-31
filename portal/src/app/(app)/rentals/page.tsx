@@ -1,11 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { useHas } from "../session";
-import { api, ApiError, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type Rental, type RentalPage, dateAr } from "@/lib/api";
+import { api, ApiError, customersAr, daysUntil, fmt, latinDigits, localPhone, saudiMobile, timeAgoAr, type NextTenant, type Rental, type RentalPage, dateAr } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
+import { Maintenance } from "./Maintenance";
+import { Payments } from "./Payments";
 
 const left = (r: Rental) => {
   const n = daysUntil(r.endsOn);
@@ -14,12 +18,23 @@ const left = (r: Rental) => {
 
 /** Rent contracts, and the reminder their tenant and owner get before the end. */
 export default function RentalsPage() {
+  return <Suspense fallback={null}><Rentals /></Suspense>;
+}
+
+const TABS = [["contracts", "العقود"], ["payments", "الدفعات"], ["maintenance", "البلاغات"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+function Rentals() {
+  const asked = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(TABS.find(([k]) => k === asked)?.[0] ?? "contracts");
   const has = useHas("RENTALS");
   const [data, setData] = useState<RentalPage | null>(null);
+  const [next, setNext] = useState<Record<string, NextTenant>>({});
   const [form, setForm] = useState<Rental | "new" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   useEffect(() => { api<RentalPage>("/rentals").then(setData).catch(() => setError("تعذر تحميل العقود")); }, []);
+  useEffect(() => { api<Record<string, NextTenant>>("/rentals/next").then(setNext).catch(() => undefined); }, []);
 
   async function run(id: string, path: string, method: string, json?: unknown) {
     setBusy(id);
@@ -43,12 +58,13 @@ export default function RentalsPage() {
         <div>
           <h1>عقود الإيجار</h1>
         </div>
-        {has && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
+        {has && tab === "contracts" && <button type="button" className="btn primary" onClick={() => setForm("new")}>أضف عقد</button>}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
       {!has && <Upgrade feature="RENTALS" fact={live.length ? `عندك ${live.length === 1 ? "عقد واحد" : live.length === 2 ? "عقدين" : `${live.length} عقود`} من التجربة، والتذكير متوقف` : undefined} />}
-      {has && data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
-      {!data ? !error && <p className="muted">جار التحميل…</p> : live.length === 0 ? has && (
+      {has && live.length > 0 && <div className="tabs" role="tablist">{TABS.map(([k, label]) => <button key={k} type="button" role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>}
+      {has && tab === "contracts" && data && live.length > 0 && data.templateStatus !== "APPROVED" && <p className="small" role="status">تبدأ التذكيرات بعد أن تعتمد Meta قالب «تذكير تجديد عقد الإيجار» على رقمكم</p>}
+      {!data ? !error && <p className="muted">جار التحميل…</p> : has && live.length > 0 && tab === "payments" ? <Payments rentals={live} /> : has && live.length > 0 && tab === "maintenance" ? <Maintenance /> : live.length === 0 ? has && (
         <section className="card emptystate">
           <h2>أضف أول عقد</h2>
         </section>
@@ -59,13 +75,17 @@ export default function RentalsPage() {
                   <td><b>{r.title}</b>{r.annualRent != null && <div className="small muted">{fmt(r.annualRent)} ريال بالسنة</div>}</td>
                   <td>{r.tenantName}<div className="small muted"><bdi className="mono">{localPhone(r.tenantPhone)}</bdi></div></td>
                   <td>{r.ownerPhone ? <>{r.ownerName ?? "المالك"}<div className="small muted"><bdi className="mono">{localPhone(r.ownerPhone)}</bdi></div></> : <span className="muted">{r.ownerName ?? "بدون"}</span>}</td>
-                  <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status></td>
+                  <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status>
+                    {r.tenantAnswer && <div><Status tone={r.tenantAnswer === "LEAVE" ? "warn" : "ok"}>{r.tenantAnswer === "RENEW" ? "المستأجر يبي يجدد" : r.advertised ? "المستأجر طالع، ونزل الإعلان" : "المستأجر طالع"}</Status></div>}
+                    {!!next[r.id]?.waiting && <div>{`${customersAr(next[r.id].waiting!)} يدورون مثله`}</div>}
+                  </td>
                   <td className="small">
                     {r.lastError ? <span style={{ color: "var(--bad)" }}>{r.lastError}</span>
                       : r.tenantRemindedAt ? `وصل المستأجر ${timeAgoAr(r.tenantRemindedAt)}${r.ownerRemindedAt ? " والمالك معه" : ""}` : <span className="muted">{daysUntil(r.endsOn) < 0 ? "انتهى قبل التذكير" : daysUntil(r.endsOn) <= r.remindDays ? "يوصلهم خلال ساعات، بين 10 الصباح و8 المساء" : `قبل النهاية بـ ${r.remindDays} يوم`}</span>}
                   </td>
                   <td><div className="rowbtns">
-                    <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}/renew`, "POST", {})}>تجدد سنة</button>
+                    {next[r.id] ? <Link className="btn primary" href={`/listings?rental=${r.id}`}>جهز الإعلان</Link>
+                      : <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}/renew`, "POST", {})}>تجدد سنة</button>}
                     {has && <button type="button" className="btn" onClick={() => setForm(r)}>تعديل</button>}
                     <button type="button" className="btn" disabled={busy === r.id} onClick={() => void run(r.id, `/rentals/${r.id}`, "DELETE")}>انتهى</button>
                   </div></td>

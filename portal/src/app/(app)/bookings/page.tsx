@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePoll } from "@/lib/usePoll";
-import { useOwner } from "../session";
+import { useHas, useOwner } from "../session";
+import { Upgrade } from "@/components/Upgrade";
 import { latinDigits, ACCESS_LABELS, api, ApiError, riyadhDay, riyadhTime, type Booking } from "@/lib/api";
 import { ViewingAnswer } from "@/components/ViewingAnswer";
 import { Status, type Tone } from "@/components/Status";
@@ -19,7 +20,7 @@ const STATUS: Record<Booking["status"], [string, Tone]> = {
 };
 
 export default function BookingsPage() {
-  const owner = useOwner();
+  const owner = useOwner(), offersAgain = useHas("NO_SHOWS");
   const [list, setList] = useState<Booking[]>([]);
   const [review, setReview] = useState<Booking | null>(null);
   const [error, setError] = useState("");
@@ -56,6 +57,7 @@ export default function BookingsPage() {
       </div>
       {error && <p className="err">{error}</p>}
 
+      {owner && !offersAgain && list.some((b) => b.status === "NO_SHOW") && <Upgrade feature="NO_SHOWS" />}
       {pending.length > 0 && (
         <div className="card" style={{ borderColor: "var(--warn)" }}>
           <h2>طلبات زيارة ذاتية بانتظارك ({pending.length})</h2>

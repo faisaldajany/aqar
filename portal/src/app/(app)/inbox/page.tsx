@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/MessageBody";
-import { useOwner } from "../session";
-import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message } from "@/lib/api";
+import { useHas, useOwner } from "../session";
+import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message, type Shortlist } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { usePoll } from "@/lib/usePoll";
 
@@ -144,12 +145,27 @@ function Inbox() {
   );
 }
 
+/** The properties the customer sent their family, and what they said. */
+function Family({ id }: { id: string }) {
+  const [l, setL] = useState<Shortlist | null>(null);
+  useEffect(() => { api<Shortlist>(`/conversations/${id}/shortlist`).then(setL).catch(() => undefined); }, [id]);
+  if (!l?.url) return null;
+  return (
+    <div>
+      <h3><a href={l.url} target="_blank" rel="noopener noreferrer">قائمة العائلة</a></h3>
+      {l.items.map((x) => <p key={x.listingId} className="small" style={{ margin: "2px 0" }}><b>{x.listing}</b>
+        {!x.liked && !x.disliked ? "، ما قالوا رأيهم" : `${x.liked ? `، عجب ${x.liked}` : ""}${x.disliked ? `، ما عجب ${x.disliked}` : ""}`}</p>)}
+    </div>
+  );
+}
+
 function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<void> }) {
   const owner = useOwner();
   const [d, setD] = useState<ConversationDetails | null>(null);
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [pick, setPick] = useState("");
   const [erase, setErase] = useState(false);
+  const deposits = useHas("DEPOSITS");
   const load = useCallback(() => api<ConversationDetails>(`/conversations/${id}/details`).then(setD).catch(() => undefined), [id]);
   useEffect(() => { void load(); }, [load]);
   usePoll(load, 10000);
@@ -189,6 +205,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           {d.bookings.map((b) => <p key={b.id} className="small" style={{ margin: "2px 0" }}>{riyadhDay(b.startsAt)} {riyadhTime(b.startsAt)} · {b.listing}</p>)}
         </div>
       )}
+      <Family id={id} />
       {d.handoffs.length > 0 && (
         <div>
           <h3>التحويلات</h3>
@@ -205,6 +222,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
           <button className="btn" disabled={!pick} onClick={assign}>حول</button>
         </div>
       </div>
+      {deposits && <Link className="btn" href={`/commissions?deposit=${id}`}>سجل عربون</Link>}
       <div>
         <h3>بيانات العميل</h3>
         {!erase ? <button className="btn" onClick={() => setErase(true)}>حذف بيانات العميل بطلبه</button> : (

@@ -11,7 +11,8 @@ public interface IncomingText {
 
     void received(Text text);
 
-    record Text(UUID office, UUID conversation, UUID contact, UUID message, String from, String body) {
+    /** @param answerTo WhatsApp's id of the message this one answers, by a button or a reply to it; null when it says none */
+    record Text(UUID office, UUID conversation, UUID contact, UUID message, String from, String body, String answerTo) {
 
         /** «إيقاف» and the usual ways of saying stop. The whole message, so "ما أبي أوقف البحث" does not count. */
         private static final Pattern STOP = Pattern.compile(

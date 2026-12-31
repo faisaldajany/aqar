@@ -191,7 +191,7 @@ public class BookingService {
     }
 
     private static String when(BookingStore.Booking b) {
-        return SlotEngine.dayLabel(b.startsAt(), Riyadh.today()) + " " + SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
+        return Riyadh.dayLabel(b.startsAt(), Riyadh.today()) + " " + Riyadh.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
     }
 
     /** Fills the office's template; unknown placeholders stay visible so mistakes are noticed in the preview. */
@@ -223,10 +223,10 @@ public class BookingService {
         v.put("العميل", b.customerName() == null || b.customerName().isBlank() ? "حياك الله" : b.customerName());
         v.put("العقار", l.title());
         v.put("الحي", l.district());
-        v.put("اليوم", SlotEngine.dayLabel(b.startsAt(), today));
-        v.put("الوقت", SlotEngine.time(start.toLocalTime()));
-        v.put("من", SlotEngine.time(start.toLocalTime()));
-        v.put("إلى", SlotEngine.time(end.toLocalTime()));
+        v.put("اليوم", Riyadh.dayLabel(b.startsAt(), today));
+        v.put("الوقت", Riyadh.time(start.toLocalTime()));
+        v.put("من", Riyadh.time(start.toLocalTime()));
+        v.put("إلى", Riyadh.time(end.toLocalTime()));
         v.put("الموقع", l.hasLocation() ? "https://maps.google.com/?q=" + l.latitude() + "," + l.longitude() : "يرسله المكتب");
         Optional<MarketerStore.Marketer> m = b.marketerId() == null ? Optional.empty() : marketers.find(b.marketerId());
         v.put("المسوق", m.map(MarketerStore.Marketer::name).orElse("المسوّق"));
@@ -249,8 +249,8 @@ public class BookingService {
                                      ZonedDateTime start, ZonedDateTime end) {
         if (method == null) return "";
         return switch (method) {
-            case LOCK -> "رمز الدخول: " + code + " (يعمل من " + SlotEngine.time(start.minusMinutes(s.codeWindowMinutes()).toLocalTime())
-                    + " إلى " + SlotEngine.time(end.plusMinutes(s.codeWindowMinutes()).toLocalTime()) + " فقط)"
+            case LOCK -> "رمز الدخول: " + code + " (يعمل من " + Riyadh.time(start.minusMinutes(s.codeWindowMinutes()).toLocalTime())
+                    + " إلى " + Riyadh.time(end.plusMinutes(s.codeWindowMinutes()).toLocalTime()) + " فقط)"
                     + (l.accessLockNote() == null ? "" : ". " + l.accessLockNote());
             case GUARD -> "عند الوصول تواصل مع: " + (l.accessGuard() == null ? "الحارس" : l.accessGuard());
             case KEY -> "استلم المفتاح " + (l.accessKeyPoint() == null ? "من المكتب" : l.accessKeyPoint())

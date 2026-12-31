@@ -80,15 +80,25 @@ public class ListingController {
     private final MarketerStore marketers;
     private final PlanLimits plans;
     private final MarketerLeaving leaving;
+    private final WhyNotCounts whyNot;
+    private final ListingUnits units;
     private final MarketerAssistants assistants;
 
     public ListingController(ListingStore listings, MarketerStore marketers, PlanLimits plans, MarketerLeaving leaving,
-                             MarketerAssistants assistants) {
+                             MarketerAssistants assistants, WhyNotCounts whyNot, ListingUnits units) {
+        this.units = units;
+        this.whyNot = whyNot;
         this.assistants = assistants;
         this.leaving = leaving;
         this.listings = listings;
         this.marketers = marketers;
         this.plans = plans;
+    }
+
+    /** Why customers who saw each property did not go ahead. */
+    @GetMapping("/api/listings/why-not")
+    Map<UUID, WhyNotCounts.Counts> whyNot() {
+        return plans.has(PlanLimits.Feature.WHY_NOT) ? whyNot.all() : Map.of();
     }
 
     @GetMapping("/api/listings")
@@ -115,6 +125,7 @@ public class ListingController {
             throw ApiException.badRequest("license_changed", "لا يمكن تغيير رقم ترخيص الإعلان لعقار قائم. أضفه كعقار جديد.");
         }
         ListingStore.Saved s = listings.upsert(TenantContext.require(), r.toInput());
+        units.follow(s.id());
         return Map.of("id", s.id(), "created", false);
     }
 

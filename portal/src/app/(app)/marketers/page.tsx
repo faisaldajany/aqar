@@ -12,7 +12,7 @@ const intoView = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: "
 
 /** Marketers receive handoffs for the districts they cover. */
 export default function MarketersPage() {
-  const canLogin = useHas("MARKETER_LOGINS"), routing = useHas("ROUTING"), assistant = useHas("ASSISTANT");
+  const canLogin = useHas("MARKETER_LOGINS"), routing = useHas("ROUTING"), assistant = useHas("ASSISTANT"), day = useHas("MARKETER_DAY");
   const [list, setList] = useState<Marketer[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [logins, setLogins] = useState<MarketerLogin[]>([]);
@@ -104,10 +104,33 @@ export default function MarketersPage() {
         <button className="btn primary">أضف مسوق</button>
       </form>
       {error && <p className="err" role="alert">{error}</p>}
-      {!assistant && <Upgrade feature="ASSISTANT" />}
+      {!assistant ? <Upgrade feature="ASSISTANT" /> : day ? <MorningDay /> : <Upgrade feature="MARKETER_DAY" />}
       {routing ? <Routing /> : <Upgrade feature="ROUTING" />}
       <Performance />
     </>
+  );
+}
+
+/** Each marketer's viewings, sent to them in the morning. */
+function MorningDay() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api<{ on: boolean }>("/marketers/day").then((d) => setOn(d.on)).catch(() => undefined); }, []);
+  if (on === null) return null;
+  async function turn(to: boolean) {
+    setError("");
+    try {
+      setOn((await api<{ on: boolean }>("/marketers/day", { method: "PUT", json: { on: to } })).on);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+    }
+  }
+  return (
+    <section className="card" aria-labelledby="day-h">
+      <h2 id="day-h">يوم المسوق</h2>
+      <label className="check"><input type="checkbox" role="switch" checked={on} onChange={(e) => void turn(e.target.checked)} />توصله معايناته الساعة 8 الصباح على واتساب، إذا كان مساعده يشتغل</label>
+      {error && <p className="err" role="alert">{error}</p>}
+    </section>
   );
 }
 

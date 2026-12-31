@@ -1,6 +1,8 @@
 package sa.waslah.agent.common;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
@@ -20,5 +22,25 @@ public final class Riyadh {
 
     public static ZonedDateTime now() {
         return ZonedDateTime.now(ZONE);
+    }
+
+    private static final String[] DAY_NAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+
+    public static String dayName(LocalDate d) {
+        return DAY_NAMES[d.getDayOfWeek().getValue() % 7];
+    }
+
+    /** «5:00 م». */
+    public static String time(LocalTime t) {
+        int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
+        return h + ":" + String.format("%02d", t.getMinute()) + (t.getHour() < 12 ? " ص" : " م");
+    }
+
+    /** «اليوم الأحد», «غداً الاثنين», «الثلاثاء 14/3». */
+    public static String dayLabel(Instant at, LocalDate today) {
+        LocalDate date = at.atZone(ZONE).toLocalDate();
+        if (date.equals(today)) return "اليوم " + dayName(date);
+        if (date.equals(today.plusDays(1))) return "غداً " + dayName(date);
+        return dayName(date) + " " + date.getDayOfMonth() + "/" + date.getMonthValue();
     }
 }

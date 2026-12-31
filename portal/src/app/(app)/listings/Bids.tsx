@@ -2,12 +2,27 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { api, ApiError, fmt, latinDigits, type Bid, type Listing } from "@/lib/api";
+import { api, ApiError, fmt, latinDigits, timeAgoAr, type Bid, type Listing } from "@/lib/api";
+import { useHas } from "../session";
 import { Few } from "@/components/Few";
 import { Status } from "@/components/Status";
 
+/** The owner has it and may still answer. */
+const waiting = (b: Bid) => !!b.ownerAskedAt && (!b.ownerAnswer || b.ownerAnswer === "ASKED_PRICE");
+
+function ownerSaid(b: Bid): string {
+  switch (b.ownerAnswer) {
+    case "PRICE": return `يناسب المالك ${fmt(b.ownerPrice ?? 0)}`;
+    case "YES": return "المالك موافق";
+    case "NO": return "المالك ما وافق";
+    case "OTHER": return "المالك رد عليك في المحادثات";
+    default: return `عند المالك ${timeAgoAr(b.ownerAskedAt!)}`;
+  }
+}
+
 /** The bids customers made on a listing that is على السوم, and one the office got itself. An accepted bid is the listing's price from then on. */
 export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange: () => Promise<void> }) {
+  const asks = useHas("OWNER_BIDS");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [amount, setAmount] = useState("");
@@ -32,6 +47,7 @@ export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange:
     return x.told ? "اعتمدتها وبلغنا العميل" : "اعتمدتها، وبلغ العميل بنفسك لأن آخر رسالة منه قبل أكثر من 24 ساعة";
   });
   const reject = (b: Bid) => run(async () => { await api(`/bids/${b.id}/reject`, { method: "POST" }); return ""; });
+  const ask = (b: Bid) => run(async () => { await api(`/bids/${b.id}/ask-owner`, { method: "POST" }); return "وصلت المالك"; });
   async function add(e: FormEvent) {
     e.preventDefault();
     const x = Number(latinDigits(amount).replace(/[^\d.]/g, ""));
@@ -50,6 +66,8 @@ export function Bids({ l, bids, onChange }: { l: Listing; bids: Bid[]; onChange:
             <button type="button" className="btn primary" disabled={busy} onClick={() => void accept(b)}>اعتمد</button>
             <button type="button" className="btn" disabled={busy} onClick={() => void reject(b)}>ارفض</button>
           </span>
+          {asks && b.hasOwner && !waiting(b) && <button type="button" className="btn" disabled={busy} onClick={() => void ask(b)}>اسأل المالك</button>}
+          {b.ownerAskedAt && <Status tone={b.ownerAnswer === "PRICE" ? "ok" : "warn"}>{ownerSaid(b)}</Status>}
         </div>
       ))}</Few>
       {adding ? (

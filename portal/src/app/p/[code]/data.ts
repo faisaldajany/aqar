@@ -6,6 +6,7 @@ import villa from "@/assets/villa.jpg";
 
 export type PublicListing = {
   title: string; district: string; propertyType: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; previousPrice: number | null; areaSqm: number | null;
+  units?: { id: string; name: string; rooms?: number | null; areaSqm?: number | null; price: number }[];
   rooms: number | null; description: string | null; videoUrl: string | null; latitude: number | null; longitude: number | null; adLicense: string;
   licenseExpiry: string; photos: string[]; office: string; falLicense: string; whatsapp: boolean;
 };

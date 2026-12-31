@@ -9,12 +9,14 @@ const local = (p: string | null) => (p?.startsWith("966") ? `0${p.slice(3)}` : p
 
 /** The property's owner, and the weekly WhatsApp report they get about it. Saved on its own, apart from the listing. */
 export function OwnerBox({ listingId }: { listingId: string }) {
-  const has = useHas("OWNER_REPORTS");
+  const has = useHas("OWNER_REPORTS"), asksOwner = useHas("OWNER_BIDS"), asksWhy = useHas("WHY_NOT");
   const [o, setO] = useState<ListingOwner | null>(null);
   const [page, setPage] = useState<{ url: string; lastViewedAt?: string | null } | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [weekly, setWeekly] = useState(false);
+  const [bids, setBids] = useState(false);
+  const [reasons, setReasons] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -24,6 +26,8 @@ export function OwnerBox({ listingId }: { listingId: string }) {
     setName(x.name ?? "");
     setPhone(local(x.phone));
     setWeekly(x.weekly);
+    setBids(!!x.bids);
+    setReasons(!!x.reasons);
   }
   useEffect(() => { api<ListingOwner>(`/listings/${listingId}/owner`).then(show).catch(() => undefined); }, [listingId]);
   if (!o) return null;
@@ -61,10 +65,10 @@ export function OwnerBox({ listingId }: { listingId: string }) {
       setError("اكتب جوال المالك مثل 0512345678");
       return;
     }
-    void run(() => api<ListingOwner>(`/listings/${listingId}/owner`, { method: "PUT", json: { name, phone: p, weekly: weekly && !!p } }), () => "انحفظ");
+    void run(() => api<ListingOwner>(`/listings/${listingId}/owner`, { method: "PUT", json: { name, phone: p, weekly: weekly && !!p, bids: bids && !!p, reasons: reasons && !!p } }), () => "انحفظ");
   }
 
-  const changed = name.trim() !== (o.name ?? "") || phone.trim() !== local(o.phone) || weekly !== o.weekly;
+  const changed = name.trim() !== (o.name ?? "") || phone.trim() !== local(o.phone) || weekly !== o.weekly || bids !== !!o.bids || reasons !== !!o.reasons;
   return (
     <form className="card" onSubmit={save} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h2>مالك العقار</h2>
@@ -74,6 +78,8 @@ export function OwnerBox({ listingId }: { listingId: string }) {
       </div>
       {!has && <Upgrade feature="OWNER_REPORTS" />}
       {has && <label className="check"><input type="checkbox" checked={weekly} disabled={!phone.trim()} onChange={(e) => setWeekly(e.target.checked)} />وافق المالك أن يوصله تقرير على واتساب كل أحد</label>}
+      {asksOwner && <label className="check"><input type="checkbox" checked={bids} disabled={!phone.trim()} onChange={(e) => setBids(e.target.checked)} />وافق المالك أن توصله السومة على واتساب ويرد عليها</label>}
+      {has && asksWhy && <label className="check"><input type="checkbox" checked={reasons} disabled={!phone.trim()} onChange={(e) => setReasons(e.target.checked)} />يشوف المالك في صفحته ليش ما كمل اللي عاينوا</label>}
       {has && o.preview && (
         <figure className="ownerreport">
           <figcaption className="small muted">{o.preview.empty ? "ما صار على العقار شي هذا الأسبوع، فما نرسل له تقرير" : "تقرير آخر 7 أيام"}</figcaption>

@@ -10,6 +10,7 @@ type Counts = { customers: number; cards: number; viewings: number };
 type Property = {
   title: string; district: string; purpose: "SALE" | "RENT"; price: number; priceType?: PriceType | null; sold: boolean; since: string; licenseExpiry: string; week: Counts; month: Counts;
   viewings: { at: string; done: boolean }[];
+  whyNot?: { answers: number; price: number; place: number; home: number } | null;
 };
 type OwnerPage = { office: string; name?: string | null; properties: Property[] };
 
@@ -21,7 +22,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("ar-SA-u-ca-gregor
 function sample(): OwnerPage {
   const t = (d: number, h: number) => new Date(new Date(Date.now() + d * 86_400_000).setUTCHours(h, 0, 0, 0)).toISOString();
   return { office: "مكتب الأفق العقاري", name: "أبو سعد", properties: [
-    { title: "فيلا 5 غرف بفناء داخلي", district: "النرجس", purpose: "SALE", price: 1_950_000, sold: false, since: t(-21, 9), licenseExpiry: "2027-04-04", week: { customers: 14, cards: 9, viewings: 3 }, month: { customers: 41, cards: 26, viewings: 8 },
+    { title: "فيلا 5 غرف بفناء داخلي", district: "النرجس", purpose: "SALE", price: 1_950_000, sold: false, since: t(-21, 9), licenseExpiry: "2027-04-04", whyNot: { answers: 6, price: 4, place: 1, home: 1 }, week: { customers: 14, cards: 9, viewings: 3 }, month: { customers: 41, cards: 26, viewings: 8 },
       viewings: [{ at: t(1, 15), done: false }, { at: t(-1, 14), done: true }, { at: t(-3, 16), done: true }] },
   ] };
 }
@@ -66,6 +67,7 @@ function PropertyView({ p }: { p: Property }) {
         <thead><tr><td /><th scope="col">آخر 7 أيام</th><th scope="col">آخر 30 يوم</th></tr></thead>
         <tbody>{rows.map(([label, k]) => <tr key={k}><th scope="row">{label}</th><td>{n(p.week[k])}</td><td>{n(p.month[k])}</td></tr>)}</tbody>
       </table>
+      {p.whyNot && <><h3>{`رأي ${p.whyNot.answers} عاينوه وما كملوا`}</h3><ul>{([["السعر", p.whyNot.price], ["الموقع", p.whyNot.place], ["العقار نفسه", p.whyNot.home]] as [string, number][]).filter(([, x]) => x > 0).map(([k, x]) => <li key={k}>{`${k}: ${x} من ${p.whyNot!.answers}`}</li>)}</ul></>}
       {next.length > 0 && <><h3>المعاينات الجاية</h3><ul>{next.map((v) => <li key={v.at}>{at(v.at)}</li>)}</ul></>}
       {done.length > 0 && <><h3>المعاينات السابقة</h3><ul className={s.past}>{done.map((v) => <li key={v.at}>{at(v.at)}</li>)}</ul></>}
     </section>

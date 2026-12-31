@@ -15,7 +15,7 @@ import sa.waslah.agent.listing.importing.ListingRowParser;
  * What a customer wanted, read from a note as offices write them: «يبي فيلا بالملقا أو النرجس بحدود مليونين». Only rules, and
  * only what is plainly there: anything else stays empty for the office to fill.
  */
-record WantedWords(Purpose purpose, String type, List<String> districts, BigDecimal budget) {
+public record WantedWords(Purpose purpose, String type, List<String> districts, BigDecimal budget) {
 
     private static final Set<String> TYPES = Set.of("فيلا", "شقة", "أرض", "دور", "دوبلكس", "عمارة", "محل", "مكتب", "استراحة", "مستودع");
     private static final Pattern RENT = Pattern.compile("[اإ]يجار|[اأ]جار|ست[اأ]جر|استئجار|\\brent", Pattern.CASE_INSENSITIVE);
@@ -24,7 +24,7 @@ record WantedWords(Purpose purpose, String type, List<String> districts, BigDeci
     private static final Pattern AMOUNT = Pattern.compile("(\\d+(?:[.,]\\d{1,2})?)\\s*(مليون|ملايين|[أا]لف)(\\s*و\\s*نص)?|(مليونين)|(مليون\\s*و\\s*نص)|(مليون)|(?<!\\d)(\\d{1,3}(?:,\\d{3})+|\\d{5,8})(?!\\d)");
     private static final Pattern WORD_EDGE = Pattern.compile("[\\s,،/.;:()\\-]+");
 
-    static WantedWords in(String text) {
+    public static WantedWords in(String text) {
         String t = ListingRowParser.westernDigits(text == null ? "" : text);
         Purpose purpose = RENT.matcher(t).find() ? Purpose.RENT : BUY.matcher(t).find() ? Purpose.SALE : null;
         String[] words = WORD_EDGE.split(t.trim());

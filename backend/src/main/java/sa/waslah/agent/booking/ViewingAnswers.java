@@ -30,7 +30,7 @@ public class ViewingAnswers implements IncomingText {
 
         /** «اليوم الساعة 5:00 م». */
         public String day() {
-            return SlotEngine.dayLabel(when, Riyadh.today()) + " الساعة " + SlotEngine.time(when.atZone(Riyadh.ZONE).toLocalTime());
+            return Riyadh.dayLabel(when, Riyadh.today()) + " الساعة " + Riyadh.time(when.atZone(Riyadh.ZONE).toLocalTime());
         }
     }
 

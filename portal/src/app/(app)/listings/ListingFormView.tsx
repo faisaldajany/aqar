@@ -4,7 +4,9 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { ACCESS_LABELS, api, ApiError, parseLocation, type Listing, type ListingForm, type Marketer } from "@/lib/api";
 import { MAX_LISTING_PHOTOS } from "@/lib/adImport";
 import { PRICE_TYPES, type PriceType } from "@/lib/price";
+import { MediationBox } from "./MediationBox";
 import { OwnerBox } from "./OwnerBox";
+import { UnitsBox } from "./UnitsBox";
 
 const EMPTY: ListingForm = {
   title: "", district: "", propertyType: "", purpose: "SALE", price: 0, areaSqm: null, rooms: null,
@@ -222,7 +224,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         <button type="button" className="btn" onClick={onDone}>إلغاء</button>
       </div>
     </form>
-    {id && <OwnerBox listingId={id} />}
+    {id && <><UnitsBox listingId={id} /><OwnerBox listingId={id} /><MediationBox listingId={id} /></>}
     </>
   );
 }

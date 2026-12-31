@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 class BidsController {
 
     private final Bids bids;
+    private final OwnerBids owners;
 
-    BidsController(Bids bids) {
+    BidsController(Bids bids, OwnerBids owners) {
+        this.owners = owners;
         this.bids = bids;
     }
 
@@ -32,6 +34,12 @@ class BidsController {
     @PostMapping("/api/bids/{id}/reject")
     Map<String, Object> reject(@PathVariable UUID id) {
         return bids.reject(id);
+    }
+
+    /** Sends the bid to the property's owner to decide. */
+    @PostMapping("/api/bids/{id}/ask-owner")
+    void askOwner(@PathVariable UUID id) {
+        owners.ask(id);
     }
 
     @PostMapping("/api/listings/{id}/bid")

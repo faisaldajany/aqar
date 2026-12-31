@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, fmt, latinDigits, type CommissionDeal, type CommissionMonth } from "@/lib/api";
 import { useHas } from "../session";
+import { Deposits } from "./Deposits";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 
@@ -94,6 +95,7 @@ export default function CommissionsPage() {
           ))}
         </>
       )}
+      <Suspense fallback={null}><Deposits /></Suspense>
     </>
   );
 }

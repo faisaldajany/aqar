@@ -16,7 +16,6 @@ import sa.waslah.agent.common.Riyadh;
  */
 public final class SlotEngine {
 
-    static final String[] DAY_NAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
 
     public record Interval(Instant start, Instant end) {
         boolean overlaps(Instant s, Instant e) {
@@ -67,23 +66,9 @@ public final class SlotEngine {
     public static String label(Instant start, LocalDate today) {
         ZonedDateTime z = start.atZone(Riyadh.ZONE);
         LocalDate date = z.toLocalDate();
-        String day = DAY_NAMES[dayIndex(date.getDayOfWeek())];
+        String day = Riyadh.dayName(date);
         String prefix = date.equals(today) ? "اليوم" : date.equals(today.plusDays(1)) ? "غداً " + day
                 : day + " " + date.getDayOfMonth() + "/" + date.getMonthValue();
-        return prefix + " " + time(z.toLocalTime());
-    }
-
-    public static String time(LocalTime t) {
-        int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
-        return h + ":" + String.format("%02d", t.getMinute()) + (t.getHour() < 12 ? " ص" : " م");
-    }
-
-    public static String dayLabel(Instant start, LocalDate today) {
-        ZonedDateTime z = start.atZone(Riyadh.ZONE);
-        LocalDate date = z.toLocalDate();
-        String day = DAY_NAMES[dayIndex(date.getDayOfWeek())];
-        if (date.equals(today)) return "اليوم " + day;
-        if (date.equals(today.plusDays(1))) return "غداً " + day;
-        return day + " " + date.getDayOfMonth() + "/" + date.getMonthValue();
+        return prefix + " " + Riyadh.time(z.toLocalTime());
     }
 }

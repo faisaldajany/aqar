@@ -66,9 +66,7 @@ public class EmbeddedSignupService {
         meta.subscribeApp(r.wabaId(), token);
         MetaGraphClient.PhoneInfo info = meta.phoneInfo(r.phoneNumberId(), token);
 
-        if (r.coexistence()) {
-            meta.startCoexistenceSync(r.phoneNumberId(), token);
-        } else if (!blank(props.whatsapp().registrationPin())) {
+        if (!r.coexistence() && !blank(props.whatsapp().registrationPin())) {
             meta.register(r.phoneNumberId(), token, props.whatsapp().registrationPin());
         }
 
@@ -78,6 +76,8 @@ public class EmbeddedSignupService {
             return accounts.save(officeId, r.wabaId(), r.phoneNumberId(), info.displayPhone(), info.verifiedName(), token, r.coexistence());
         });
         log.info("Office {} connected WhatsApp number {} (coexistence={})", officeId, r.phoneNumberId(), r.coexistence());
+        // Once the number is ours, so what Meta sends back finds its office.
+        if (r.coexistence()) meta.startCoexistenceSync(r.phoneNumberId(), token);
         provisionTemplates(id);
         return new Result(id, info.displayPhone(), r.coexistence());
     }

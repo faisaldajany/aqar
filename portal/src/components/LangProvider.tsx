@@ -1,13 +1,19 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext } from "react";
-import { dirOf, localeOf, rememberLang, type Lang } from "@/lib/i18n";
+import { dirOf, localeOf, pageLang, rememberLang, type Lang } from "@/lib/i18n";
 
 const LangContext = createContext<Lang>("ar");
 
-/** Set once in the root layout from the language cookie. */
-export function LangProvider({ lang, children }: { lang: Lang; children: React.ReactNode }) {
-  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
+/** Gives every page its language and direction. {@code chosen} is the visitor's language cookie, read in the root layout. */
+export function LangProvider({ chosen, children }: { chosen: Lang; children: React.ReactNode }) {
+  const lang = pageLang(usePathname(), chosen);
+  return (
+    <LangContext.Provider value={lang}>
+      <div lang={lang} dir={dirOf(lang)} style={{ display: "contents" }}>{children}</div>
+    </LangContext.Provider>
+  );
 }
 
 /**

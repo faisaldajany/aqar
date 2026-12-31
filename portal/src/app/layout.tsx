@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LangProvider } from "@/components/LangProvider";
-import { dirOf, LANG_COOKIE, parseLang } from "@/lib/i18n";
+import { LANG_COOKIE, parseLang } from "@/lib/i18n";
 import { COLOURS } from "@/theme";
 import "./font.css";
 import "./theme.css";
@@ -18,11 +18,10 @@ export const metadata: Metadata = {
 const colours = { "--t-dark": COLOURS.dark, "--t-accent": COLOURS.accent, "--t-bright": COLOURS.bright, "--t-paper": COLOURS.paper } as React.CSSProperties;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Arabic unless the visitor chose English (the cookie), so the first render has the right language and direction.
-  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const chosen = parseLang((await cookies()).get(LANG_COOKIE)?.value);
   return (
-    <html lang={lang} dir={dirOf(lang)} data-opening={COLOURS.opening} style={colours}>
-      <body><LangProvider lang={lang}>{children}</LangProvider></body>
+    <html lang="ar" dir="rtl" data-opening={COLOURS.opening} style={colours}>
+      <body><LangProvider chosen={chosen}>{children}</LangProvider></body>
     </html>
   );
 }

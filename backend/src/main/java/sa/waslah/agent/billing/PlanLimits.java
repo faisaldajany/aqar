@@ -83,7 +83,21 @@ public class PlanLimits {
         ANALYTICS(Plan.GROWTH, "التحليلات الكاملة"),
         PRICE_ADVICE(Plan.GROWTH, "مقارنة سعرك بميزانيات العملاء"),
         COMMISSIONS(Plan.GROWTH, "العمولات"),
-        PARTNERS(Plan.GROWTH, "التعاون بين المكاتب");
+        PARTNERS(Plan.GROWTH, "التعاون بين المكاتب"),
+        // Suggested inside the portal, where they would help; not in the packages' lists.
+        OWNER_BIDS(Plan.GROWTH, "رد المالك على السوم من واتساب"),
+        WHY_NOT(Plan.GROWTH, "أسباب العملاء بعد المعاينة"),
+        MARKETER_DAY(Plan.GROWTH, "يوم المسوق على واتساب"),
+        INSTALLMENTS(Plan.GROWTH, "القسط التقريبي"),
+        DEPOSITS(Plan.GROWTH, "العربون"),
+        NO_SHOWS(Plan.BASIC, "اللي ما حضر"),
+        SHORTLISTS(Plan.BASIC, "قائمة العائلة"),
+        AFTER_DEAL(Plan.BASIC, "بعد الصفقة"),
+        OPEN_HOUSES(Plan.GROWTH, "يوم مفتوح"),
+        MEDIATION(Plan.GROWTH, "عقد الوساطة"),
+        RENT_PAYMENTS(Plan.GROWTH, "دفعات الإيجار"),
+        MAINTENANCE(Plan.GROWTH, "بلاغات الصيانة"),
+        UNITS(Plan.GROWTH, "عمارة بوحداتها");
 
         public final Plan from;
         public final String arabicName;

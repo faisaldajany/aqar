@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.conversation.IncomingText;
 import sa.waslah.agent.tenant.TenantContext;
 import sa.waslah.agent.whatsapp.EmbeddedSignupService;
 import sa.waslah.agent.whatsapp.MockWhatsAppClient;
@@ -27,6 +28,7 @@ class RentalsTest extends IntegrationTest {
     @Autowired AuthService auth;
     @Autowired EmbeddedSignupService signup;
     @Autowired Rentals rentals;
+    @Autowired TenantAnswers tenants;
     @Autowired WhatsAppClient whatsapp;
     @Autowired JdbcClient jdbc;
 
@@ -77,5 +79,33 @@ class RentalsTest extends IntegrationTest {
         as(() -> rentals.end(id));
         assertThat(only().get("ended")).isEqualTo(true);
         assertThat(as(() -> rentals.remind(today.plusDays(400)))).isZero();
+    }
+
+    @Test
+    void aTenantWhoIsLeavingIsAHomeToLetAgain() {
+        for (String leaves : List.of("ما أبي أجدد", "بنطلع نهاية الشهر", "لن نجدد العقد")) assertThat(TenantAnswers.read(leaves)).as(leaves).contains(TenantAnswers.Answer.LEAVE);
+        for (String stays : List.of("أبي أجدد", "نعم", "أجدد إن شاء الله")) assertThat(TenantAnswers.read(stays)).as(stays).contains(TenantAnswers.Answer.RENEW);
+        for (String neither : List.of("ما أجدد إلا إذا نزل الإيجار", "كم الإيجار الجديد؟", "كلمني")) assertThat(TenantAnswers.read(neither)).as(neither).isEmpty();
+
+        LocalDate today = LocalDate.of(2027, 1, 10);
+        as(() -> rentals.add(input(today.plusDays(40), "966550000711")));
+        TenantContext.run(office, () -> jdbc.sql("update wa_templates set status = 'APPROVED' where kind = 'RENEWAL'").update());
+        as(() -> rentals.remind(today));
+        UUID id = (UUID) only().get("id");
+        TenantContext.run(office, () -> tenants.received(new IncomingText.Text(office, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "966550000702", "ما أبي أجدد", null)));
+        assertThat(only().get("tenantAnswer")).as("the owner is not the tenant").isNull();
+        TenantContext.run(office, () -> tenants.received(new IncomingText.Text(office, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "966550000711", "ما أبي أجدد", null)));
+        assertThat(only().get("tenantAnswer")).isEqualTo("LEAVE");
+        assertThat(as(() -> tenants.leaving())).singleElement().satisfies(l -> assertThat(l.rental()).isEqualTo(id));
+        assertThat(as(() -> jdbc.sql("select count(*) from office_alerts where kind = 'TENANT_LEAVING'").query(Integer.class).single())).isEqualTo(1);
+
+        UUID ad = as(() -> jdbc.sql("""
+                insert into listings (office_id, title, district, property_type, purpose, price, ad_license, license_expiry)
+                values (?, 'شقة', 'الياسمين', 'شقة', 'RENT', 60000, '7100000099', current_date + 90) returning id""").param(office).query(UUID.class).single());
+        TenantContext.run(office, () -> tenants.advertised(id, ad));
+        assertThat(as(() -> tenants.leaving())).isEmpty();
+        assertThat(only().get("advertised")).isEqualTo(true);
+        as(() -> rentals.renew(id, null));
+        assertThat(only().get("tenantAnswer")).as("a new year, a new question").isNull();
     }
 }

@@ -36,6 +36,10 @@ public class WaTemplates {
 
     /** The buttons under a viewing's reminder. At most 20 letters each. */
     public static final String COMING = "جاي", ANOTHER_TIME = "أبي وقت ثاني";
+    /** Under the renewal question, a bid sent to the owner, and the question after a viewing. */
+    public static final String RENEW = "أبي أجدد", LEAVE = "ما أبي أجدد", AGREE = "موافق", DISAGREE = "مو موافق", MY_PRICE = "يناسبني سعر ثاني",
+            WHY_PRICE = "السعر", WHY_PLACE = "الموقع", WHY_HOME = "العقار نفسه", MY_DAY = "تفاصيل يومي", RESCHEDULE = "نرتب وقت ثاني", NOT_ANYMORE = "ما عاد أبيه", WILL_COME = "بحضر", CANNOT = "ما أقدر",
+            RENEW_CONTRACT = "نجدد العقد", STOP_CONTRACT = "ما ودي أجدد", PAID = "دفعت";
 
     public enum Kind {
         HANDOFF("تنبيه المسوق", "hidaa_handoff_v1",
@@ -75,9 +79,37 @@ public class WaTemplates {
                 "أهلاً بك، اتصلت على {{1}} وما قدرنا نرد عليك. اكتب لنا هنا وش تحتاج ونخدمك مباشرة.",
                 List.of("مكتب الأفق العقاري")),
         /** To a tenant or an owner before a rent contract ends. */
-        RENEWAL("تجديد العقد", "hidaa_renewal_v1",
+        RENEWAL("تجديد العقد", "hidaa_renewal_v2",
                 "أهلاً {{1}}، عقد إيجار {{2}} ينتهي في {{3}}. هل ترغب في تجديده؟ رد على هذه الرسالة والمكتب يرتب معك.",
-                List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"));
+                List.of("أبو فهد", "شقة 12 في الياسمين", "28 فبراير 2027"), "UTILITY", RENEW, LEAVE),
+        /** To a property's owner: a customer's bid, to accept, turn down or answer with a price. */
+        OWNER_BID("سومة للمالك", "hidaa_owner_bid_v1",
+                "أهلاً {{1}}، وصلت سومة على عقارك {{2}} بمبلغ {{3}}، والسوم الحالي {{4}}. اختر ردك، أو اكتب السعر اللي يناسبك.",
+                List.of("أبو فهد", "أرض زاوية في العارض", "1,900,000 ريال", "1,800,000 ريال"), "UTILITY", AGREE, DISAGREE, MY_PRICE),
+        /** To a customer who saw a property some days ago and went quiet. */
+        WHY_NOT("سبب التوقف بعد المعاينة", "hidaa_why_not_v1",
+                "أهلاً {{1}}، عاينت {{2}} وودنا نعرف رأيك. وش أكثر شيء ما ناسبك فيه؟",
+                List.of("أبو فهد", "فيلا درج داخلي"), "UTILITY", WHY_PRICE, WHY_PLACE, WHY_HOME),
+        /** To a marketer in the morning: today's viewings and who is waiting for them. */
+        MARKETER_DAY("يوم المسوق", "hidaa_marketer_day_v1",
+                "صباح الخير {{1}}، يومك فيه {{2}}: {{3}}. وينتظرون ردك: {{4}} من العملاء.",
+                List.of("خالد", "معاينتان", "5:00 م فيلا في النرجس مع سعد، 7:00 م شقة في الملقا مع نورة", "2"), "UTILITY", MY_DAY),
+        NO_SHOW("اللي ما حضر", "hidaa_no_show_v1", "أهلاً {{1}}، ما التقينا اليوم في معاينة {{2}}. نرتب لك وقت ثاني؟",
+                List.of("أبو فهد", "فيلا درج داخلي في النرجس"), "UTILITY", RESCHEDULE, NOT_ANYMORE),
+        AFTER_DEAL("بعد الصفقة", "hidaa_after_deal_v1", "أهلاً {{1}}، مبروك من {{2}}. رأيك يهمنا ويهم غيرك، تقدر تكتبه هنا: {{3}} وإذا تعرف أحد يدور عقار، أرسل له رقمنا.",
+                List.of("أبو فهد", "مكتب الأفق العقاري", "https://g.page/r/abc/review"), "MARKETING"),
+        OPEN_HOUSE("يوم مفتوح", "hidaa_open_house_v1", "أهلاً {{1}}، عندنا يوم مفتوح لـ{{2}}، والموعد {{3}}. تجي تشوفه بدون موعد؟",
+                List.of("أبو فهد", "فيلا درج داخلي في النرجس", "السبت من 4:00 م إلى 6:00 م"), "MARKETING", WILL_COME, CANNOT),
+        /** To a property's owner, before the contract ends. */
+        MEDIATION("عقد الوساطة", "hidaa_mediation_v1", "أهلاً {{1}}، عقد الوساطة على {{2}} ينتهي {{3}}. خلاله: {{4}}. ودنا نكمل معك، وش رأيك؟",
+                List.of("أبو فهد", "فيلا درج داخلي", "28 فبراير 2027", "شافه 41 عميل، و8 معاينات"), "UTILITY", RENEW_CONTRACT, STOP_CONTRACT),
+        RENT_DUE("موعد دفعة الإيجار", "hidaa_rent_due_v1", "أهلاً {{1}}، دفعة إيجار {{2}} وقدرها {{3}} موعدها {{4}}. الدفع بالطريقة المتفق عليها في عقدك.",
+                List.of("سعد", "شقة 12 في الياسمين", "15,000 ريال", "1 مارس 2027"), "UTILITY", PAID),
+        RENT_PAID("وصول دفعة الإيجار للمالك", "hidaa_rent_paid_v1", "أهلاً {{1}}، سجل المكتب دفع إيجار {{2}} وقدره {{3}} لدفعة {{4}}. للاستفسار رد على هذه الرسالة.",
+                List.of("أبو فهد", "شقة 12 في الياسمين", "15,000 ريال", "1 مارس 2027")),
+        /** To the tenant or the owner. */
+        MAINTENANCE("بلاغ الصيانة", "hidaa_maintenance_v1", "أهلاً {{1}}، تحديث على بلاغ الصيانة في {{2}}: {{3}}. للاستفسار رد على هذه الرسالة.",
+                List.of("سعد", "شقة 12 في الياسمين", "الفني في الطريق"));
 
         /** What the office calls it. */
         public final String label;
@@ -217,7 +249,7 @@ public class WaTemplates {
             case REMINDER -> props.agent().reminderTemplate();
             case FOLLOWUP -> props.agent().followUpTemplate();
             case REPORT -> report.template();
-            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL -> null; // only the office's own approved templates
+            case NEW_LISTING, CHECKIN, OWNER_REPORT, PRICE_DROP, MISSED_CALL, RENEWAL, OWNER_BID, WHY_NOT, MARKETER_DAY, NO_SHOW, AFTER_DEAL, OPEN_HOUSE, MEDIATION, RENT_DUE, RENT_PAID, MAINTENANCE -> null; // only the office's own approved templates
         };
         if (configured == null || configured.isBlank()) return Optional.empty();
         String lang = kind == Kind.REPORT ? report.templateLanguage() : props.agent().handoffTemplateLanguage();

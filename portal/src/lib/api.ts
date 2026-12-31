@@ -1,7 +1,7 @@
 import type { PriceType } from "./price";
 import { demoOn } from "./demo";
-import { browserLang } from "./i18n";
 import { type Tone } from "@/components/Status";
+import { t, browserLang, said, locale, localeOf } from "@/lib/i18n";
 
 /** Where a failed call went, so «أبلغ عن الخطأ» can tell the support team exactly what to look up. */
 export type CallInfo = { requestId?: string; method?: string; path?: string };
@@ -18,24 +18,18 @@ export class ApiError extends Error {
 }
 
 function fallbackMessage(status: number): string {
-  const en = browserLang() === "en";
-  if (status === 0) {
-    return en ? "Couldn't reach Hidaa. Check your internet connection and try again." : "تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة";
-  }
-  if (status >= 500) {
-    return en ? "Something went wrong on our side and your request didn't complete. Try again; if it happens again, report it."
-      : "حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا";
-  }
-  return en ? `Something unexpected happened (${status}). Try again.` : `حدث خطأ غير متوقع (${status}). حاول مرة أخرى`;
+  if (status === 0) return t("تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة");
+  if (status >= 500) return t("حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا");
+  return t`حدث خطأ غير متوقع (${status}). حاول مرة أخرى`;
 }
 
 /** "عميل واحد", "عميلان", "5 عملاء", "12 عميلا". */
 export function customersAr(n: number): string {
-  return n === 1 ? "عميل واحد" : n === 2 ? "عميلان" : n >= 3 && n <= 10 ? `${n} عملاء` : `${n} عميل`;
+  return n === 1 ? t("عميل واحد") : n === 2 ? t("عميلان") : n >= 3 && n <= 10 ? t`${n} عملاء` : t`${n} عميل`;
 }
 
 /** "2027-04-05" as «5 أبريل 2027». */
-export const dateAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+export const dateAr = (d: string, lang = browserLang()) => new Date(`${d}T12:00:00Z`).toLocaleDateString(localeOf(lang), { day: "numeric", month: "long", year: "numeric" });
 
 /** ٠١٢٣ and ۰۱۲۳ (Arabic and Persian keyboards) as 0123. */
 export function latinDigits(s: string): string {
@@ -65,7 +59,11 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   const { json, ...rest } = init ?? {};
   if (demoOn()) {
     const { demoAnswer } = await import("./demo-office");
-    return await demoAnswer(path, (rest.method ?? "GET").toUpperCase(), json, rest.body) as T;
+    try {
+      return await demoAnswer(path, (rest.method ?? "GET").toUpperCase(), json, rest.body) as T;
+    } catch (e) {
+      throw e instanceof ApiError ? new ApiError(e.status, e.code, said(e.message), e.fields) : e;
+    }
   }
   const call: CallInfo = { method: (rest.method ?? "GET").toUpperCase(), path: `/api${path.split("?")[0]}` };
   let res: Response;
@@ -94,15 +92,34 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     if (res.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
     // The request id finds this call in the server logs; it rides along when the person reports the error.
     call.requestId = res.headers.get("X-Request-Id") ?? (typeof data?.requestId === "string" ? data.requestId : undefined);
-    throw new ApiError(res.status, data?.error ?? "error", data?.message ?? fallbackMessage(res.status),
-      data?.fields && typeof data.fields === "object" ? data.fields : {}, call);
+    throw new ApiError(res.status, data?.error ?? "error", data?.message ? said(data.message) : fallbackMessage(res.status),
+      Object.fromEntries(Object.entries((data?.fields ?? {}) as Record<string, string>).map(([field, words]) => [field, said(words)])), call);
   }
   return data as T;
 }
 
 /** What a plan adds (PlanLimits.Feature on the server). */
 export type Feature = "REACH_OUT" | "MISSED_CALLS" | "OFFERS" | "POSTS" | "WAITLIST" | "MARKETER_LOGINS" | "ROUTING" | "OWNER_REPORTS" | "RENTALS"
-  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS";
+  | "ANALYTICS" | "PRICE_ADVICE" | "COMMISSIONS" | "WANTED" | "OLD_CUSTOMERS" | "ASSISTANT" | "SOURCES" | "PARTNERS" | "OWNER_BIDS" | "WHY_NOT" | "MARKETER_DAY" | "INSTALLMENTS" | "DEPOSITS"
+  | "NO_SHOWS" | "SHORTLISTS" | "AFTER_DEAL" | "OPEN_HOUSES" | "MEDIATION" | "RENT_PAYMENTS" | "MAINTENANCE" | "UNITS";
+
+export type Unit = { id: string; name: string; rooms?: number | null; areaSqm?: number | null; price: number; status: "FREE" | "HELD" | "TAKEN" };
+export type OpenHouse = { when: string | null; canInvite: number; guests: { conversationId: string; name?: string | null; status: "INVITED" | "FAILED" | "COMING" | "DECLINED"; error?: string | null }[] };
+export type MediationState = { endsOn: string | null; askedAt: string | null; answer: "RENEW" | "STOP" | null; preview: string | null };
+export type AfterDealState = { url: string | null; templateStatus: string | null; sent: number };
+/** The customer's few properties and what their family said: names, joined. */
+export type Shortlist = { url: string | null; items: { listingId: string; listing: string; liked: string; disliked: string }[] };
+export type RentPayment = { id: string; rentalId: string; title: string; tenant: string; dueOn: string; amount: number; reminded: boolean; claimed: boolean; paid: boolean };
+export type MaintenanceReport = {
+  id: string; conversationId: string; title: string; tenant: string; details: string; urgent: boolean; status: "OPEN" | "WORKING" | "DONE"; ownerTold: boolean; hasOwner: boolean; at: string;
+};
+
+export type Deposit = {
+  id: string; conversationId: string; customer?: string | null; listingId: string; listing: string; amount: number; holder: "OWNER" | "OFFICE"; dueOn: string;
+  status: "ASKED" | "PAID" | "DONE" | "RETURNED" | "CANCELLED"; createdAt: string;
+};
+/** What the office's estimates of an instalment are based on; null when it gives none. */
+export type InstallmentTerms = { terms: { rate: number; years: number; down: number } | null; example: string | null };
 
 export type Me = {
   /** What the office may use now; during the trial, everything. */
@@ -156,7 +173,7 @@ export type Message = {
 
 export function timeAr(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
+  return new Date(iso).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
 }
 
 export function windowOpen(lastInboundAt: string | null): boolean {
@@ -165,7 +182,13 @@ export function windowOpen(lastInboundAt: string | null): boolean {
 }
 
 /** A customer's bid (سومة) waiting for the office. */
-export type Bid = { id: string; listingId: string; conversationId: string; customer?: string | null; amount: number; at: string; reachesLimit: boolean };
+export type Bid = { id: string; listingId: string; conversationId: string; customer?: string | null; amount: number; at: string; reachesLimit: boolean;
+  /** What became of asking the owner: YES and NO settle it, so only the rest are seen here. */
+  hasOwner?: boolean; ownerAskedAt?: string | null; ownerAnswer?: "YES" | "NO" | "PRICE" | "ASKED_PRICE" | "OTHER" | null; ownerPrice?: number | null };
+/** Customers who saw a property and said why they did not go ahead. */
+export type WhyNot = { answers: number; price: number; place: number; home: number };
+/** The next ad of a home whose tenant is leaving. */
+export type NextTenant = { title: string; propertyType?: string | null; district?: string | null; price?: number | null; endsOn: string; waiting?: number | null };
 
 export type Listing = {
   id: string;
@@ -216,7 +239,7 @@ export type Usage = { plan: string; planName: string; conversations: number; inc
 export function timeAgoAr(iso: string): string {
   const day = (d: Date) => new Date(d.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" })).getTime();
   const n = Math.round((day(new Date()) - day(new Date(iso))) / 86_400_000);
-  return n <= 0 ? "اليوم" : n === 1 ? "أمس" : n === 2 ? "قبل يومين" : n <= 10 ? `قبل ${n} أيام` : `قبل ${n} يوم`;
+  return n <= 0 ? t("اليوم") : n === 1 ? t("أمس") : n === 2 ? t("قبل يومين") : n <= 10 ? t`قبل ${n} أيام` : t`قبل ${n} يوم`;
 }
 
 export type Marketer = { id: string; name: string; waPhone: string; districts: string[]; active: boolean; assistant?: boolean };
@@ -248,6 +271,7 @@ export type Offer = {
 export type Rental = {
   id: string; title: string; tenantName: string; tenantPhone: string; ownerName: string | null; ownerPhone: string | null; endsOn: string;
   annualRent: number | null; remindDays: number; tenantRemindedAt: string | null; ownerRemindedAt: string | null; lastError: string | null; ended: boolean;
+  tenantAnswer?: "RENEW" | "LEAVE" | null; advertised?: boolean; paymentsPerYear?: number | null;
 };
 export type RentalPage = { templateStatus: string | null; rentals: Rental[] };
 export type MissedCallState = { url: string | null; sentLast30Days: number; last: { sent: boolean; error: string | null; at: string } | null; templateStatus: string | null };
@@ -255,7 +279,7 @@ export type MissedCallState = { url: string | null; sentLast30Days: number; last
 export const localPhone = (p: string | null | undefined) => (p?.startsWith("966") ? `0${p.slice(3)}` : p ?? "");
 /** The property's owner and their weekly report. */
 export type ListingOwner = {
-  name: string | null; phone: string | null; weekly: boolean; preview: { text: string; empty: boolean } | null;
+  name: string | null; phone: string | null; weekly: boolean; bids?: boolean; reasons?: boolean; preview: { text: string; empty: boolean } | null;
   last: { status: "SENDING" | "SENT" | "FAILED"; error: string | null; at: string } | null; sent?: boolean;
 };
 export type FollowUpState = {
@@ -276,8 +300,8 @@ export const fmt = (n: number | null | undefined) => (n == null ? "" : Number(n)
 
 /** Google Maps link or "lat, lng" → coordinates. */
 export function parseLocation(s: string): { lat: number; lng: number } | null {
-  const t = s.trim();
-  const m = t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/) || t.match(/^(-?\d{1,2}\.\d+)\s*[,،]\s*(-?\d{1,3}\.\d+)$/);
+  const one = s.trim();
+  const m = one.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || one.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/) || one.match(/^(-?\d{1,2}\.\d+)\s*[,،]\s*(-?\d{1,3}\.\d+)$/);
   return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null;
 }
 
@@ -298,14 +322,14 @@ export type BookingSettings = {
   followUpEnabled: boolean; templateRep: string; templateSelf: string;
 };
 
-export const DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-export const ACCESS_LABELS: Record<string, string> = { LOCK: "رمز قفل ذكي", GUARD: "الحارس أو المالك في الموقع", KEY: "استلام المفتاح" };
+export const DAY_NAMES = [t("الأحد"), t("الاثنين"), t("الثلاثاء"), t("الأربعاء"), t("الخميس"), t("الجمعة"), t("السبت")];
+export const ACCESS_LABELS: Record<string, string> = { LOCK: t("رمز قفل ذكي"), GUARD: t("الحارس أو المالك في الموقع"), KEY: t("استلام المفتاح") };
 
 export function riyadhDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("ar-SA-u-ca-gregory", { weekday: "long", day: "numeric", month: "numeric", timeZone: "Asia/Riyadh" });
+  return new Date(iso).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "numeric", timeZone: "Asia/Riyadh" });
 }
 export function riyadhTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
+  return new Date(iso).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
 }
 
 export type Lead = {
@@ -355,8 +379,8 @@ export type CustomerImportPreview = {
 };
 export type CustomerImportDone = { added: number; known: number; skipped: number; listings: number };
 /** How ready a customer is, wherever it is shown. */
-export const TEMP_LABELS: Record<string, [string, Tone]> = { HOT: ["جاد", "ok"], WARM: ["مهتم", "plain"], COLD: ["يستكشف", "idle"] };
-export const PURPOSE_LABELS: Record<string, string> = { SALE: "شراء", BUY: "شراء", RENT: "إيجار" };
+export const TEMP_LABELS: Record<string, [string, Tone]> = { HOT: [t("جاد"), "ok"], WARM: [t("مهتم"), "plain"], COLD: [t("يستكشف"), "idle"] };
+export const PURPOSE_LABELS: Record<string, string> = { SALE: t("شراء"), BUY: t("شراء"), RENT: t("إيجار") };
 
 export type Plan = {
   id: "STARTER" | "BASIC" | "GROWTH"; name: string; monthlySar: number; annualSar: number; includedConversations: number;
@@ -396,6 +420,6 @@ export type Onboarding = {
 export type DailyReportRow = { date: string; body: string; sentTo: string | null; sentAt: string | null; error: string | null };
 export const sar = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: halalas % 100 ? 2 : 0, maximumFractionDigits: 2 });
 export const SUB_LABELS: Record<Billing["status"], [string, Tone]> = {
-  TRIAL: ["تجربة مجانية", "plain"], ACTIVE: ["فعال", "ok"], PAST_DUE: ["بانتظار التجديد", "warn"],
-  EXPIRED: ["متوقف", "bad"], CANCELLED: ["ملغى", "idle"],
+  TRIAL: [t("تجربة مجانية"), "plain"], ACTIVE: [t("فعال"), "ok"], PAST_DUE: [t("بانتظار التجديد"), "warn"],
+  EXPIRED: [t("متوقف"), "bad"], CANCELLED: [t("ملغى"), "idle"],
 };

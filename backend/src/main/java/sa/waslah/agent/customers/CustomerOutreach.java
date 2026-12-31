@@ -21,9 +21,13 @@ public class CustomerOutreach {
     private final NewListings newListings;
     private final PriceDrops priceDrops;
     private final CheckIns checkIns;
+    private final AfterDeal afterDeal;
+    private final OpenHouses openHouses;
 
     public CustomerOutreach(Offices offices, Subscription subscription, PlanLimits plans,
-                            NewListings newListings, PriceDrops priceDrops, CheckIns checkIns) {
+                            NewListings newListings, PriceDrops priceDrops, CheckIns checkIns, AfterDeal afterDeal, OpenHouses openHouses) {
+        this.afterDeal = afterDeal;
+        this.openHouses = openHouses;
         this.offices = offices;
         this.subscription = subscription;
         this.plans = plans;
@@ -42,7 +46,10 @@ public class CustomerOutreach {
 
     void everyOffice() {
         offices.each("Customer messages", office -> {
-            if (!subscription.state().serving(Instant.now()) || !plans.has(PlanLimits.Feature.REACH_OUT)) return;
+            if (!subscription.state().serving(Instant.now())) return;
+            afterDeal.sendDue();
+            openHouses.remindDue(Instant.now());
+            if (!plans.has(PlanLimits.Feature.REACH_OUT)) return;
             newListings.sendDue();
             priceDrops.sendDue();
             checkIns.sendDue();

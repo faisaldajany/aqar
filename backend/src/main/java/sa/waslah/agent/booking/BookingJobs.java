@@ -27,8 +27,12 @@ public class BookingJobs {
     private final BookingService service;
     private final OfficeAlerts alerts;
     private final WaslahProperties props;
+    private final WhyNot whyNot;
+    private final NoShows noShows;
 
-    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props) {
+    public BookingJobs(Offices offices, JdbcClient jdbc, BookingStore bookings, BookingService service, OfficeAlerts alerts, WaslahProperties props, WhyNot whyNot, NoShows noShows) {
+        this.noShows = noShows;
+        this.whyNot = whyNot;
         this.offices = offices;
         this.jdbc = jdbc;
         this.bookings = bookings;
@@ -39,7 +43,11 @@ public class BookingJobs {
 
     @Scheduled(fixedDelayString = "${waslah.booking.job-interval-ms:300000}", initialDelayString = "${waslah.booking.job-initial-delay-ms:60000}")
     public void tick() {
-        offices.each("Booking jobs", office -> runFor(office, Instant.now()));
+        offices.each("Booking jobs", office -> {
+            runFor(office, Instant.now());
+            whyNot.askDue();
+            noShows.askDue();
+        });
     }
 
     /** Must run under the office's tenant. A suspended office sends nothing to its customers. */
@@ -48,7 +56,7 @@ public class BookingJobs {
         if (suspended) return;
         LocalDate today = Riyadh.today();
         for (BookingStore.Booking b : bookings.dueReminders(now)) {
-            String when = SlotEngine.dayLabel(b.startsAt(), today) + " الساعة " + SlotEngine.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
+            String when = Riyadh.dayLabel(b.startsAt(), today) + " الساعة " + Riyadh.time(b.startsAt().atZone(Riyadh.ZONE).toLocalTime());
             String text = "تذكير: موعد " + (b.mode().self() ? "زيارتك الذاتية" : "معاينتك") + " لـ" + b.listingTitle()
                     + " في " + b.listingDistrict() + " " + when + ". لو احتجت تغيّر الموعد رد على هذه الرسالة.";
             boolean sent = service.sendToCustomer(b.conversationId(), text, WaTemplates.Kind.REMINDER,

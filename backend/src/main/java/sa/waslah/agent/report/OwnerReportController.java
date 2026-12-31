@@ -14,9 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class OwnerReportController {
 
-    public record Owner(String name, String phone, boolean weekly) {
-    }
-
     private final OwnerReports reports;
 
     public OwnerReportController(OwnerReports reports) {
@@ -29,8 +26,8 @@ public class OwnerReportController {
     }
 
     @PutMapping("/api/listings/{id}/owner")
-    Map<String, Object> set(@PathVariable UUID id, @RequestBody Owner o) {
-        return reports.setOwner(id, o.name(), o.phone(), o.weekly());
+    Map<String, Object> set(@PathVariable UUID id, @RequestBody OwnerReports.Owner o) {
+        return reports.setOwner(id, o);
     }
 
     @PostMapping("/api/listings/{id}/owner/send")

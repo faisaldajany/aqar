@@ -9,6 +9,7 @@ import { Numbers } from "./Numbers";
 import { MissedCalls } from "./MissedCalls";
 import { TemplateStatus, type TemplateRow } from "@/components/TemplateStatus";
 import { FirstMessageStep, WhatsAppSetupGuide, type WaSetup } from "@/components/WhatsAppSetup";
+import { t } from "@/lib/i18n";
 
 type Config = { mode: "mock" | "cloud"; appId: string; configId: string; graphVersion: string };
 
@@ -47,10 +48,10 @@ export default function WhatsAppPage() {
   const waitingForMessage = me.whatsapp.connected && setup?.current === "test";
   useEffect(() => {
     if (!waitingForMessage) return;
-    const t = setInterval(() => {
+    const one = setInterval(() => {
       if (document.visibilityState === "visible") api<WaSetup>("/whatsapp/setup").then(setSetup).catch(() => undefined);
     }, 6000);
-    return () => clearInterval(t);
+    return () => clearInterval(one);
   }, [waitingForMessage]);
 
   useEffect(() => {
@@ -96,7 +97,7 @@ export default function WhatsAppPage() {
             coexistence: data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
           };
         } else if (data.event === "CANCEL") {
-          setError(new Notice("blocked", "أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد"));
+          setError(new Notice("blocked", t("أغلقت نافذة Meta قبل اكتمال الربط. اضغط «اربط عبر Meta» لتبدأ من جديد")));
         }
       } catch {
         /* not a signup message */
@@ -122,13 +123,13 @@ export default function WhatsAppPage() {
 
   function connectWithMeta() {
     if (!window.FB || !config) {
-      setError(new Notice("offline", "لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة"));
+      setError(new Notice("offline", t("لم تحمل نافذة Meta بعد. انتظر لحظة ثم أعد المحاولة، وإن استمر فعطل مانع الإعلانات لهذه الصفحة")));
       return;
     }
     window.FB.login(
       (r) => {
         if (r.authResponse?.code) void finish(r.authResponse.code);
-        else setError(new Notice("blocked", "لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها"));
+        else setError(new Notice("blocked", t("لم تكتمل نافذة Meta، فلم يربط الرقم. أعد المحاولة وأكمل كل خطواتها")));
       },
       {
         config_id: config.configId,
@@ -144,7 +145,7 @@ export default function WhatsAppPage() {
       <>
         {/* Counted again after Meta's window closes on another number. */}
         <Numbers key={me.whatsapp.numbers} onChanged={refresh}
-          add={<button type="button" className="btn primary" disabled={busy || !config} onClick={() => (config?.mode === "mock" ? void finish(null) : connectWithMeta())}>{busy ? "جار الربط…" : "أضف رقم"}</button>} />
+          add={<button type="button" className="btn primary" disabled={busy || !config} onClick={() => (config?.mode === "mock" ? void finish(null) : connectWithMeta())}>{busy ? t("جار الربط…") : t("أضف رقم")}</button>} />
         {error != null && <ErrorNote error={error} />}
         {setup && <FirstMessageStep state={setup} />}
         <MissedCalls />
@@ -155,19 +156,19 @@ export default function WhatsAppPage() {
 
   const button = config?.mode === "mock" ? (
     <div className="row">
-      <button className="btn primary" disabled={busy} onClick={() => finish(null)}>ربط تجريبي</button>
-      <span className="small muted">وضع التطوير: لا اتصال بـ Meta.</span>
+      <button className="btn primary" disabled={busy} onClick={() => finish(null)}>{t("ربط تجريبي")}</button>
+      <span className="small muted">{t("وضع التطوير: لا اتصال بـ Meta.")}</span>
     </div>
   ) : (
-    <button className="btn primary" disabled={busy || !config} onClick={connectWithMeta}>اربط عبر Meta</button>
+    <button className="btn primary" disabled={busy || !config} onClick={connectWithMeta}>{t("اربط عبر Meta")}</button>
   );
 
   if (!setup) {
     // Without the guide (it failed to load), connecting still works.
     return (
       <div className="card wasetup">
-        <h1>اربط رقم واتساب المكتب</h1>
-        {setupFailed ? button : <p className="muted">جار التحميل…</p>}
+        <h1>{t("اربط رقم واتساب المكتب")}</h1>
+        {setupFailed ? button : <p className="muted">{t("جار التحميل…")}</p>}
         {error != null && <ErrorNote error={error} />}
       </div>
     );

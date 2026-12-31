@@ -1,6 +1,6 @@
 import villa from "@/assets/villa.jpg";
 import { SiteFooter } from "@/components/SiteFooter";
-import type { Lang } from "@/lib/i18n";
+import type { SiteLang } from "@/lib/i18n";
 import { aboutHidaa } from "@/lib/seo";
 import { COPY } from "./copy";
 import { heroMessage } from "./messages";
@@ -13,7 +13,7 @@ const them = s.i, us = s.o;
 const BARS = [["22px", ".18s", "0s"], ["44px", ".4s", ".18s"], ["110px", "1.1s", ".58s"], ["44px", ".4s", "1.68s"]];
 
 /** The home page, in Arabic at / and in English at /en. Its words are in copy.ts and its colours in src/theme.ts. */
-export function HomePage({ lang }: { lang: Lang }) {
+export function HomePage({ lang }: { lang: SiteLang }) {
   const c = COPY[lang];
   const say = lang === "ar" ? heroMessage() : [c.hero.say];
   const start = <a className={s.btn} href="/signup">{c.cta}</a>;

@@ -6,6 +6,7 @@ import { ReactNode, useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import { Logo, LogoMark } from "./Logo";
 import { SiteFooter } from "./SiteFooter";
+import { t, browserLang } from "@/lib/i18n";
 
 export type ShellLink = { href: string; label: string; icon: string; current?: boolean };
 
@@ -63,19 +64,19 @@ export function Shell({ home, name, status, navLabel, groups, foot, notice, chil
     <div className="shell">
       <aside className="rail"><div className="railin">{menu}</div></aside>
       <header className="topbar">
-        <button type="button" onClick={() => drawer.current?.showModal()} aria-label="القائمة"><Icon name="menu" size={22} /></button>
-        <Link href={home} aria-label="الرئيسية"><Logo size={22} inverted /></Link>
+        <button type="button" onClick={() => drawer.current?.showModal()} aria-label={t("القائمة")}><Icon name="menu" size={22} /></button>
+        <Link href={home} aria-label={t("الرئيسية")}><Logo size={22} inverted /></Link>
         <span>{name}</span>
       </header>
       <dialog ref={drawer} className="drawer" aria-label={navLabel} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="railin">
-          <button type="button" className="drawerclose" onClick={() => drawer.current?.close()} aria-label="إغلاق القائمة"><Icon name="close" size={20} /></button>
+          <button type="button" className="drawerclose" onClick={() => drawer.current?.close()} aria-label={t("إغلاق القائمة")}><Icon name="close" size={20} /></button>
           {menu}
         </div>
       </dialog>
       <div className="sheet" ref={sheet}>
         <main className="view">{notice}{children}</main>
-        <SiteFooter lang="ar" />
+        <SiteFooter lang={browserLang()} other="here" />
       </div>
     </div>
   );

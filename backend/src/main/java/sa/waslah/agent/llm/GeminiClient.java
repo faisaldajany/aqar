@@ -100,6 +100,14 @@ public class GeminiClient implements Llm.Client {
         return new Llm.Transcript(read(r.text()).path("text").asText("").trim(), r.usage());
     }
 
+    @Override
+    public Llm.Seen look(byte[] image, String mimeType, String instruction, ObjectNode schema) {
+        ObjectNode part = json.createObjectNode();
+        part.putObject("inlineData").put("mimeType", mimeType).put("data", Base64.getEncoder().encodeToString(image));
+        Llm.Response r = call(jsonBody(instruction, part, schema));
+        return new Llm.Seen(read(r.text()), r.usage());
+    }
+
     public ObjectNode audioBody(byte[] audio, String mimeType, ObjectNode schema) {
         ObjectNode part = json.createObjectNode();
         // WhatsApp says "audio/ogg; codecs=opus"; Gemini wants the bare type.

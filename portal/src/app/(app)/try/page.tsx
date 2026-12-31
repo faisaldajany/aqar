@@ -4,13 +4,14 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MessageBody } from "@/components/MessageBody";
 import { api, ApiError, timeAr, type Message } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const SUGGESTIONS = [
-  "السلام عليكم، عندكم شقة للإيجار؟",
-  "أبي فيلا بالنرجس حدود مليونين كاش",
-  "أبي أعاين بكرة العصر",
-  "كم آخر سعر؟",
-  "أبي أكلم المسوق",
+  t("السلام عليكم، عندكم شقة للإيجار؟"),
+  t("أبي فيلا بالنرجس حدود مليونين كاش"),
+  t("أبي أعاين بكرة العصر"),
+  t("كم آخر سعر؟"),
+  t("أبي أكلم المسوق"),
 ];
 
 /** The office plays the customer and chats with its own agent, using its real listings and rules. */
@@ -29,12 +30,12 @@ export default function TryAgentPage() {
     return r.messages;
   }, []);
 
-  useEffect(() => { void load().catch(() => setError("تعذر تحميل المحادثة")); }, [load]);
+  useEffect(() => { void load().catch(() => setError(t("تعذر تحميل المحادثة"))); }, [load]);
   useEffect(() => {
     if (!waiting) return;
-    const t = setInterval(() => void load().catch(() => undefined), 1500);
-    const stop = setTimeout(() => { setWaiting(false); setError("لم يصل رد خلال 40 ثانية. حاول مرة أخرى"); }, 40000);
-    return () => { clearInterval(t); clearTimeout(stop); };
+    const one = setInterval(() => void load().catch(() => undefined), 1500);
+    const stop = setTimeout(() => { setWaiting(false); setError(t("لم يصل رد خلال 40 ثانية. حاول مرة أخرى")); }, 40000);
+    return () => { clearInterval(one); clearTimeout(stop); };
   }, [waiting, load]);
   useEffect(() => { const box = bottom.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [messages.length, waiting]);
 
@@ -47,7 +48,7 @@ export default function TryAgentPage() {
       setWaiting(true);
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الإرسال");
+      setError(err instanceof ApiError ? err.message : t("تعذر الإرسال"));
     }
   }
 
@@ -61,39 +62,39 @@ export default function TryAgentPage() {
     <>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1>جرب الوكيل</h1>
+          <h1>{t("جرب الوكيل")}</h1>
         </div>
-        {messages.length > 0 && <button className="btn" onClick={reset}>ابدأ محادثة جديدة</button>}
+        {messages.length > 0 && <button className="btn" onClick={reset}>{t("ابدأ محادثة جديدة")}</button>}
       </div>
 
       <div className="thread trychat">
         <div className="msgs" aria-live="polite">
           {messages.length === 0 && (
             <div className="tryempty">
-              <p>جرب وحدة</p>
+              <p>{t("جرب وحدة")}</p>
               <div className="row">
                 {SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
               </div>
-              <p className="small muted">ما عندك عقارات بعد؟ <Link href="/listings">أضف عقارا</Link></p>
+              <p className="small muted">{t("ما عندك عقارات بعد؟")}{" "}<Link href="/listings">{t("أضف عقارا")}</Link></p>
             </div>
           )}
           {messages.map((m) => (
             <div key={m.id} className={`msg m-${m.sender}`}>
-              <span className="who">{m.sender === "CUSTOMER" ? "أنت (العميل)" : m.sender === "AGENT" ? "الوكيل" : "المكتب"}</span>
+              <span className="who">{m.sender === "CUSTOMER" ? t("أنت (العميل)") : m.sender === "AGENT" ? t("الوكيل") : t("المكتب")}</span>
               <MessageBody m={m} />
               <time>{timeAr(m.createdAt)}</time>
             </div>
           ))}
-          {waiting && <div className="msg m-AGENT typing" role="status" aria-label="الوكيل يكتب"><i /><i /><i /></div>}
+          {waiting && <div className="msg m-AGENT typing" role="status" aria-label={t("الوكيل يكتب")}><i /><i /><i /></div>}
           <div ref={bottom} />
         </div>
         <form className="compose" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(text); }}>
-          <input type="text" aria-label="رسالتك كعميل" placeholder="اكتب رسالة كأنك عميل" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-          <button className="btn primary" disabled={!text.trim() || waiting}>إرسال</button>
+          <input type="text" aria-label={t("رسالتك كعميل")} placeholder={t("اكتب رسالة كأنك عميل")} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+          <button className="btn primary" disabled={!text.trim() || waiting}>{t("إرسال")}</button>
         </form>
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      <p className="small muted">تنحسب من محادثات الشهر</p>
+      <p className="small muted">{t("تنحسب من محادثات الشهر")}</p>
     </>
   );
 }

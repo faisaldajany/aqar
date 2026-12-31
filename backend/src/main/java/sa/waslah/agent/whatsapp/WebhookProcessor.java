@@ -122,7 +122,8 @@ public class WebhookProcessor {
         boolean ours = staff.writesFrom(waId), changed = store.writtenBy(conv.id(), ours);
         Optional<UUID> messageId = store.insertMessage(officeId, conv.id(), m.path("id").asText(), Sender.CUSTOMER, c.type(), c.body(), c.mediaId(), "received", Instant.now());
         if (messageId.isPresent() && c.written()) {
-            IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body());
+            IncomingText.Text text = new IncomingText.Text(officeId, conv.id(), contactId, messageId.get(), waId, c.body(),
+                    m.path("context").path("id").asText(null));
             listeners.forEach(l -> l.received(text));
         }
         if (messageId.isEmpty() || !(conv.agentActive(Instant.now()) || (ours && changed))) {

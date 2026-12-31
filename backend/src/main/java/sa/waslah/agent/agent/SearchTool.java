@@ -8,14 +8,20 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import sa.waslah.agent.common.Digits;
 import sa.waslah.agent.listing.ListingStore;
+import sa.waslah.agent.listing.ListingUnits;
 
 /** Finds listings: the one with a license number, or the closest to what the customer wants. */
 @Component
 class SearchTool implements AgentTool {
 
-    private final ListingStore listings;
+    /** More than these is a table, not a message; the rest are on the listing's page. */
+    private static final int UNITS = 6;
 
-    SearchTool(ListingStore listings) {
+    private final ListingStore listings;
+    private final ListingUnits units;
+
+    SearchTool(ListingStore listings, ListingUnits units) {
+        this.units = units;
         this.listings = listings;
     }
 
@@ -33,6 +39,7 @@ class SearchTool implements AgentTool {
                 ? new SearchPlan.Result<>(SearchPlan.Match.EXACT, List.of(exact.get()), null, null) : SearchPlan.run(SearchPlan.Request.from(a.json()), listings::search);
         List<ListingStore.Listing> found = result.listings();
         ObjectNode out = AgentTool.result().put("count", found.size()).put("match", result.match().name());
+        if (license != null) out.put("license_found", exact.isPresent());
         if (result.area() != null) out.put("area", result.area().arabicName);
         ArrayNode arr = out.putArray("listings");
         for (ListingStore.Listing l : found) {
@@ -53,10 +60,22 @@ class SearchTool implements AgentTool {
             o.put("has_location", l.hasLocation());
             o.put("photos", l.uploadedPhotos() + l.photoUrls().size());
             o.put("has_video", l.videoUrl() != null);
+            List<ListingUnits.Unit> free = units.free(l.id());
+            if (!free.isEmpty()) units(o, free);
         }
         if (result.note() != null) {
             out.put("note", result.note());
         }
         return out;
+    }
+
+    private static void units(ObjectNode listing, List<ListingUnits.Unit> free) {
+        listing.put("free_units", free.size()).put("units_note", ListingUnits.FOR_AGENT);
+        ArrayNode arr = listing.putArray("units");
+        for (ListingUnits.Unit u : free.subList(0, Math.min(UNITS, free.size()))) {
+            ObjectNode o = arr.addObject().put("unit", u.name()).put("price_sar", u.price());
+            if (u.rooms() != null) o.put("rooms", u.rooms());
+            if (u.areaSqm() != null) o.put("area_sqm", u.areaSqm());
+        }
     }
 }

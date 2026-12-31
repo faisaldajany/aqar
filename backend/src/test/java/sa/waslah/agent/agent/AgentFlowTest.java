@@ -112,7 +112,7 @@ class AgentFlowTest extends IntegrationTest {
                 throw new IllegalStateException(e);
             }
         });
-        inbound("wamid.mid1", "ابغى فيلا في النرجس");
+        inbound("wamid.mid1", "مساء الخير");
 
         await(() -> "وكم غرفة تبي؟".equals(lastSentText()) ? "yes" : null);
         List<Llm.Turn> seen = ((ScriptedLlmClient) llm).requests().get(1).turns();
@@ -135,7 +135,7 @@ class AgentFlowTest extends IntegrationTest {
         TenantContext.run(office, () -> {
             jdbc.sql("update messages set created_at = created_at - interval '20 minutes'").update();
             jdbc.sql("update agent_runs set created_at = created_at - interval '20 minutes'").update();
-            chats.insertMessage(office, chat, "wamid.miss2", ConversationStore.Sender.CUSTOMER, "text", "أبي فيلا", null, "received", Instant.now().minusSeconds(300));
+            chats.insertMessage(office, chat, "wamid.miss2", ConversationStore.Sender.CUSTOMER, "text", "عندي سؤال", null, "received", Instant.now().minusSeconds(300));
         });
         assertThat(TenantContext.call(office, () -> missed.pickUp(office))).isEqualTo(1);
         await(() -> "وصلتني رسالتك، كم ميزانيتك؟".equals(lastSentText()) ? "yes" : null);
@@ -207,17 +207,30 @@ class AgentFlowTest extends IntegrationTest {
 
     @Test
     void voiceNotesAreWrittenOutAndAnswered() throws Exception {
-        ((ScriptedLlmClient) llm).thenHear("أبي فيلا بالنرجس").thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
+        ((ScriptedLlmClient) llm).thenHear("عندي سؤال لكم").thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
         String body = envelope("""
                 "messages":[{"from":"%s","id":"wamid.v2","timestamp":"%d","type":"audio","audio":{"id":"MEDIA2","mime_type":"audio/ogg; codecs=opus"}}]"""
                 .formatted(customer, Instant.now().getEpochSecond()));
         processor.process(body.getBytes(StandardCharsets.UTF_8));
 
         assertThat(await(() -> lastSentText())).contains("كم ميزانيتك");
-        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("[رسالة صوتية] أبي فيلا بالنرجس");
+        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("[رسالة صوتية] عندي سؤال لكم");
         // The inbox shows what was said.
         assertThat(TenantContext.call(office, () -> jdbc.sql("select body from messages where type = 'audio'").query(String.class).single()))
-                .isEqualTo("أبي فيلا بالنرجس");
+                .isEqualTo("عندي سؤال لكم");
+    }
+
+    @Test
+    void aPhotoOfAnAdIsReadAndAnswered() throws Exception {
+        ((MockWhatsAppClient) whatsapp).mediaType("image/jpeg");
+        ((ScriptedLlmClient) llm).thenSee("{\"is_ad\":true,\"property_type\":\"فيلا\",\"district\":\"النرجس\",\"purpose\":\"SALE\",\"ad_license\":\"" + license + "\"}")
+                .thenText("هلا بك، معك المساعد الآلي لمكتب الأفق. كم ميزانيتك؟");
+        processor.process(envelope("""
+                "messages":[{"from":"%s","id":"wamid.p1","timestamp":"%d","type":"image","image":{"id":"MEDIA3","mime_type":"image/jpeg","caption":"موجودة؟"}}]"""
+                .formatted(customer, Instant.now().getEpochSecond())).getBytes(StandardCharsets.UTF_8));
+
+        assertThat(await(() -> lastSentText())).contains("كم ميزانيتك");
+        assertThat(((ScriptedLlmClient) llm).requests().get(0).turns().toString()).contains("موجودة؟").contains("إعلان: فيلا للبيع في النرجس، ترخيص " + license);
     }
 
     @Test

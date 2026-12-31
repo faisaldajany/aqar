@@ -60,6 +60,9 @@ public class PrivacyService {
                 jdbc.sql("delete from leads where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from agent_reviews where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from listing_bids where conversation_id = ?").param(c).update();
+                jdbc.sql("delete from open_house_guests where conversation_id = ?").param(c).update();
+                jdbc.sql("delete from shortlists where conversation_id = ?").param(c).update(); // with what their family said
+                jdbc.sql("update maintenance set details = 'محذوف بطلب العميل' where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from listing_views where conversation_id = ?").param(c).update();
                 jdbc.sql("delete from property_offers where conversation_id = ?").param(c).update(); // and its photos
                 jdbc.sql("update agent_runs set tool_calls = '[]'::jsonb, error = null where conversation_id = ?").param(c).update();

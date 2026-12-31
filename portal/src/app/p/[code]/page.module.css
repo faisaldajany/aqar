@@ -42,3 +42,6 @@ a.cta:active { transform: scale(.98); }
   .body { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
   .ask { position: static; }
 }
+.units h2 { margin: 20px 0 6px; font-size: 1.05rem; }
+.units ul { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; }
+.units li { display: grid; grid-template-columns: 1fr 2fr auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }

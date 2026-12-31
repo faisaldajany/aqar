@@ -35,8 +35,10 @@ public class ListingLinks {
     private final PublicPages pages;
     private final RateLimiter limits;
     private final PlanLimits plans;
+    private final ListingUnits units;
 
-    public ListingLinks(JdbcClient jdbc, ListingStore listings, PublicPages pages, RateLimiter limits, PlanLimits plans) {
+    public ListingLinks(JdbcClient jdbc, ListingStore listings, PublicPages pages, RateLimiter limits, PlanLimits plans, ListingUnits units) {
+        this.units = units;
         this.plans = plans;
         this.jdbc = jdbc;
         this.listings = listings;
@@ -59,6 +61,27 @@ public class ListingLinks {
     /** Where its page is; empty when it is off the market. Runs as the office. */
     public Optional<String> address(UUID id) {
         return listings.find(id).filter(ListingStore.Listing::available).map(l -> (String) link(id).get("url"));
+    }
+
+    /** The listing on a list of several: its first photo, what it is, and its own page. Empty when it is off the market. Runs as the office. */
+    Optional<Map<String, Object>> card(UUID id) {
+        return listings.find(id).filter(ListingStore.Listing::available).map(l -> {
+            String url = (String) link(id).get("url"), code = url.substring(url.lastIndexOf('/') + 1);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("id", l.id());
+            out.put("title", l.title());
+            out.put("district", l.district());
+            out.put("purpose", l.purpose());
+            out.put("price", l.price());
+            out.put("priceType", l.priceType());
+            out.put("areaSqm", l.areaSqm());
+            out.put("rooms", l.rooms());
+            out.put("adLicense", l.adLicense());
+            out.put("path", "/p/" + code);
+            out.put("photo", listings.photoIds(id, 1).stream().findFirst().map(p -> "/api/public/p/" + code + "/photos/" + p)
+                    .orElse(l.photoUrls().stream().filter(u -> u.startsWith("https://")).findFirst().orElse(null)));
+            return out;
+        });
     }
 
     Map<String, Object> page(String code) {
@@ -89,6 +112,7 @@ public class ListingLinks {
                     .query(UUID.class).list().forEach(p -> photos.add("/api/public/p/" + k.code() + "/photos/" + p));
             l.photoUrls().stream().filter(u -> u.startsWith("https://")).limit(Math.max(0, MAX_PHOTOS - photos.size())).forEach(photos::add);
             out.put("photos", photos);
+            out.put("units", units.free(l.id()));
             PublicPages.Office office = pages.office();
             out.put("office", office.name());
             out.put("falLicense", office.falLicense());

@@ -1,0 +1,26 @@
+/* The app paints the body dark, around the portal's sheet; this page is a sheet of its own, read on a phone. */
+.ground { min-height: 100vh; background: var(--surface); color: var(--ink); }
+.page { max-width: 560px; margin: 0 auto; padding: 32px 16px 40px; }
+.gone { min-height: 80vh; display: grid; place-content: center; text-align: center; padding: 0 20px; }
+.page header p { margin: 0; color: var(--accent); font-weight: 700; }
+.page h1 { margin: 6px 0 0; font-size: 1.7rem; line-height: 1.5; }
+.items { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 32px; }
+.items img, .nophoto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--line); }
+.about { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; }
+.about p { margin: 0; }
+.about h2 { margin: 0; font-size: 1.15rem; }
+.about h2 a { color: inherit; text-decoration: none; }
+.price { font-weight: 700; }
+.votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.votes button, .name button { min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.votes button[aria-pressed="true"], .name button { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.votes button:focus-visible, .name :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.name { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; margin: 10px 0 4px; }
+.name label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.name input { min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; font: inherit; }
+.name button { padding: 0 24px; }
+.said { font-size: .95rem; }
+.licence { color: var(--muted); font-size: .85rem; }
+.err { color: var(--bad); }
+.page footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+.page footer a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }

@@ -61,7 +61,16 @@ public final class Llm {
     public record Transcript(String text, Usage usage) {
     }
 
+    /** What a photo shows, as the asked fields. */
+    public record Seen(JsonNode fields, Usage usage) {
+    }
+
     public interface Client {
+
+        /** Reads a photo into a JSON object matching {@code schema}. */
+        default Seen look(byte[] image, String mimeType, String instruction, ObjectNode schema) {
+            throw new LlmException("Photos are not supported by " + model());
+        }
         Response generate(Request request);
 
         String model();

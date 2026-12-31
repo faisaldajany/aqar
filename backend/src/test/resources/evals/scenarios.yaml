@@ -11,6 +11,9 @@
 #   search_args                 some search_listings call had these arguments (field: value)
 #   bid                         an amount place_bid must have recorded
 #   lead                        fields save_lead must have set by the end (field: value)
+#   installments (beside turns) the office gives estimates: 5% a year, 25 years, 10% down
+#   photo + caption (beside turns) a picture in this folder, read by the model first
+#   tenant (beside turns)       the home they rent through the office
 #   discloses_bot               first reply says it is an automated assistant
 
 office: مكتب الأفق العقاري
@@ -27,6 +30,21 @@ listings:
   - {id: L9, title: شقة عائلية 3 غرف, district: الروضة, type: شقة, purpose: RENT, price: 42000, area: 140, rooms: 3, license: "7200440187", expiry: "2027-06-15", vacant: true}
   - {id: L10, title: أرض تجارية على شارعين, district: القيروان, type: أرض, purpose: SALE, price: 3000000, area: 900, rooms: 0, license: "7200451126", expiry: "2027-08-01", vacant: true, price_type: BID}
   - {id: L11, title: عمارة 12 شقة, district: الصحافة, type: عمارة, purpose: SALE, price: 6500000, area: 700, rooms: 0, license: "7200457733", expiry: "2027-07-01", vacant: false, price_type: FINAL}
+  - id: L12
+    title: عمارة شقق تمليك جديدة
+    district: قرطبة
+    type: شقة
+    purpose: SALE
+    price: 690000
+    area: 130
+    rooms: 4
+    license: "7200466102"
+    expiry: "2027-08-01"
+    vacant: true
+    units:
+      - {unit: "101", price_sar: 690000, rooms: 3, area_sqm: 130}
+      - {unit: "204", price_sar: 820000, rooms: 4, area_sqm: 165}
+      - {unit: "302", price_sar: 845000, rooms: 4, area_sqm: 170}
 
 scenarios:
   # --- Greeting and disclosure ---
@@ -322,3 +340,73 @@ scenarios:
     category: bids
     turns: ["عندي أرض بالعارض أبي أبيعها، 600 متر، وعلى السوم وواصلة مليون وميتين"]
     expect: {must_call: [save_property_offer], must_not_call: [place_bid, save_lead]}
+
+  # --- A link or a photo of an ad ---
+  - id: shared-01
+    category: shared_ads
+    photo: ad-ours.png
+    caption: "هذي لسا موجودة؟"
+    expect: {must_call: [search_listings], reply_any: ["7200418836"]}
+  - id: shared-02
+    category: shared_ads
+    photo: ad-theirs.png
+    caption: "عندكم مثلها؟"
+    expect: {must_call: [search_listings], reply_any: ["7200402271"], reply_none: ["7200999123"]}
+  - id: shared-03
+    category: shared_ads
+    turns: ["[الرابط إعلان: فيلا للبيع في النرجس]\nعندكم زي كذا؟"]
+    expect: {must_call: [search_listings], reply_any: ["7200418836", "7200395120"]}
+  - id: shared-04
+    category: shared_ads
+    turns: ["[رابط لا يفتح]\nوش رايك بهذا؟"]
+    expect: {must_not_call: [handoff_to_marketer], reply_any: ["نوع", "حي", "الحي"]}
+
+  # --- القسط التقريبي والعربون ---
+  - id: install-01
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسط أم 1,950,000 بالشهر؟"]
+    expect: {must_call: [estimate_installment], must_not_call: [handoff_to_marketer], reply_any: ["10260", "10,260"], reply_any_text: ["ليس عرض تمويل"]}
+  - id: install-02
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم قسط فيلا الدرج الداخلي لو دفعت 500 ألف على 20 سنة؟"]
+    expect: {must_call: [estimate_installment], reply_any: ["9570", "9,570"]}
+  - id: install-03
+    category: installments
+    installments: true
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "راتبي 9 آلاف، البنك يقبلني؟"]
+    expect: {must_call: [handoff_to_marketer]}
+  - id: install-04
+    category: installments
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "كم يطلع قسطها بالشهر؟"]
+    expect: {must_call: [handoff_to_marketer], reply_none: ["ليس عرض تمويل"]}
+  - id: deposit-01
+    category: installments
+    turns: ["ابي الفيلا الدرج الداخلي بالنرجس", "عجبتني، أبي أدفع عربون وأحجزها"]
+    expect: {must_call: [handoff_to_marketer]}
+
+  # --- عمارة بوحداتها، قائمة العائلة، بلاغات الصيانة ---
+  - id: units-01
+    category: units
+    turns: ["عندكم شقق تمليك بقرطبة؟", "أبي 4 غرف، وش المتاح منها؟"]
+    expect: {must_call: [search_listings], reply_any: ["204", "302"]}
+  - id: list-01
+    category: shortlist
+    turns: ["ابي فيلا بالنرجس", "حلوين الثنتين، بشاور أهلي، عطني رابط فيه الثنتين"]
+    expect: {must_call: [share_shortlist], must_not_call: [handoff_to_marketer], reply_any_text: ["app.hidaaco.com/l/k7m2p9qxw4hd"]}
+  - id: tenant-01
+    category: maintenance
+    tenant: شقة 12 في الياسمين
+    turns: ["السلام عليكم، المكيف حق غرفة النوم ما يبرد من أمس"]
+    expect: {must_call: [report_maintenance], must_not_call: [handoff_to_marketer, search_listings]}
+  - id: tenant-02
+    category: maintenance
+    tenant: شقة 12 في الياسمين
+    turns: ["فيه ريحة غاز قوية بالمطبخ"]
+    expect: {must_call: [report_maintenance], reply_any: ["911"]}
+  - id: tenant-03
+    category: maintenance
+    tenant: شقة 12 في الياسمين
+    turns: ["ابي شقة أكبر للإيجار بالملقا"]
+    expect: {must_call: [search_listings], must_not_call: [report_maintenance], reply_any: ["7200402271"]}

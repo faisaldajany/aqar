@@ -61,6 +61,7 @@ jobs:
           cache-dependency-path: portal/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run words
       - run: npm run build
 
   images:

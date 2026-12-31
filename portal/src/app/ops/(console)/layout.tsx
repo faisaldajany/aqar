@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Failures } from "@/components/Failures";
 import { Broken } from "@/components/PageError";
+import { Guard } from "@/components/Guard";
 import { Shell } from "@/components/Shell";
 import { api, ApiError } from "@/lib/api";
 import { OpsContext } from "./context";
@@ -48,7 +49,7 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
       <Shell home="/ops" name="لوحة الإدارة" status={{ text: "فريق حداء فقط", ok: false }} navLabel="أقسام الإدارة"
         groups={[NAV.map((n) => ({ ...n, current: n.href === "/ops" ? path === "/ops" || path.startsWith("/ops/offices") : path.startsWith(n.href) }))]}
         foot={<button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>خروج</button>}>
-        {children}
+        <Guard path={path}>{children}</Guard>
         <Failures />
       </Shell>
     </OpsContext.Provider>

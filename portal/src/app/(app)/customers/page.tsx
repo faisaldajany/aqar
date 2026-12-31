@@ -10,6 +10,7 @@ import { demoOn } from "@/lib/demo";
 import { Status } from "@/components/Status";
 import { Few } from "@/components/Few";
 import { t, locale } from "@/lib/i18n";
+import { namedList } from "@/lib/names";
 
 type Stage = "NEW" | "CONTACTED" | "VIEWING" | "WON" | "LOST";
 type Temperature = "HOT" | "WARM" | "COLD";
@@ -279,7 +280,7 @@ function Row({ c, onSaved }: { c: Customer; onSaved: (c: Customer) => void }) {
         {c.phone && <bdi className="mono small muted">{c.phone}</bdi>}
       </div>
       <div className="need small">
-        <span>{need || <span className="muted">{t("لم يحدد طلبه بعد")}</span>}{c.districts ? ` · ${c.districts}` : ""}</span>
+        <span>{need || <span className="muted">{t("لم يحدد طلبه بعد")}</span>}{c.districts ? ` · ${namedList(c.districts)}` : ""}</span>
         {(budget(c) || c.payment) && <span className="muted">{[budget(c), c.payment ? PAYMENT[c.payment] : null].filter(Boolean).join(" · ")}</span>}
       </div>
       <div className="meta small">

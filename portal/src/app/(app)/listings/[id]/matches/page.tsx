@@ -10,6 +10,7 @@ import { priceText, type PriceType } from "@/lib/price";
 import { Status } from "@/components/Status";
 import { OpenHouseBox } from "./OpenHouseBox";
 import { t, said } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
@@ -89,8 +90,8 @@ export default function ListingMatches() {
       <p className="small"><Link href="/listings">{t("العقارات")}</Link> ←</p>
       <h1>{t("عملاء ينتظرون عقارا مثل هذا")}</h1>
       <div className="card">
-        <b>{l.title}</b>
-        <div className="small muted">{t(l.propertyType)} {l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} · {l.district} · {priceText(l)}</div>
+        <b>{named(l.title)}</b>
+        <div className="small muted">{t(l.propertyType)} {l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} · {named(l.district)} · {priceText(l)}</div>
       </div>
 
       <OpenHouseBox listingId={id} />

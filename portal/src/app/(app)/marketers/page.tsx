@@ -7,6 +7,7 @@ import { api, ApiError, phoneAr, saudiMobile, timeAgoAr, type Marketer, type Mar
 import { Sure } from "@/components/Sure";
 import { Table } from "@/components/Table";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 /** On a phone the panel opens below the screen. */
 const intoView = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -74,7 +75,7 @@ export default function MarketersPage() {
           <tr key={m.id} className="person" aria-current={m.id === open || undefined}>
             <td><b>{m.name}</b></td>
             <td className="num"><bdi>{phoneAr(m.waPhone)}</bdi></td>
-            <td>{m.districts.join(t("، ")) || t("كل الأحياء")}</td>
+            <td>{m.districts.map(named).join(t("، ")) || t("كل الأحياء")}</td>
             {assistant && <td>{m.assistant ? t("يشتغل") : <span className="muted">{t("متوقف")}</span>}</td>}
             {canLogin && <td><LoginState login={logins.find((l) => l.marketerId === m.id)} /></td>}
             <td><button type="button" className="btn" aria-expanded={m.id === open} onClick={() => { setError(""); setOpen(m.id === open ? null : m.id); }}>{m.id === open ? t("إغلاق") : t("إدارة")}</button></td>

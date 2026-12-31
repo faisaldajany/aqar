@@ -16,6 +16,7 @@ import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, 
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 import { t, tx, inArabic, said } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
   | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string; rental?: string } | { kind: "edit"; listing: Listing };
@@ -182,8 +183,8 @@ function Listings() {
               {shown.map((l) => (
                 <tr key={l.id} style={{ opacity: l.status === "ACTIVE" ? 1 : 0.6 }}>
                   <td>
-                    <b>{l.title}</b>
-                    <div className="small muted">{t`${t(l.propertyType)} ${l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} في ${l.district}${l.areaSqm ? t`، ${fmt(l.areaSqm)} م²` : ""}${l.vacant ? "" : t("، مسكون")}`}</div>
+                    <b>{named(l.title)}</b>
+                    <div className="small muted">{t`${t(l.propertyType)} ${l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} في ${named(l.district)}${l.areaSqm ? t`، ${fmt(l.areaSqm)} م²` : ""}${l.vacant ? "" : t("، مسكون")}`}</div>
                     {l.status === "ACTIVE" && <Missing l={l} />}
                   </td>
                   <td>{l.priceType === "BID" ? <span className="muted">{t("واصل")}{" "}</span> : l.priceType === "FINAL" && <span className="muted">{t("الحد")}{" "}</span>}<b>{fmt(l.price)}</b>{l.purpose === "RENT" && <span className="muted">{" "}{t("بالسنة")}</span>}
@@ -197,7 +198,7 @@ function Listings() {
                   </td>
                   <td><span className="mono">{l.adLicense}</span><div className="small"><LicenseEnds on={l.licenseExpiry} /></div></td>
                   <td>
-                    {!owner ? { ACTIVE: t("نشط"), HIDDEN: t("مخفي"), SOLD: t("مباع/مؤجر") }[l.status] : <select aria-label={t`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
+                    {!owner ? { ACTIVE: t("نشط"), HIDDEN: t("مخفي"), SOLD: t("مباع/مؤجر") }[l.status] : <select aria-label={t`حالة ${named(l.title)}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
                       <option value="ACTIVE">{t("نشط")}</option><option value="HIDDEN">{t("مخفي")}</option><option value="SOLD">{t("مباع/مؤجر")}</option>
                     </select>}
                   </td>
@@ -380,7 +381,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
         <div className="card" style={{ background: "var(--bg)" }}>
           <b>{draft.listing.title || t("إعلان")}</b>
           <p className="small">{draft.listing.district || "—"} · {t(draft.listing.propertyType || "—")} · {draft.listing.price ? priceText(draft.listing) : t("السعر —")}{" "}{t("· ترخيص")}{" "}<span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? t` · ${files.length} صور` : draft.listing.photoUrls?.length ? t` · ${draft.listing.photoUrls.length} صور` : ""}</p>
-          {draft.missing.length > 0 && <p className="small err">{t`لم نجد: ${draft.missing.map(said).join(t("، "))}. أكملها في الخطوة التالية`}</p>}
+          {draft.missing.length > 0 && <p className="small err">{t`لم نجد: ${draft.missing.map((x) => said(x)).join(t("، "))}. أكملها في الخطوة التالية`}</p>}
           {pending && pending.version < BOOKMARK_VERSION && (
             <ErrorNote error={new Notice("blocked", t("زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء»"))} />
           )}

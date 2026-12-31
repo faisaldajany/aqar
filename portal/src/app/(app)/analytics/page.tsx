@@ -8,6 +8,7 @@ import { api, customersAr, fmt, type Analytics, type Funnel } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 const STEPS: { key: keyof Omit<Funnel, "value">; name: string; of: string }[] = [
   { key: "customers", name: t("راسلوا المكتب"), of: "" },
@@ -99,7 +100,7 @@ export default function AnalyticsPage() {
               <Table kind="glance" head={[t("الطلب"), t("عملاء"), t("ميزانيتهم في الغالب"), t("عندك")]}>
                   {a.gaps.map((g) => (
                     <tr key={`${g.district}${g.type}${g.purpose}`}>
-                      <td><b>{t(g.type)} {g.purpose === "RENT" ? t("للإيجار") : t("للشراء")}</b>{" "}{t("في")}{" "}{g.district}</td>
+                      <td><b>{t(g.type)} {g.purpose === "RENT" ? t("للإيجار") : t("للشراء")}</b>{" "}{t("في")}{" "}{named(g.district)}</td>
                       <td className="num">{num(g.customers)}</td>
                       <td className="num">{g.budget == null ? t("ما ذكروها") : t`${fmt(Math.round(g.budget))} ريال`}</td>
                       <td>{g.cheapest == null ? <Status tone="warn">{t("ولا عقار")}</Status> : <span className="small">{t`أرخص شي ${fmt(g.cheapest)} ريال`}</span>}</td>

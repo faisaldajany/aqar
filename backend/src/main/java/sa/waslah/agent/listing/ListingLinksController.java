@@ -32,8 +32,8 @@ class ListingLinksController {
     }
 
     @GetMapping("/api/public/p/{code}")
-    Map<String, Object> page(@PathVariable String code) {
-        return listingLinks.page(code);
+    Map<String, Object> page(@PathVariable String code, @RequestParam(required = false) String lang) {
+        return listingLinks.page(code, lang);
     }
 
     @GetMapping("/api/public/p/{code}/photos/{photo}")
@@ -50,8 +50,8 @@ class ListingLinksController {
     }
 
     @GetMapping("/api/public/p/{code}/whatsapp")
-    ResponseEntity<Void> whatsapp(@PathVariable String code, @RequestParam(required = false) String s, HttpServletRequest http) {
-        return to(listingLinks.whatsapp(code, s, visitor(http)));
+    ResponseEntity<Void> whatsapp(@PathVariable String code, @RequestParam(required = false) String s, @RequestParam(required = false) String lang, HttpServletRequest http) {
+        return to(listingLinks.whatsapp(code, s, visitor(http), lang));
     }
 
     @GetMapping("/api/public/p/{code}/gone")

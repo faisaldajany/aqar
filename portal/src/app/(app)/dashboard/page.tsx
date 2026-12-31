@@ -13,6 +13,7 @@ import { Status, type Tone } from "@/components/Status";
 import { Few } from "@/components/Few";
 import { alertPlace } from "@/lib/alerts";
 import { t, tx, locale, said } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 const STEP_HINT: Record<string, string> = {
   whatsapp: t("الرقم نفسه والتطبيق نفسه، من نافذة Meta الرسمية"),
@@ -168,7 +169,7 @@ export default function Dashboard() {
             {alerts.map((a) => {
               const place = alertPlace(a);
               return <li key={a.id}>
-                <span>{said(a.message)}</span>
+                <span>{said(a.message, named)}</span>
                 <span className="alertacts">
                   {place && <Link className="btn" href={place.href}>{place.label}</Link>}
                   <button className="btn" onClick={() => dismiss(a.id)}>{t("تم")}</button>
@@ -259,7 +260,7 @@ export default function Dashboard() {
               <h2 id="districts-h">{t("الأحياء التي يطلبها عملاؤك")}</h2>
               {ins.topDistricts.length === 0 ? <p className="small muted">{t("لم يذكر العملاء أحياء بعد")}</p> : (
                 <>
-                  <BarList label={t("طلبات العملاء حسب الحي")} rows={ins.topDistricts.map((d) => ({ name: d.name, value: d.requests, note: supply(d) }))} />
+                  <BarList label={t("طلبات العملاء حسب الحي")} rows={ins.topDistricts.map((d) => ({ name: named(d.name), value: d.requests, note: supply(d) }))} />
                   {ins.topDistricts.some((d) => d.listings === 0) && (
                     <p className="small" style={{ marginBottom: 0 }}>{tx("عملاء يسألون عن أحياء ليس لديك فيها عقار. {0} لتصلهم.", <Link href="/listings">{t("أضف عقارات")}</Link>)}</p>
                   )}
@@ -386,7 +387,7 @@ function TodayViewings({ list }: { list: Booking[] }) {
             <li key={b.id}>
               <span className="t">{new Date(b.startsAt).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" })}</span>
               <span className="small">
-                <b>{b.listingTitle}</b> · {b.listingDistrict}
+                <b>{named(b.listingTitle)}</b> · {named(b.listingDistrict)}
                 <br /><span className="muted">{b.customerName ?? b.customerWaId.replace(/^9665/, "05")} · {b.mode === "SELF_VISIT" ? t("زيارة ذاتية") : b.marketerName ?? t("مع مسوق")}</span>
               </span>
               {b.status === "CONFIRMED" && (b.comingAt || b.changeAskedAt) ? <ViewingAnswer b={b} /> : <Status tone={cls}>{label}</Status>}

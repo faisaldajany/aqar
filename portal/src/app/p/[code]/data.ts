@@ -1,4 +1,6 @@
 import { apiOrigin } from "@/lib/api-origin";
+import { NAMES } from "@/lib/demo-names";
+import type { Lang } from "@/lib/i18n";
 import type { PriceType } from "@/lib/price";
 import front from "@/assets/demo-front.jpg";
 import gate from "@/assets/demo-gate.jpg";
@@ -9,6 +11,8 @@ export type PublicListing = {
   units?: { id: string; name: string; rooms?: number | null; areaSqm?: number | null; price: number }[];
   rooms: number | null; description: string | null; videoUrl: string | null; latitude: number | null; longitude: number | null; adLicense: string;
   licenseExpiry: string; photos: string[]; office: string; falLicense: string; whatsapp: boolean;
+  /** The other languages its name is written in. */
+  languages?: string[];
 };
 
 /** /p/demo: what a page looks like, for visitors of the demo. The office, the property and the numbers are invented. */
@@ -26,10 +30,10 @@ export async function readGone(code: string): Promise<{ title: string; district:
 }
 
 /** Read by the server while it renders. Null when the listing is no longer on the market. */
-export async function readListing(code: string): Promise<PublicListing | null> {
-  if (code === "demo") return SAMPLE;
+export async function readListing(code: string, lang: Lang): Promise<PublicListing | null> {
+  if (code === "demo") return { ...SAMPLE, title: NAMES.of(lang, SAMPLE.title), office: NAMES.of(lang, SAMPLE.office), description: NAMES.of(lang, SAMPLE.description!), languages: ["en"] };
   if (!/^[a-z0-9]{6,20}$/.test(code)) return null;
-  const res = await fetch(`${apiOrigin()}/api/public/p/${code}`, { cache: "no-store" });
+  const res = await fetch(`${apiOrigin()}/api/public/p/${code}${lang === "ar" ? "" : `?lang=${lang}`}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Listing page: ${res.status}`);
   return res.json();

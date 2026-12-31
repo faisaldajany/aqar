@@ -8,6 +8,7 @@ import { api, dateAr, daysUntil, fmt, type Rental, type RentPayment } from "@/li
 import { useAct } from "@/lib/useAct";
 import { useHas } from "../session";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 function State({ p }: { p: RentPayment }) {
   const d = daysUntil(p.dueOn);
@@ -45,7 +46,7 @@ export function Payments({ rentals }: { rentals: Rental[] }) {
         <Table head={[t("العقار"), t("الموعد"), t("المبلغ"), t("الحالة"), ""]}>
           {list.map((p) => (
             <tr key={p.id}>
-              <td><b>{p.title}</b><div className="small muted">{p.tenant}</div></td>
+              <td><b>{named(p.title)}</b><div className="small muted">{p.tenant}</div></td>
               <td>{dateAr(p.dueOn)}</td>
               <td className="num">{t`${fmt(p.amount)} ريال`}</td>
               <td><State p={p} /></td>
@@ -60,9 +61,9 @@ export function Payments({ rentals }: { rentals: Rental[] }) {
       <Table head={[t("العقد"), t("الإيجار السنوي"), t("الدفعات بالسنة")]}>
         {rentals.map((r) => (
           <tr key={r.id}>
-            <td><b>{r.title}</b><div className="small muted">{r.tenantName}</div></td>
+            <td><b>{named(r.title)}</b><div className="small muted">{r.tenantName}</div></td>
             <td className="num">{r.annualRent == null ? <span className="muted">{t("ما انكتب")}</span> : t`${fmt(r.annualRent)} ريال`}</td>
-            <td><select aria-label={t`دفعات ${r.title}`} value={per[r.id] ?? ""} disabled={busy || r.annualRent == null} onChange={(e) => void plan(r, e.target.value)}>
+            <td><select aria-label={t`دفعات ${named(r.title)}`} value={per[r.id] ?? ""} disabled={busy || r.annualRent == null} onChange={(e) => void plan(r, e.target.value)}>
               <option value="">{t("ما نتابعها")}</option><option value="1">{t("دفعة")}</option><option value="2">{t("دفعتين")}</option><option value="4">{t("4 دفعات")}</option><option value="12">{t("كل شهر")}</option></select></td>
           </tr>
         ))}

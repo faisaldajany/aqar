@@ -8,6 +8,8 @@ import { api, ApiError, customersAr, fmt, latinDigits, type AdSource, type Offic
 import { drawWanted, FORMATS, ownerLink, wantedWords, type PostFormat } from "@/lib/post";
 import { useHas } from "../session";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
+import { PickLang, useWrittenIn } from "@/components/PickLang";
 
 const failed = (e: unknown) => (e instanceof ApiError ? e.message : t("تعذر الحفظ"));
 
@@ -123,7 +125,7 @@ function Ads() {
   );
 }
 
-const kind = (w: WantedItem) => t`${t(w.type)} ${w.purpose === "SALE" ? t("للشراء") : t("للإيجار")} في ${w.district}`;
+const kind = (w: WantedItem) => t`${t(w.type)} ${w.purpose === "SALE" ? t("للشراء") : t("للإيجار")} في ${named(w.district)}`;
 
 function WantedPosts() {
   const has = useHas("WANTED");
@@ -150,10 +152,13 @@ function WantedPosts() {
 }
 
 function WantedPost({ w, d, whatsapp }: { w: WantedItem; d: Wanted; whatsapp: string }) {
-  const url = useMemo(() => ownerLink(w, whatsapp), [w, whatsapp]), words = wantedWords(w, d.office, d.falLicense, url);
-  const draw = useCallback((canvas: HTMLCanvasElement, f: PostFormat) => drawWanted(canvas, f, { w, url, office: d.office, fal: d.falLicense }), [w, url, d.office, d.falLicense]);
+  const { lang, setLang, ready } = useWrittenIn();
+  const url = useMemo(() => ownerLink(w, whatsapp, lang), [w, whatsapp, lang]), words = wantedWords(w, d.office, d.falLicense, url, lang);
+  const draw = useCallback((canvas: HTMLCanvasElement, f: PostFormat) => drawWanted(canvas, f, { w, url, office: d.office, fal: d.falLicense, lang }), [w, url, d.office, d.falLicense, lang]);
+  if (!ready) return <p className="muted" role="status">{t("نترجم الأسماء…")}</p>;
   return (
     <>
+      <div><PickLang lang={lang} onPick={setLang} /></div>
       <div className="shots">{FORMATS.map((f) => <Shot key={f.id} f={f} draw={draw} name="wanted" alt={t`مطلوب ${kind(w)}`} words={words.split("\n").slice(0, 3).join("\n")} url={url} />)}</div>
       <div><Copy text={words} label={t("انسخ النص")} /></div>
     </>

@@ -66,7 +66,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
         <h2>{t("تم الاستيراد")}</h2>
         <p>{tx("أضيف {0} عقارا، وحدث {1}، ولم يستورد {2}.", <b>{result.created}</b>, <b>{result.updated}</b>, <b>{result.skipped}</b>)}</p>
         {result.skippedRows.length > 0 && (
-          <ul className="small">{result.skippedRows.map((r) => <li key={r.row}>{t`صف ${r.row}: ${r.errors.map(said).join(t("، "))}`}</li>)}</ul>
+          <ul className="small">{result.skippedRows.map((r) => <li key={r.row}>{t`صف ${r.row}: ${r.errors.map((x) => said(x)).join(t("، "))}`}</li>)}</ul>
         )}
         <div><button className="btn primary" onClick={onDone}>{t("إلى العقارات")}</button></div>
       </div>
@@ -109,7 +109,7 @@ export default function ImportWizard({ onDone }: { onDone: () => void }) {
                     <td className="mono">{r.license}</td>
                     <td>{r.expiry}</td>
                     <td><Status tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Status>
-                      {[...r.errors, ...r.warnings].length > 0 && <div className="small muted">{[...r.errors, ...r.warnings].map(said).join(t("، "))}</div>}</td>
+                      {[...r.errors, ...r.warnings].length > 0 && <div className="small muted">{[...r.errors, ...r.warnings].map((x) => said(x)).join(t("، "))}</div>}</td>
                   </tr>
                 ))}
               </Table>

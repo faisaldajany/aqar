@@ -11,6 +11,7 @@ import { Table } from "@/components/Table";
 import { Maintenance } from "./Maintenance";
 import { Payments } from "./Payments";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 const left = (r: Rental) => {
   const n = daysUntil(r.endsOn);
@@ -73,7 +74,7 @@ function Rentals() {
         <Table head={[t("العقار"), t("المستأجر"), t("المالك"), t("نهاية العقد"), t("التذكير"), ""]}>
               {live.map((r) => (
                 <tr key={r.id}>
-                  <td><b>{r.title}</b>{r.annualRent != null && <div className="small muted">{t`${fmt(r.annualRent)} ريال بالسنة`}</div>}</td>
+                  <td><b>{named(r.title)}</b>{r.annualRent != null && <div className="small muted">{t`${fmt(r.annualRent)} ريال بالسنة`}</div>}</td>
                   <td>{r.tenantName}<div className="small muted"><bdi className="mono">{localPhone(r.tenantPhone)}</bdi></div></td>
                   <td>{r.ownerPhone ? <>{r.ownerName ?? t("المالك")}<div className="small muted"><bdi className="mono">{localPhone(r.ownerPhone)}</bdi></div></> : <span className="muted">{r.ownerName ?? t("بدون")}</span>}</td>
                   <td>{dateAr(r.endsOn)}<br /><Status tone={daysUntil(r.endsOn) < 0 ? "bad" : daysUntil(r.endsOn) <= r.remindDays ? "warn" : "ok"}>{left(r)}</Status>

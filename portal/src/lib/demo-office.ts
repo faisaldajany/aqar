@@ -10,6 +10,7 @@ import { growthRoutes, resetGrowth } from "./demo-growth";
 import { homeRoutes, resetHomes } from "./demo-homes";
 import { priceText } from "./price";
 import { inArabic } from "@/lib/i18n";
+import { NAMES } from "./demo-names";
 
 /**
  * A made-up office for the public demo. It lives in this tab's memory: what the visitor changes stays while they look
@@ -581,6 +582,9 @@ const person = (id: string) => found(office().people.find((c) => c.conversationI
 const ALL: Feature[] = ["REACH_OUT", "MISSED_CALLS", "OFFERS", "POSTS", "WAITLIST", "MARKETER_LOGINS", "ROUTING", "OWNER_REPORTS", "RENTALS", "ANALYTICS", "PRICE_ADVICE", "COMMISSIONS", "WANTED", "OLD_CUSTOMERS", "ASSISTANT", "SOURCES", "PARTNERS", "OWNER_BIDS", "WHY_NOT", "MARKETER_DAY", "INSTALLMENTS", "DEPOSITS", "NO_SHOWS", "SHORTLISTS", "AFTER_DEAL", "OPEN_HOUSES", "MEDIATION", "RENT_PAYMENTS", "MAINTENANCE", "UNITS"];
 
 const ROUTES: [string, RegExp, (c: Call) => unknown][] = [
+  ["GET", /^\/names\/([^/]+)$/, NAMES.known],
+  ["POST", /^\/names\/([^/]+)$/, NAMES.known],
+  ["PUT", /^\/names\/([^/]+)$/, NAMES.set],
   ["GET", /^\/me$/, (): Me => {
     const d = office();
     return { plan: { id: "GROWTH", name: "النمو", trial: false, features: ALL }, user: { id: "demo", email: "demo@example.com", fullName: "فهد", role: "OWNER", emailVerified: true }, office: { id: "demo", name: d.office.name, falLicense: d.office.falLicense, status: "ACTIVE" },

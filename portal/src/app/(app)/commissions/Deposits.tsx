@@ -9,6 +9,7 @@ import { Upgrade } from "@/components/Upgrade";
 import { api, ApiError, dateAr, fmt, latinDigits, type Deposit, type Listing } from "@/lib/api";
 import { useHas } from "../session";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 type Customer = { conversationId: string; name: string | null; phone: string };
 const riyadhToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
@@ -61,7 +62,7 @@ export function Deposits() {
           {list.map((d) => (
             <tr key={d.id}>
               <td><Link href={`/inbox?c=${d.conversationId}`}>{d.customer || t("عميل بلا اسم")}</Link></td>
-              <td>{d.listing}</td>
+              <td>{named(d.listing)}</td>
               <td className="num">{t`${fmt(d.amount)} ريال`}</td>
               <td><Status tone={STATUS[d.status][1]}>{STATUS[d.status][0]}</Status>{d.status === "ASKED" && <div className="small muted">{t`آخر موعد ${dateAr(d.dueOn)}`}</div>}</td>
               <td>{d.holder === "OWNER" ? t("المالك") : t("المكتب")}</td>
@@ -102,7 +103,7 @@ function NewDeposit({ chosen, busy, onSave, onCancel }: { chosen: string | null;
         <label className="f">{t("العميل")}<select required value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">{t("اختر")}</option>
           {customers.map((c) => <option key={c.conversationId} value={c.conversationId}>{t`${c.name || t("عميل")}، ${c.phone}`}</option>)}</select></label>
         <label className="f">{t("العقار")}<select required value={listing} onChange={(e) => setListing(e.target.value)}><option value="">{t("اختر")}</option>
-          {listings.map((l) => <option key={l.id} value={l.id}>{t`${l.title} في ${l.district}`}</option>)}</select></label>
+          {listings.map((l) => <option key={l.id} value={l.id}>{t`${named(l.title)} في ${named(l.district)}`}</option>)}</select></label>
         <label className="f">{most ? t`المبلغ، حتى ${fmt(most)} ريال` : t("المبلغ بالريال")}<input name="amount" type="text" inputMode="numeric" required /></label>
         <label className="f">{t("يستلمه")}<select name="holder" defaultValue="OWNER"><option value="OWNER">{t("المالك")}</option><option value="OFFICE">{t("المكتب")}</option></select></label>
         <label className="f">{t("آخر موعد")}<input name="dueOn" type="date" required min={riyadhToday()} /></label>

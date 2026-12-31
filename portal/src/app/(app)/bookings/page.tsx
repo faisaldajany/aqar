@@ -10,6 +10,7 @@ import { ViewingAnswer } from "@/components/ViewingAnswer";
 import { Status, type Tone } from "@/components/Status";
 import { Few } from "@/components/Few";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 const STATUS: Record<Booking["status"], [string, Tone]> = {
   PENDING_APPROVAL: [t("بانتظار موافقتك"), "warn"],
@@ -64,7 +65,7 @@ export default function BookingsPage() {
           <h2>{t`طلبات زيارة ذاتية بانتظارك (${pending.length})`}</h2>
           {pending.map((b) => (
             <div key={b.id} className="row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
-              <div><b>{b.customerName || b.customerWaId}</b> · {b.listingTitle} — {b.listingDistrict}
+              <div><b>{b.customerName || b.customerWaId}</b> · {named(b.listingTitle)} — {named(b.listingDistrict)}
                 <div className="small muted">{riyadhDay(b.startsAt)} · {riyadhTime(b.startsAt)}</div></div>
               <button className="btn primary" onClick={() => setReview(b)}>{t("راجع الطلب")}</button>
             </div>
@@ -82,7 +83,7 @@ export default function BookingsPage() {
             <div key={b.id} className="row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
               <div>
                 <b>{t`${riyadhTime(b.startsAt)}، ${b.customerName || b.customerWaId}`}</b>
-                <div className="small">{t`${b.listingTitle} في ${b.listingDistrict}`}</div>
+                <div className="small">{t`${named(b.listingTitle)} في ${named(b.listingDistrict)}`}</div>
                 <div className="listed small" style={{ marginTop: 4 }}>
                   <Status tone={b.mode === "SELF_VISIT" ? "warn" : "plain"}>
                     {b.mode === "SELF_VISIT" ? t`زيارة ذاتية${b.accessMethod ? " · " + ACCESS_LABELS[b.accessMethod] : ""}` : t`مع ${b.marketerName ?? t("مسوق")}`}
@@ -145,7 +146,7 @@ function Review({ booking, onClose }: { booking: Booking; onClose: () => void })
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <h2>{t`زيارة ذاتية · ${booking.customerName || booking.customerWaId}`}</h2>
-      <p className="small muted">{booking.listingTitle} — {booking.listingDistrict} · {riyadhDay(booking.startsAt)} · {riyadhTime(booking.startsAt)}</p>
+      <p className="small muted">{named(booking.listingTitle)} — {named(booking.listingDistrict)} · {riyadhDay(booking.startsAt)} · {riyadhTime(booking.startsAt)}</p>
       <div className="grid2">
         <label className="f" htmlFor="method">{t("طريقة الدخول")}
           <select id="method" value={method} onChange={(e) => setMethod(e.target.value)}>

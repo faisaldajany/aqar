@@ -16,6 +16,7 @@ for (const file of files(root)) {
       const first = n.arguments[0]; // or t(type ?? "عقار")
       for (const e of ts.isBinaryExpression(first) ? [first.right] : [first]) if (ts.isStringLiteralLike(e)) add(e.text);
     }
+    if (ts.isCallExpression(n) && called(n.expression) === "txIn" && n.arguments[1] && ts.isStringLiteralLike(n.arguments[1])) add(n.arguments[1].text);
     if (ts.isTaggedTemplateExpression(n) && /^(t|tl)$/.test(called(n.tag))) {
       add(ts.isTemplateExpression(n.template) ? n.template.head.text + n.template.templateSpans.map((s, i) => `{${i}}${s.literal.text}`).join("") : n.template.text);
     }

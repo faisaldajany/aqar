@@ -9,6 +9,7 @@ import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS,
 import { Status } from "@/components/Status";
 import { usePoll } from "@/lib/usePoll";
 import { t } from "@/lib/i18n";
+import { named, namedList } from "@/lib/names";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: t("العميل"), AGENT: t("الوكيل"), HUMAN: t("المكتب"), SYSTEM: t("النظام") };
 
@@ -154,7 +155,7 @@ function Family({ id }: { id: string }) {
   return (
     <div>
       <h3><a href={l.url} target="_blank" rel="noopener noreferrer">{t("قائمة العائلة")}</a></h3>
-      {l.items.map((x) => <p key={x.listingId} className="small" style={{ margin: "2px 0" }}><b>{x.listing}</b>
+      {l.items.map((x) => <p key={x.listingId} className="small" style={{ margin: "2px 0" }}><b>{named(x.listing)}</b>
         {!x.liked && !x.disliked ? t("، ما قالوا رأيهم") : `${x.liked ? t`، عجب ${x.liked}` : ""}${x.disliked ? t`، ما عجب ${x.disliked}` : ""}`}</p>)}
     </div>
   );
@@ -192,7 +193,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
             {l.customerName && <><dt>{t("الاسم")}</dt><dd>{l.customerName}</dd></>}
             {l.purpose && <><dt>{t("الغرض")}</dt><dd>{PURPOSE_LABELS[l.purpose] ?? l.purpose}</dd></>}
             {l.propertyType && <><dt>{t("النوع")}</dt><dd>{t(l.propertyType)}</dd></>}
-            {l.districts && <><dt>{t("الأحياء")}</dt><dd>{l.districts}</dd></>}
+            {l.districts && <><dt>{t("الأحياء")}</dt><dd>{namedList(l.districts)}</dd></>}
             {budget && <><dt>{t("الميزانية")}</dt><dd>{budget}</dd></>}
             {l.payment && <><dt>{t("الدفع")}</dt><dd>{l.payment === "CASH" ? t("كاش") : l.payment === "FINANCE" ? t("تمويل") : l.payment}</dd></>}
             {l.timeline && <><dt>{t("متى")}</dt><dd>{l.timeline}</dd></>}
@@ -203,7 +204,7 @@ function LeadPanel({ id, onChanged }: { id: string; onChanged: () => Promise<voi
       {d.bookings.length > 0 && (
         <div>
           <h3>{t("المواعيد")}</h3>
-          {d.bookings.map((b) => <p key={b.id} className="small" style={{ margin: "2px 0" }}>{riyadhDay(b.startsAt)} {riyadhTime(b.startsAt)} · {b.listing}</p>)}
+          {d.bookings.map((b) => <p key={b.id} className="small" style={{ margin: "2px 0" }}>{riyadhDay(b.startsAt)} {riyadhTime(b.startsAt)} · {named(b.listing)}</p>)}
         </div>
       )}
       <Family id={id} />

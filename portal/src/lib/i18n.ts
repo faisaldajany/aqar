@@ -72,8 +72,11 @@ export const tx = (key: string, ...values: ReactNode[]) => txIn(browserLang(), k
 
 let patterns: { lang: Lang; list: [RegExp, string][] } | null = null;
 
-/** What the server said, in the page's language. Sentences with a name or number in them are matched around it. */
-export function said(text: string): string {
+/**
+ * What the server said, in the page's language. Sentences with a name or number in them are matched around it;
+ * {@code naming} puts the property names among them in that language too.
+ */
+export function said(text: string, naming: (name: string) => string = (name) => name): string {
   const lang = browserLang(), known: Record<string, string> = LANGUAGES[lang].server, plain = text.replace(/[\u064B-\u0652\u2068\u2069]/g, "").trim().replace(/\.$/, "");
   if (lang === "ar" || !plain) return text;
   if (known[plain]) return known[plain];
@@ -83,7 +86,7 @@ export function said(text: string): string {
   }
   for (const [pattern, words] of patterns.list) {
     const m = plain.match(pattern);
-    if (m) return fill(lang, words, m.slice(1).map((v) => known[v] ?? v.replace(/^([\d.,]+) ريال$/, (_, sar) => t`${sar} ريال`)));
+    if (m) return fill(lang, words, m.slice(1).map((v) => known[v] ?? naming(v).replace(/^([\d.,]+) ريال$/, (_, sar) => t`${sar} ريال`)));
   }
   return text;
 }

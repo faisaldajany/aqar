@@ -10,6 +10,7 @@ import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
 import { Few } from "@/components/Few";
 import { t } from "@/lib/i18n";
+import { named } from "@/lib/names";
 
 /** Properties owners offered on WhatsApp, waiting for the office. */
 export default function OffersPage() {
@@ -57,7 +58,7 @@ export default function OffersPage() {
   );
 }
 
-const name = (o: Offer) => [t(o.propertyType ?? "عقار"), o.purpose === "SALE" ? t("للبيع") : o.purpose === "RENT" ? t("للإيجار") : null, o.district ? t`في ${o.district}` : null].filter(Boolean).join(" ");
+const name = (o: Offer) => [t(o.propertyType ?? "عقار"), o.purpose === "SALE" ? t("للبيع") : o.purpose === "RENT" ? t("للإيجار") : null, o.district ? t`في ${named(o.district)}` : null].filter(Boolean).join(" ");
 
 function OfferCard({ o, onDismiss }: { o: Offer; onDismiss: () => void }) {
   const facts = [o.price ? priceText({ ...o, price: o.price }) : o.priceType === "BID" ? t("على السوم") : null, o.areaSqm ? t`${fmt(o.areaSqm)} م²` : null, o.rooms ? t`${o.rooms} غرف` : null].filter(Boolean);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, SIGNED_OUT, type Me } from "@/lib/api";
 import { SessionContext } from "./session";
 import { Icon } from "@/components/Icon";
@@ -11,7 +11,8 @@ import { DemoGuide } from "@/components/DemoGuide";
 import { Failures } from "@/components/Failures";
 import { Shell } from "@/components/Shell";
 import { demoOn, stopDemo } from "@/lib/demo";
-import { t } from "@/lib/i18n";
+import { browserLang, t } from "@/lib/i18n";
+import { named, readNames, translateNames } from "@/lib/names";
 
 const NAV: { href: string; label: string; icon: string; group: "work" | "setup" }[] = [
   { href: "/dashboard", label: t("الرئيسية"), icon: "home", group: "work" },
@@ -42,6 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const page = useLang();
   const [me, setMe] = useState<Me | null>(null);
+  const asked = useRef(false);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -50,6 +52,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       if (m.user.emailVerified === false) {
         router.replace("/verify-email");
         return;
+      }
+      if (!asked.current) {
+        asked.current = true;
+        const missing = await readNames(browserLang()).catch(() => 0);
+        // The rest while the person works; the pages opened after show them.
+        if (missing > 0) void translateNames(browserLang(), missing).catch(() => undefined);
       }
       setMe(m);
     } catch (e) {
@@ -91,7 +99,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionContext.Provider value={{ me, refresh }}>
-      <Shell home={marketer ? "/inbox" : "/dashboard"} name={me.office.name} status={marketer ? { text: me.user.fullName, ok: true } : status} navLabel={t("أقسام البوابة")}
+      <Shell home={marketer ? "/inbox" : "/dashboard"} name={named(me.office.name)} status={marketer ? { text: me.user.fullName, ok: true } : status} navLabel={t("أقسام البوابة")}
         groups={(["work", "setup"] as const).map((g) => NAV.filter((n) => n.group === g && (!marketer || MARKETER_PAGES.includes(n.href))).map((n) => ({ ...n, current: path === n.href || path === `${n.href}/import` })))}
         notice={demoOn() ? <DemoGuide path={path} /> : undefined}
         foot={<>

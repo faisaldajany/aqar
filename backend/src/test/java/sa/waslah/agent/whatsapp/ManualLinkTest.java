@@ -1,6 +1,7 @@
 package sa.waslah.agent.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import sa.waslah.agent.IntegrationTest;
 import sa.waslah.agent.auth.AuthService;
+import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.tenant.TenantContext;
 
 /** The team links a number by hand (Meta's test number): operator only, inputs checked, refused in demo WhatsApp mode. */
 @SuppressWarnings({"rawtypes", "unchecked"})
@@ -24,6 +27,8 @@ class ManualLinkTest extends IntegrationTest {
 
     @Autowired TestRestTemplate http;
     @Autowired AuthService auth;
+    @Autowired EmbeddedSignupService signup;
+    @Autowired WaAccounts accounts;
 
     UUID office() {
         String t = UUID.randomUUID().toString().substring(0, 8);
@@ -62,6 +67,25 @@ class ManualLinkTest extends IntegrationTest {
         ResponseEntity<Map> r = link(office(), GOOD, true);
         assertThat(r.getStatusCode().value()).isEqualTo(409);
         assertThat(r.getBody().get("error")).isEqualTo("wa_mock");
+    }
+
+    @Test
+    void theTeamFreesANumberSoAnotherOfficeCanHaveIt() {
+        UUID had = office(), wants = office();
+        String number = "1060" + System.nanoTime();
+        var connect = new EmbeddedSignupService.Request(null, null, number, true);
+        TenantContext.run(had, () -> signup.complete(connect));
+        assertThatThrownBy(() -> TenantContext.run(wants, () -> signup.complete(connect))).isInstanceOf(ApiException.class);
+
+        HttpHeaders h = new HttpHeaders();
+        String path = "/api/ops/offices/" + had + "/whatsapp/" + number + "/disconnect";
+        assertThat(http.exchange(path, HttpMethod.POST, new HttpEntity<>(h), Map.class).getStatusCode().value()).isEqualTo(404);
+        h.add("X-Admin-Token", KEY);
+        assertThat(http.exchange(path, HttpMethod.POST, new HttpEntity<>(h), Map.class).getStatusCode().value()).isEqualTo(200);
+
+        TenantContext.run(wants, () -> signup.complete(connect));
+        assertThat(TenantContext.call(wants, accounts::count)).isEqualTo(1);
+        assertThat(TenantContext.call(had, accounts::count)).isZero();
     }
 
     @Test

@@ -7,6 +7,7 @@ import { api, ApiError, fmt, sar, SUB_LABELS } from "@/lib/api";
 import { ACTION_LABELS, day, FAL_LABELS, PLAN_NAMES, when, type OpsDetail, type OpsOffice } from "@/lib/ops";
 import { useOps } from "../../context";
 import { TemplateStatus } from "@/components/TemplateStatus";
+import { Sure } from "@/components/Sure";
 import { Status } from "@/components/Status";
 
 type Notice = { ok: boolean; text: string } | null;
@@ -199,13 +200,14 @@ export default function OpsOfficePage() {
         <h2>أرقام واتساب</h2>
         {(o.waAccounts ?? []).length === 0 ? <p className="small muted">لا رقم مربوط</p> : (
           <div className="tbl"><table>
-            <thead><tr><th>الرقم</th><th>الاسم في واتساب</th><th>Phone number ID</th><th>ربط</th></tr></thead>
+            <thead><tr><th>الرقم</th><th>الاسم في واتساب</th><th>Phone number ID</th><th>ربط</th><th /></tr></thead>
             <tbody>{o.waAccounts!.map((a) => (
               <tr key={a.phoneNumberId}>
                 <td><bdi dir="ltr">{a.displayPhone ?? "—"}</bdi></td>
                 <td>{a.verifiedName ?? "—"}</td>
                 <td className="small"><bdi dir="ltr">{a.phoneNumberId}</bdi></td>
                 <td className="small">{when(a.connectedAt)}</td>
+                <td><Sure ask="تأكيد" onSure={() => act("walink", `/ops/offices/${o.id}/whatsapp/${a.phoneNumberId}/disconnect`, {}, "انفصل الرقم، ويقدر مكتب ثاني يربطه")}>افصل</Sure></td>
               </tr>
             ))}</tbody>
           </table></div>

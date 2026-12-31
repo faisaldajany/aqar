@@ -143,6 +143,14 @@ public class EmbeddedSignupService {
         }
     }
 
+    /** The same by Meta's id for the number, from the team's page. Returns the number as it was shown. */
+    public String disconnect(String phoneNumberId) {
+        WaAccounts.Account a = accounts.byPhoneNumberId(phoneNumberId).orElseThrow(() -> ApiException.notFound("no_number", "الرقم غير مربوط"));
+        String shown = accounts.numbers().stream().filter(n -> n.id().equals(a.id())).map(WaAccounts.Number::displayPhone).findFirst().orElse(phoneNumberId);
+        disconnect(a);
+        return shown;
+    }
+
     /** The office's own copies of Hidaa's templates; a failure here never fails the connection (the sync job retries). */
     private void provisionTemplates(UUID accountId) {
         try {

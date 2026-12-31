@@ -9,8 +9,9 @@ import { Upgrade } from "@/components/Upgrade";
 import { api, customersAr, type OpenHouse } from "@/lib/api";
 import { useAct } from "@/lib/useAct";
 import { useHas } from "../../../session";
+import { t } from "@/lib/i18n";
 
-const SAID: Record<OpenHouse["guests"][number]["status"], [string, Tone]> = { COMING: ["بيحضر", "ok"], INVITED: ["ما رد", "plain"], DECLINED: ["ما يقدر", "idle"], FAILED: ["ما وصلته", "bad"] };
+const SAID: Record<OpenHouse["guests"][number]["status"], [string, Tone]> = { COMING: [t("بيحضر"), "ok"], INVITED: [t("ما رد"), "plain"], DECLINED: [t("ما يقدر"), "idle"], FAILED: [t("ما وصلته"), "bad"] };
 const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 
 /** يوم مفتوح: a few hours, and everyone waiting for one like it invited. */
@@ -30,30 +31,30 @@ export function OpenHouseBox({ listingId }: { listingId: string }) {
   const coming = h.guests.filter((g) => g.status === "COMING").length;
   return (
     <section className="card" aria-labelledby="open-h" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <h2 id="open-h">{h.when ? `يوم مفتوح ${h.when}` : "يوم مفتوح"}</h2>
+      <h2 id="open-h">{h.when ? t`يوم مفتوح ${h.when}` : t("يوم مفتوح")}</h2>
       {h.when ? (
         <>
-          <p className="small" style={{ margin: 0 }}>{`دعينا ${customersAr(h.guests.filter((g) => g.status !== "FAILED").length)}، وبيحضر ${coming}`}</p>
+          <p className="small" style={{ margin: 0 }}>{t`دعينا ${customersAr(h.guests.filter((g) => g.status !== "FAILED").length)}، وبيحضر ${coming}`}</p>
           <Few kind="glance">{h.guests.map((g) => (
             <div key={g.conversationId} className="row" style={{ justifyContent: "space-between" }}>
-              <Link href={`/inbox?c=${g.conversationId}`}>{g.name ?? "عميل بلا اسم"}</Link>
+              <Link href={`/inbox?c=${g.conversationId}`}>{g.name ?? t("عميل بلا اسم")}</Link>
               <Status tone={SAID[g.status][1]}>{SAID[g.status][0]}</Status>
             </div>
           ))}</Few>
-          <div className="row"><Sure ask="تأكيد الإلغاء" onSure={() => act(async () => {
+          <div className="row"><Sure ask={t("تأكيد الإلغاء")} onSure={() => act(async () => {
             const { notTold } = await api<{ notTold: number }>(`/listings/${listingId}/open-house`, { method: "DELETE" });
             await load();
-            return notTold ? `انلغى، وما وصل ${customersAr(notTold)}. كلمهم بنفسك` : "انلغى، وبلغنا اللي بيحضرون";
-          })}>إلغاء اليوم المفتوح</Sure></div>
+            return notTold ? t`انلغى، وما وصل ${customersAr(notTold)}. كلمهم بنفسك` : t("انلغى، وبلغنا اللي بيحضرون");
+          })}>{t("إلغاء اليوم المفتوح")}</Sure></div>
         </>
       ) : (
         <form onSubmit={open} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="grid3">
-            <label className="f">اليوم<input name="date" type="date" required defaultValue={tomorrow()} min={tomorrow()} /></label>
-            <label className="f">من<input name="from" type="time" required defaultValue="16:00" /></label>
-            <label className="f">إلى<input name="to" type="time" required defaultValue="18:00" /></label>
+            <label className="f">{t("اليوم")}<input name="date" type="date" required defaultValue={tomorrow()} min={tomorrow()} /></label>
+            <label className="f">{t("من")}<input name="from" type="time" required defaultValue="16:00" /></label>
+            <label className="f">{t("إلى")}<input name="to" type="time" required defaultValue="18:00" /></label>
           </div>
-          <div className="row"><button className="btn primary" disabled={busy}>{busy ? "جار الإرسال…" : `ادع ${customersAr(h.canInvite)}`}</button><span className="small muted">رسوم الرسائل على واتساب مكتبك</span></div>
+          <div className="row"><button className="btn primary" disabled={busy}>{busy ? t("جار الإرسال…") : t`ادع ${customersAr(h.canInvite)}`}</button><span className="small muted">{t("رسوم الرسائل على واتساب مكتبك")}</span></div>
         </form>
       )}
       {error && <p className="err" role="alert">{error}</p>}

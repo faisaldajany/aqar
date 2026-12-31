@@ -18,22 +18,22 @@ export function AuthPage({ children, langs = true, home = "/" }: {
   langs?: boolean;
   home?: string;
 }) {
-  const { t, en } = useLang();
+  const { t, lang } = useLang();
   // Signing up or in from the demo: from here on it is the person's own office.
   useEffect(stopDemo, []);
   return (
     <div className="auth">
       <header className="authtop">
-        <Link href={en && home === "/" ? "/en" : home} aria-label={t("حداء، الصفحة الرئيسية", "Hidaa, home")}><Logo size={28} inverted /></Link>
+        <Link href={lang !== "ar" && home === "/" ? "/en" : home} aria-label={t("حداء، الصفحة الرئيسية")}><Logo size={28} inverted /></Link>
       </header>
       <div className="authcard">
         <main className="authbody">{children}</main>
         <div className="authview" aria-hidden="true" style={{ backgroundImage: `url(${villa.src})` }}>
-          <p className="them">{t("عندكم فيلا بالنرجس حدود 2 مليون؟", "Do you have a villa in Al Narjis, around 2 million?")}</p>
-          <p className="us">{t("عندنا فيلا 5 غرف بـ 1,950,000 ريال. أحجز لك معاينة بكرة 4:30 العصر؟", "We have a 5-bedroom villa at SAR 1,950,000. Shall I book you a viewing tomorrow at 4:30 pm?")}</p>
+          <p className="them">{t("عندكم فيلا بالنرجس حدود 2 مليون؟")}</p>
+          <p className="us">{t("عندنا فيلا 5 غرف بـ 1,950,000 ريال. أحجز لك معاينة بكرة 4:30 العصر؟")}</p>
         </div>
       </div>
-      <SiteFooter lang={langs && en ? "en" : "ar"} other={langs ? "here" : undefined} />
+      <SiteFooter lang={langs ? lang : "ar"} other={langs ? "here" : undefined} />
     </div>
   );
 }

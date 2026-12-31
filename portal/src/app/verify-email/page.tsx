@@ -11,7 +11,7 @@ import { api, ApiError, type Me } from "@/lib/api";
 /** After signup: type the 6-digit code from the email (or click its link) before using the portal. */
 export default function VerifyEmailPage() {
   const router = useRouter();
-  const { t } = useLang();
+  const { t, tx } = useLang();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [resendError, setResendError] = useState<unknown>(null);
@@ -45,7 +45,7 @@ export default function VerifyEmailPage() {
     try {
       const r = await api<{ sent: boolean; verified: boolean }>("/verify-email/resend", { method: "POST" });
       if (r.verified) { router.replace("/dashboard"); return; }
-      setNote(t("أرسلنا رمزا جديدا، والسابق توقف. إذا ما وصلك، راجع الرسائل غير المرغوبة", "We've sent a new code, and the old one has stopped working. If it doesn't arrive, check your spam folder"));
+      setNote(t("أرسلنا رمزا جديدا، والسابق توقف. إذا ما وصلك، راجع الرسائل غير المرغوبة"));
       setCode("");
       setWait(60);
     } catch (err) {
@@ -62,31 +62,30 @@ export default function VerifyEmailPage() {
     <AuthPage>
       <Form className="authform" onSubmit={confirm} fieldFor={{ code_wrong: "code", bad_code: "code", code_expired: "code" }}
         validate={(): Record<string, string> => code.length === 6 ? {} : {
-          code: code ? t(`الرمز 6 أرقام، وكتبت ${code.length}.`, `The code is 6 digits; you typed ${code.length}.`)
-            : t("اكتب الرمز الذي وصلك في البريد", "Type the code from the email"),
+          code: code ? t`الرمز 6 أرقام، وكتبت ${code.length}.`
+            : t("اكتب الرمز الذي وصلك في البريد"),
         }}>
-        <h1>{t("أكد بريدك", "Confirm your email")}</h1>
+        <h1>{t("أكد بريدك")}</h1>
         <p className="small">
-          {t(<>أرسلنا رمزا من 6 أرقام إلى <b dir="ltr">{email || "…"}</b>. اكتبه هنا، أو اضغط زر «تأكيد البريد» في الرسالة</>,
-             <>We sent a 6-digit code to <b>{email || "…"}</b>. Type it here, or press the button in the email</>)}
+          {tx("أرسلنا رمزا من 6 أرقام إلى {0}. اكتبه هنا، أو اضغط الزر في الرسالة", <b dir="ltr">{email || "…"}</b>)}
         </p>
-        <Field name="code" label={t("رمز التحقق", "Verification code")}>
+        <Field name="code" label={t("رمز التحقق")}>
           <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={7}
                  value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9٠-٩]/g, "").slice(0, 6))}
                  style={{ fontSize: 26, letterSpacing: 8, textAlign: "center", fontFamily: "ui-monospace, Menlo, monospace" }}
                  placeholder="••••••" />
         </Field>
-        <Submit busyLabel={t("جار التحقق…", "Verifying…")}>{t("تأكيد", "Confirm")}</Submit>
+        <Submit busyLabel={t("جار التحقق…")}>{t("تأكيد")}</Submit>
         {note && <DoneNote>{note}</DoneNote>}
         {resendError != null && <ErrorNote error={resendError} />}
         <div className="row" style={{ justifyContent: "space-between" }}>
           <button type="button" className="linkbtn small" disabled={wait > 0} onClick={() => void resend()}>
-            {wait > 0 ? t(`أرسل الرمز مرة أخرى بعد ${wait} ث`, `Send the code again in ${wait}s`) : t("أرسل الرمز مرة أخرى", "Send the code again")}
+            {wait > 0 ? t`أرسل الرمز مرة أخرى بعد ${wait} ث` : t("أرسل الرمز مرة أخرى")}
           </button>
-          <button type="button" className="linkbtn small" onClick={() => void logout()}>{t("تسجيل الخروج", "Sign out")}</button>
+          <button type="button" className="linkbtn small" onClick={() => void logout()}>{t("تسجيل الخروج")}</button>
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          {t("البريد خطأ؟ سجل الخروج وأنشئ الحساب من جديد، أو راسلنا على support@hidaaco.com", "Wrong email? Sign out and create the account again, or write to support@hidaaco.com")}
+          {t("البريد خطأ؟ سجل الخروج وأنشئ الحساب من جديد، أو راسلنا على support@hidaaco.com")}
         </p>
       </Form>
     </AuthPage>

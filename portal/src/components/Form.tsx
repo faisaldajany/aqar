@@ -8,8 +8,8 @@ import { errorText, kindOf, reportError, type ErrorKind } from "@/lib/errors";
 import { SessionContext } from "@/app/(app)/session";
 import { useLang } from "./LangProvider";
 import { Icon } from "./Icon";
+import { type Translate } from "@/lib/i18n";
 
-type T = <V>(ar: V, en: V) => V;
 type Errors = Record<string, string>;
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type FieldFor = Record<string, string> | ((code: string) => string | undefined);
@@ -128,7 +128,7 @@ export function Field({ name, label, hint, optional, className, children }: {
     <div className={`f${error ? " has-err" : ""}${className ? ` ${className}` : ""}`}>
       <label htmlFor={inputId}>
         {label}
-        {optional && <span className="opt"> ({t("اختياري", "optional")})</span>}
+        {optional && <span className="opt"> ({t("اختياري")})</span>}
       </label>
       {input}
       {error ? (
@@ -150,7 +150,7 @@ export function Submit({ children, busyLabel, className = "btn primary" }: { chi
   useEffect(() => claim(1), []);
   return (
     <>
-      <button type="submit" className={className} disabled={busy}>{busy ? busyLabel ?? t("جار الحفظ…", "Saving…") : children}</button>
+      <button type="submit" className={className} disabled={busy}>{busy ? busyLabel ?? t("جار الحفظ…") : children}</button>
       {failure != null && slot === 1 && <ErrorNote error={failure} />}
     </>
   );
@@ -167,7 +167,7 @@ const NOTE_CLASS: Record<ErrorKind, string> = { invalid: "note-invalid", blocked
 
 /** An error that is not about one field: colored by its kind, with «أبلغ فريق حداء» when it is our fault. */
 export function ErrorNote({ error }: { error: unknown }) {
-  const { t } = useLang();
+  const { t, tx } = useLang();
   const kind = kindOf(error);
   return (
     <div className={`note ${NOTE_CLASS[kind]}`} role="alert">
@@ -195,7 +195,7 @@ export function DoneNote({ children }: { children: ReactNode }) {
  * Its inputs belong to no form (form="…" names none), so they never mix with the form the error came from.
  */
 export function ReportError({ error }: { error: unknown }) {
-  const { t } = useLang();
+  const { t, tx } = useLang();
   const signedIn = useContext(SessionContext) != null;
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -209,7 +209,7 @@ export function ReportError({ error }: { error: unknown }) {
 
   async function send() {
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setEmailError(t("اكتب بريدا صحيحا، مثل name@example.com", "Enter a valid email, e.g. name@example.com"));
+      setEmailError(t("اكتب بريدا صحيحا، مثل name@example.com"));
       return;
     }
     setEmailError("");
@@ -228,32 +228,32 @@ export function ReportError({ error }: { error: unknown }) {
     return (
       <p className="report-done" role="status">
         <Icon name="check" size={16} />
-        <span>{t(<>وصل البلاغ إلى فريق حداء، رقمه <bdi className="mono">{reference}</bdi>. نتابعه ونرد عليك{signedIn || email ? " على بريدك" : ""}.</>,
-          <>Your report reached the Hidaa team, reference <bdi className="mono">{reference}</bdi>. We&apos;ll look into it and get back to you{signedIn || email ? " by email" : ""}.</>)}</span>
+        <span>{signedIn || email ? tx("وصل البلاغ إلى فريق حداء، رقمه {0}. نتابعه ونرد عليك على بريدك", <bdi className="mono">{reference}</bdi>)
+          : tx("وصل البلاغ إلى فريق حداء، رقمه {0}. نتابعه", <bdi className="mono">{reference}</bdi>)}</span>
       </p>
     );
   }
   if (!open) {
     return (
       <button type="button" className="btn reportbtn" onClick={() => setOpen(true)}>
-        <Icon name="flag" size={16} /> {t("أبلغ فريق حداء", "Report to the Hidaa team")}
+        <Icon name="flag" size={16} /> {t("أبلغ فريق حداء")}
       </button>
     );
   }
   const a = error instanceof ApiError ? error : null;
-  const mail = `mailto:support@hidaaco.com?subject=${encodeURIComponent(`بلاغ خطأ ${a?.status ?? ""} ${a?.code ?? ""}`.trim())}&body=${encodeURIComponent(
+  const mail = `mailto:support@hidaaco.com?subject=${encodeURIComponent(t`بلاغ خطأ ${a?.status ?? ""} ${a?.code ?? ""}`.trim())}&body=${encodeURIComponent(
     [errorText(error, t), a?.call.method && `${a.call.method} ${a.call.path}`, a?.call.requestId && `Request: ${a.call.requestId}`,
       typeof location === "undefined" ? "" : location.origin + location.pathname, note].filter(Boolean).join("\n"))}`;
   return (
     <div className="reportbox">
       <div className="f">
-        <label htmlFor={noteId}>{t("ماذا كنت تحاول أن تفعل؟", "What were you trying to do?")} <span className="opt">({t("اختياري", "optional")})</span></label>
+        <label htmlFor={noteId}>{t("ماذا كنت تحاول أن تفعل؟")} <span className="opt">({t("اختياري")})</span></label>
         <textarea id={noteId} form="hidaa-report" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
-          placeholder={t("مثال: كنت أحفظ رقم جوال المكتب في خطوات ربط واتساب", "e.g. I was saving the office mobile number in the WhatsApp setup")} />
+          placeholder={t("مثال: كنت أحفظ رقم جوال المكتب في خطوات ربط واتساب")} />
       </div>
       {!signedIn && (
         <div className="f">
-          <label htmlFor={emailId}>{t("بريدك لنرد عليك", "Your email, so we can reply")} <span className="opt">({t("اختياري", "optional")})</span></label>
+          <label htmlFor={emailId}>{t("بريدك لنرد عليك")} <span className="opt">({t("اختياري")})</span></label>
           <input id={emailId} form="hidaa-report" type="email" dir="ltr" autoComplete="email" maxLength={200} value={email}
             aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? `${emailId}-err` : undefined}
             onChange={(e) => { setEmail(e.target.value); setEmailError(""); }} />
@@ -261,19 +261,17 @@ export function ReportError({ error }: { error: unknown }) {
         </div>
       )}
       <p className="fhint">
-        {t("يصل البلاغ إلى support@hidaaco.com ومعه: الصفحة، ونص الخطأ، ورقم الطلب، ونوع المتصفح. لا نرسل كلمات المرور ولا ما كتبته في النموذج",
-          "The report goes to support@hidaaco.com with the page, the error text, the request number and your browser type. Never your passwords or what you typed in the form")}
+        {t("يصل البلاغ إلى support@hidaaco.com ومعه: الصفحة، ونص الخطأ، ورقم الطلب، ونوع المتصفح. لا نرسل كلمات المرور ولا ما كتبته في النموذج")}
       </p>
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={send}>
-          {busy ? t("جار الإرسال…", "Sending…") : t("أرسل البلاغ", "Send report")}
+          {busy ? t("جار الإرسال…") : t("أرسل البلاغ")}
         </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>{t("إلغاء", "Cancel")}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => setOpen(false)}>{t("إلغاء")}</button>
       </div>
       {failed && (
         <p className="ferr" role="alert"><Icon name="alert" size={15} />
-          <span>{t(<>تعذر إرسال البلاغ. <a href={mail}>راسلنا بالبريد</a> وسيصل بالتفاصيل نفسها</>,
-            <>Couldn&apos;t send the report. <a href={mail}>Email us instead</a>; it carries the same details</>)}</span>
+          <span>{tx("تعذر إرسال البلاغ. {0} وسيصل بالتفاصيل نفسها", <a href={mail}>{t("راسلنا بالبريد")}</a>)}</span>
         </p>
       )}
     </div>
@@ -281,7 +279,7 @@ export function ReportError({ error }: { error: unknown }) {
 }
 
 /** The browser's own checks, one message per field name, in the page's language. */
-function browserChecks(form: HTMLFormElement, t: T): Errors {
+function browserChecks(form: HTMLFormElement, t: Translate): Errors {
   const out: Errors = {};
   for (const el of Array.from(form.elements)) {
     const c = el as Control;
@@ -291,44 +289,44 @@ function browserChecks(form: HTMLFormElement, t: T): Errors {
   return out;
 }
 
-function messageFor(el: Control, t: T): string {
+function messageFor(el: Control, t: Translate): string {
   const v = el.validity;
   const type = el instanceof HTMLInputElement ? el.type : el instanceof HTMLSelectElement ? "select" : "textarea";
   if (v.valueMissing) {
     if (el.dataset.required) return el.dataset.required;
-    if (type === "select" || type === "radio") return t("اختر واحدا", "Choose one");
-    if (type === "checkbox") return t("يلزم التأشير هنا للمتابعة", "Tick this to continue");
-    if (type === "file") return t("اختر ملفا", "Choose a file");
-    if (type === "date") return t("اختر التاريخ", "Choose the date");
-    return t("هذا الحقل مطلوب", "This field is required");
+    if (type === "select" || type === "radio") return t("اختر واحدا");
+    if (type === "checkbox") return t("يلزم التأشير هنا للمتابعة");
+    if (type === "file") return t("اختر ملفا");
+    if (type === "date") return t("اختر التاريخ");
+    return t("هذا الحقل مطلوب");
   }
   if (el.dataset.error) return el.dataset.error;
   const input = el as HTMLInputElement;
   if (v.typeMismatch) {
-    if (type === "email") return t("اكتب بريدا صحيحا، مثل name@example.com", "Enter a valid email, e.g. name@example.com");
-    if (type === "url") return t("اكتب رابطا كاملا يبدأ بـ https://", "Enter a full link starting with https://");
-    return t("الصيغة غير صحيحة", "This format isn't valid");
+    if (type === "email") return t("اكتب بريدا صحيحا، مثل name@example.com");
+    if (type === "url") return t("اكتب رابطا كاملا يبدأ بـ https://");
+    return t("الصيغة غير صحيحة");
   }
   if (v.tooShort) {
-    return t(`${input.minLength} أحرف على الأقل (كتبت ${input.value.length})`, `At least ${input.minLength} characters (you typed ${input.value.length})`);
+    return t`${input.minLength} أحرف على الأقل (كتبت ${input.value.length})`;
   }
-  if (v.tooLong) return t(`${input.maxLength} حرفا على الأكثر`, `${input.maxLength} characters at most`);
+  if (v.tooLong) return t`${input.maxLength} حرفا على الأكثر`;
   if (v.badInput) {
-    if (type === "number") return t("اكتب رقما فقط", "Enter a number only");
-    if (type === "date") return t("اختر تاريخا صحيحا", "Choose a valid date");
-    return t("القيمة غير صحيحة", "This value isn't valid");
+    if (type === "number") return t("اكتب رقما فقط");
+    if (type === "date") return t("اختر تاريخا صحيحا");
+    return t("القيمة غير صحيحة");
   }
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   if (v.rangeUnderflow) {
-    if (type === "date") return input.min === today ? t("التاريخ لا يكون قبل اليوم", "The date can't be before today") : t(`التاريخ لا يكون قبل ${input.min}.`, `The date can't be before ${input.min}.`);
-    return t(`أقل قيمة ${input.min}.`, `The minimum is ${input.min}.`);
+    if (type === "date") return input.min === today ? t("التاريخ لا يكون قبل اليوم") : t`التاريخ لا يكون قبل ${input.min}.`;
+    return t`أقل قيمة ${input.min}.`;
   }
   if (v.rangeOverflow) {
-    if (type === "date") return input.max === today ? t("التاريخ لا يكون بعد اليوم", "The date can't be after today") : t(`التاريخ لا يكون بعد ${input.max}.`, `The date can't be after ${input.max}.`);
-    return t(`أعلى قيمة ${input.max}.`, `The maximum is ${input.max}.`);
+    if (type === "date") return input.max === today ? t("التاريخ لا يكون بعد اليوم") : t`التاريخ لا يكون بعد ${input.max}.`;
+    return t`أعلى قيمة ${input.max}.`;
   }
-  if (v.stepMismatch) return t("اكتب رقما صحيحا", "Enter a whole number");
-  if (v.patternMismatch) return el.title || t("الصيغة غير صحيحة", "This format isn't valid");
+  if (v.stepMismatch) return t("اكتب رقما صحيحا");
+  if (v.patternMismatch) return el.title || t("الصيغة غير صحيحة");
   return el.validationMessage;
 }
 

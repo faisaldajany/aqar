@@ -2,6 +2,7 @@
 
 import { Children, useState, type ElementType, type ReactNode } from "react";
 import { useLimit, type Density } from "@/lib/density";
+import { t } from "@/lib/i18n";
 
 /** The first few of a list and how many are left; each press shows twice as many again. How few: lib/density.ts. */
 export function useFew(all: ReactNode, kind: Density): { shown: ReactNode[]; more: ReactNode } {
@@ -11,7 +12,7 @@ export function useFew(all: ReactNode, kind: Density): { shown: ReactNode[]; mor
   if (left <= (limit > 1 ? 1 : 0)) return { shown: items, more: null };
   return {
     shown: items.slice(0, items.length - left),
-    more: <button type="button" className="btn more" onClick={() => setPresses((n) => n + 1)}>{left <= limit * 2 ? `عرض الباقي (${left})` : `عرض ${limit * 2} من الباقي (${left})`}</button>,
+    more: <button type="button" className="btn more" onClick={() => setPresses((n) => n + 1)}>{left <= limit * 2 ? t`عرض الباقي (${left})` : t`عرض ${limit * 2} من الباقي (${left})`}</button>,
   };
 }
 

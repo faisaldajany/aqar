@@ -7,6 +7,7 @@ import { PRICE_TYPES, type PriceType } from "@/lib/price";
 import { MediationBox } from "./MediationBox";
 import { OwnerBox } from "./OwnerBox";
 import { UnitsBox } from "./UnitsBox";
+import { t, tx } from "@/lib/i18n";
 
 const EMPTY: ListingForm = {
   title: "", district: "", propertyType: "", purpose: "SALE", price: 0, areaSqm: null, rooms: null,
@@ -57,7 +58,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
     setError("");
     const p = loc.trim() ? parseLocation(loc) : null;
     if (loc.trim() && !p) {
-      setError("الموقع: الصق رابط قوقل ماب أو إحداثيات مثل 24.85, 46.64");
+      setError(t("الموقع: الصق رابط قوقل ماب أو إحداثيات مثل 24.85, 46.64"));
       return;
     }
     setBusy(true);
@@ -82,26 +83,26 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
         let failed = 0;
         let reason = "";
         for (let i = 0; i < queued.length; i++) {
-          setProgress(`جار رفع الصور ${i + 1}/${queued.length}…`);
+          setProgress(t`جار رفع الصور ${i + 1}/${queued.length}…`);
           const form = new FormData();
           form.append("file", queued[i].blob, `aqar-${i + 1}.jpg`);
           try {
             await api(`/listings/${created.id}/photos`, { method: "POST", body: form });
           } catch (err) {
             failed++;
-            if (!reason) reason = err instanceof ApiError ? err.message : "انقطع الاتصال أثناء الرفع";
+            if (!reason) reason = err instanceof ApiError ? err.message : t("انقطع الاتصال أثناء الرفع");
           }
         }
         setProgress("");
         if (failed > 0) {
-          setError(`حفظ العقار، وتعذر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل`);
+          setError(t`حفظ العقار، وتعذر رفع ${failed} من ${queued.length} صور: ${reason} تقدر ترفعها من زر التعديل`);
           setBusy(false);
           return;
         }
       }
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر الحفظ");
+      setError(err instanceof ApiError ? err.message : t("تعذر الحفظ"));
     } finally {
       setBusy(false);
     }
@@ -115,7 +116,7 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       await api(`/listings/${id}/photos`, { method: "POST", body: form });
       setPhotos(await api(`/listings/${id}/photos`));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر رفع الصورة");
+      setError(err instanceof ApiError ? err.message : t("تعذر رفع الصورة"));
     }
   }
 
@@ -127,46 +128,46 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
   return (
     <>
     <form className="card" onSubmit={submit} autoComplete="off" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <h2>{id ? "تعديل العقار" : "عقار جديد"}</h2>
+      <h2>{id ? t("تعديل العقار") : t("عقار جديد")}</h2>
       <div className="grid3">
-        <label className="f" htmlFor="title">الوصف المختصر<input id="title" type="text" required value={f.title} onChange={(e) => set("title", e.target.value)} /></label>
-        <label className="f" htmlFor="district">الحي<input id="district" type="text" required value={f.district} onChange={(e) => set("district", e.target.value)} /></label>
-        <label className="f" htmlFor="ptype">نوع العقار<input id="ptype" type="text" required value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)} /></label>
-        <label className="f" htmlFor="purpose">الغرض
-          <select id="purpose" value={f.purpose} onChange={(e) => set("purpose", e.target.value as "SALE" | "RENT")}><option value="SALE">بيع</option><option value="RENT">إيجار</option></select></label>
-        {f.purpose === "SALE" && <label className="f" htmlFor="pricetype">نوع السعر
+        <label className="f" htmlFor="title">{t("الوصف المختصر")}<input id="title" type="text" required value={f.title} onChange={(e) => set("title", e.target.value)} /></label>
+        <label className="f" htmlFor="district">{t("الحي")}<input id="district" type="text" required value={f.district} onChange={(e) => set("district", e.target.value)} /></label>
+        <label className="f" htmlFor="ptype">{t("نوع العقار")}<input id="ptype" type="text" required value={f.propertyType} onChange={(e) => set("propertyType", e.target.value)} /></label>
+        <label className="f" htmlFor="purpose">{t("الغرض")}
+          <select id="purpose" value={f.purpose} onChange={(e) => set("purpose", e.target.value as "SALE" | "RENT")}><option value="SALE">{t("بيع")}</option><option value="RENT">{t("إيجار")}</option></select></label>
+        {f.purpose === "SALE" && <label className="f" htmlFor="pricetype">{t("نوع السعر")}
           <select id="pricetype" value={type} onChange={(e) => set("priceType", e.target.value as PriceType)}>
             {PRICE_TYPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>}
-        <label className="f" htmlFor="price">{type === "BID" ? "السوم الحالي (ريال)" : type === "FINAL" ? "الحد (ريال)" : `السعر (ريال${f.purpose === "RENT" ? " سنويا" : ""})`}<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
-        {type === "BID" && <label className="f" htmlFor="limit">حد المالك، لك أنت فقط (ريال)<input id="limit" type="number" min={1} value={f.limitPrice ?? ""} onChange={(e) => set("limitPrice", e.target.value ? Number(e.target.value) : null)} /></label>}
-        <label className="f" htmlFor="area">المساحة (م²)<input id="area" type="number" min={1} value={f.areaSqm ?? ""} onChange={(e) => set("areaSqm", e.target.value ? Number(e.target.value) : null)} /></label>
-        <label className="f" htmlFor="rooms">الغرف<input id="rooms" type="number" min={0} value={f.rooms ?? ""} onChange={(e) => set("rooms", e.target.value ? Number(e.target.value) : null)} /></label>
-        <label className="f" htmlFor="license">رقم ترخيص الإعلان<input id="license" type="text" className="mono" required pattern="7\d{9}" inputMode="numeric" autoComplete="off" value={f.adLicense} disabled={!!id} onChange={(e) => { set("adLicense", e.target.value.replace(/\D/g, "")); setSameLicense(null); }} /></label>
-        <label className="f" htmlFor="expiry">تاريخ انتهاء الترخيص (ميلادي)<input id="expiry" type="date" required value={f.licenseExpiry} onChange={(e) => set("licenseExpiry", e.target.value)} /></label>
-        <label className="f" htmlFor="marketer">المسوق المسؤول
+        <label className="f" htmlFor="price">{type === "BID" ? t("السوم الحالي (ريال)") : type === "FINAL" ? t("الحد (ريال)") : t`السعر (ريال${f.purpose === "RENT" ? t(" سنويا") : ""})`}<input id="price" type="number" min={1} required value={f.price || ""} onChange={(e) => set("price", Number(e.target.value))} /></label>
+        {type === "BID" && <label className="f" htmlFor="limit">{t("حد المالك، لك أنت فقط (ريال)")}<input id="limit" type="number" min={1} value={f.limitPrice ?? ""} onChange={(e) => set("limitPrice", e.target.value ? Number(e.target.value) : null)} /></label>}
+        <label className="f" htmlFor="area">{t("المساحة (م²)")}<input id="area" type="number" min={1} value={f.areaSqm ?? ""} onChange={(e) => set("areaSqm", e.target.value ? Number(e.target.value) : null)} /></label>
+        <label className="f" htmlFor="rooms">{t("الغرف")}<input id="rooms" type="number" min={0} value={f.rooms ?? ""} onChange={(e) => set("rooms", e.target.value ? Number(e.target.value) : null)} /></label>
+        <label className="f" htmlFor="license">{t("رقم ترخيص الإعلان")}<input id="license" type="text" className="mono" required pattern="7\d{9}" inputMode="numeric" autoComplete="off" value={f.adLicense} disabled={!!id} onChange={(e) => { set("adLicense", e.target.value.replace(/\D/g, "")); setSameLicense(null); }} /></label>
+        <label className="f" htmlFor="expiry">{t("تاريخ انتهاء الترخيص (ميلادي)")}<input id="expiry" type="date" required value={f.licenseExpiry} onChange={(e) => set("licenseExpiry", e.target.value)} /></label>
+        <label className="f" htmlFor="marketer">{t("المسوق المسؤول")}
           <select id="marketer" value={f.marketerId ?? ""} onChange={(e) => set("marketerId", e.target.value || null)}>
-            <option value="">حسب الحي</option>
+            <option value="">{t("حسب الحي")}</option>
             {marketers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select></label>
-        <label className="f" htmlFor="vacant">الحالة
-          <select id="vacant" value={f.vacant ? "1" : "0"} onChange={(e) => set("vacant", e.target.value === "1")}><option value="1">شاغر</option><option value="0">مسكون</option></select></label>
+        <label className="f" htmlFor="vacant">{t("الحالة")}
+          <select id="vacant" value={f.vacant ? "1" : "0"} onChange={(e) => set("vacant", e.target.value === "1")}><option value="1">{t("شاغر")}</option><option value="0">{t("مسكون")}</option></select></label>
       </div>
       <div className="grid2">
-        <label className="f" htmlFor="loc">رابط الموقع
+        <label className="f" htmlFor="loc">{t("رابط الموقع")}
           <input id="loc" type="text" dir="ltr" value={loc} onChange={(e) => setLoc(e.target.value)} /></label>
-        <label className="f" htmlFor="video">رابط فيديو أو جولة افتراضية<input id="video" type="url" dir="ltr" value={f.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} /></label>
+        <label className="f" htmlFor="video">{t("رابط فيديو أو جولة افتراضية")}<input id="video" type="url" dir="ltr" value={f.videoUrl ?? ""} onChange={(e) => set("videoUrl", e.target.value)} /></label>
       </div>
-      <label className="f" htmlFor="desc">وصف إضافي<textarea id="desc" rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} /></label>
+      <label className="f" htmlFor="desc">{t("وصف إضافي")}<textarea id="desc" rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} /></label>
       {id && (
         <div>
-          <span className="f">الزيارة الذاتية</span>
+          <span className="f">{t("الزيارة الذاتية")}</span>
           <div className="grid3" style={{ marginTop: 6 }}>
             {(["LOCK", "GUARD", "KEY"] as const).map((m) => (
               <div key={m}>
                 <label className="check"><input type="checkbox" checked={access.methods.includes(m)}
                   onChange={(e) => setAccess({ ...access, methods: e.target.checked ? [...access.methods, m] : access.methods.filter((x) => x !== m) })} />{ACCESS_LABELS[m]}</label>
-                <input type="text" aria-label={`تفاصيل ${ACCESS_LABELS[m]}`}
-                  placeholder={m === "LOCK" ? "مكان القفل" : m === "GUARD" ? "اسم الحارس أو المالك ورقمه" : "مكان استلام المفتاح"}
+                <input type="text" aria-label={t`تفاصيل ${ACCESS_LABELS[m]}`}
+                  placeholder={m === "LOCK" ? t("مكان القفل") : m === "GUARD" ? t("اسم الحارس أو المالك ورقمه") : t("مكان استلام المفتاح")}
                   value={m === "LOCK" ? access.lockNote : m === "GUARD" ? access.guard : access.keyPoint}
                   onChange={(e) => setAccess({ ...access, ...(m === "LOCK" ? { lockNote: e.target.value } : m === "GUARD" ? { guard: e.target.value } : { keyPoint: e.target.value }) })} />
               </div>
@@ -176,52 +177,49 @@ export default function ListingFormView({ id, initial, pendingPhotos, onCreated,
       )}
       {id ? (
         <div>
-          <span className="f">الصور ({photos.length}/{MAX_LISTING_PHOTOS})</span>
+          <span className="f">{t`الصور (${photos.length}/${MAX_LISTING_PHOTOS})`}</span>
           <div className="photos" style={{ marginTop: 6 }}>
             {photos.map((p) => (
               <span key={p.id} style={{ position: "relative" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={/^(blob:|\/_next\/)/.test(p.url) ? p.url : `/api${p.url.replace(/^\/api/, "")}`} alt="" />
-                <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }} onClick={() => removePhoto(p.id)} aria-label="حذف الصورة">×</button>
+                <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }} onClick={() => removePhoto(p.id)} aria-label={t("حذف الصورة")}>×</button>
               </span>
             ))}
           </div>
-          {photos.length < MAX_LISTING_PHOTOS && <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} style={{ marginTop: 8 }} aria-label="رفع صورة" />}
+          {photos.length < MAX_LISTING_PHOTOS && <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} style={{ marginTop: 8 }} aria-label={t("رفع صورة")} />}
         </div>
       ) : queued.length > 0 || f.photoUrls.length > 0 ? (
         <div>
-          <span className="f">صور الإعلان ({queued.length || f.photoUrls.length})</span>
+          <span className="f">{t`صور الإعلان (${queued.length || f.photoUrls.length})`}</span>
           <div className="photos" style={{ marginTop: 6 }}>
             {queued.length > 0 ? queued.map((q, i) => (
               <span key={q.url} style={{ position: "relative" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={q.url} alt={`صورة ${i + 1}`} />
+                <img src={q.url} alt={t`صورة ${i + 1}`} />
                 <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }}
-                  onClick={() => setQueued((x) => x.filter((y) => y !== q))} aria-label="حذف الصورة">×</button>
+                  onClick={() => setQueued((x) => x.filter((y) => y !== q))} aria-label={t("حذف الصورة")}>×</button>
               </span>
             )) : f.photoUrls.map((u, i) => (
               <span key={u} style={{ position: "relative" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={u} alt={`صورة ${i + 1}`} referrerPolicy="no-referrer" />
+                <img src={u} alt={t`صورة ${i + 1}`} referrerPolicy="no-referrer" />
                 <button type="button" className="btn" style={{ position: "absolute", top: 2, left: 2, padding: "0 6px" }}
-                  onClick={() => set("photoUrls", f.photoUrls.filter((x) => x !== u))} aria-label="حذف الصورة">×</button>
+                  onClick={() => set("photoUrls", f.photoUrls.filter((x) => x !== u))} aria-label={t("حذف الصورة")}>×</button>
               </span>
             ))}
           </div>
         </div>
       ) : (
-        <p className="small muted">الصور تنضاف بعد الحفظ</p>
+        <p className="small muted">{t("الصور تنضاف بعد الحفظ")}</p>
       )}
       {error && <p className="err" role="alert">{error}</p>}
       {sameLicense && (
-        <p className="note note-warn" role="alert">
-          رقم الترخيص <bdi className="mono">{sameLicense.license}</bdi> مسجل لعقار عندكم: «{sameLicense.title}». الحفظ يحدث ذاك العقار بدل إضافة عقار جديد.
-          تأكد من الرقم في إعلانك، أو اضغط «حفظ وتحديث العقار» إن كان هو نفسه.
-        </p>
+        <p className="note note-warn" role="alert">{tx("رقم الترخيص {0} مسجل لعقار عندكم: «{1}». الحفظ يحدث ذاك العقار بدل إضافة عقار جديد. تأكد من الرقم في إعلانك، أو اضغط «حفظ وتحديث العقار» إن كان هو نفسه.", <bdi className="mono">{sameLicense.license}</bdi>, sameLicense.title)}</p>
       )}
       <div className="row">
-        <button className="btn primary" disabled={busy}>{busy ? progress || "جار الحفظ…" : sameLicense ? "حفظ وتحديث العقار" : "حفظ"}</button>
-        <button type="button" className="btn" onClick={onDone}>إلغاء</button>
+        <button className="btn primary" disabled={busy}>{busy ? progress || t("جار الحفظ…") : sameLicense ? t("حفظ وتحديث العقار") : t("حفظ")}</button>
+        <button type="button" className="btn" onClick={onDone}>{t("إلغاء")}</button>
       </div>
     </form>
     {id && <><UnitsBox listingId={id} /><OwnerBox listingId={id} /><MediationBox listingId={id} /></>}

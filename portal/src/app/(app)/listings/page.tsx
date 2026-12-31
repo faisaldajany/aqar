@@ -15,6 +15,7 @@ import { Notice } from "@/lib/errors";
 import { BOOKMARK_VERSION, bookmarkletHref, MAX_LISTING_PHOTOS, PENDING_AD_KEY, readFacts, takePendingPhotos, type AdPayload } from "@/lib/adImport";
 import { Status } from "@/components/Status";
 import { Table } from "@/components/Table";
+import { t, tx, inArabic, said } from "@/lib/i18n";
 
 type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: AdPayload; files?: Blob[] }
   | { kind: "new"; initial?: Partial<ListingForm>; photos?: Blob[]; offer?: string; rental?: string } | { kind: "edit"; listing: Listing };
@@ -22,9 +23,9 @@ type Mode = { kind: "list" } | { kind: "import" } | { kind: "aqar"; pending?: Ad
 /** When the ad license ends: said in colour only when it is about to, or has. */
 function LicenseEnds({ on }: { on: string }) {
   const d = daysUntil(on);
-  if (d < 0) return <Status tone="bad">انتهى، والوكيل ما يعرضه</Status>;
-  if (d <= 14) return <Status tone="warn">{d === 0 ? "ينتهي اليوم" : d === 1 ? "ينتهي بكرة" : `باقي ${d} يوم`}</Status>;
-  return <span className="muted">ينتهي {dateAr(on)}</span>;
+  if (d < 0) return <Status tone="bad">{t("انتهى، والوكيل ما يعرضه")}</Status>;
+  if (d <= 14) return <Status tone="warn">{d === 0 ? t("ينتهي اليوم") : d === 1 ? t("ينتهي بكرة") : t`باقي ${d} يوم`}</Status>;
+  return <span className="muted">{t`ينتهي ${dateAr(on)}`}</span>;
 }
 
 type Interest = {
@@ -56,7 +57,7 @@ function Listings() {
     try {
       setListings(await api<Listing[]>("/listings"));
     } catch {
-      setError("تعذر تحميل العقارات");
+      setError(t("تعذر تحميل العقارات"));
     }
     if (!owner) return;
     // Customers each listing fits who have not been told about it yet.
@@ -79,7 +80,7 @@ function Listings() {
       const o = all.find((x) => x.id === offerId && x.status === "OPEN");
       if (!o) return;
       setMode({ kind: "new", offer: o.id, initial: {
-        title: [o.propertyType, o.rooms ? `${o.rooms} غرف` : null].filter(Boolean).join(" "), district: o.district ?? "", propertyType: o.propertyType ?? "",
+        title: [o.propertyType, o.rooms ? inArabic`${o.rooms} غرف` : null].filter(Boolean).join(" "), district: o.district ?? "", propertyType: o.propertyType ?? "",
         purpose: o.purpose ?? "SALE", price: o.price ?? 0, areaSqm: o.areaSqm, rooms: o.rooms, description: o.details,
         priceType: o.priceType ?? "FIXED",
       } });
@@ -93,7 +94,7 @@ function Listings() {
       const n = all[rentalId];
       if (n) setMode({ kind: "new", rental: rentalId, initial: {
         title: n.title, propertyType: n.propertyType ?? "", district: n.district ?? "", purpose: "RENT", price: n.price ?? 0, vacant: false,
-        description: `يفضى بعد ${dateAr(n.endsOn)}`,
+        description: inArabic`يفضى بعد ${dateAr(n.endsOn, "ar")}`,
       } });
     }).catch(() => undefined);
   }, [rentalId, owner]);
@@ -132,11 +133,11 @@ function Listings() {
       : mode.rental ? async (id) => { await api(`/rentals/${mode.rental}/listing`, { method: "POST", json: { listingId: id } }); } : undefined} />;
   if (mode.kind === "edit") return <ListingFormView id={mode.listing.id} initial={mode.listing} onDone={back} />;
 
-  const totalWaiting = Object.values(waiting).reduce((t, n) => t + n, 0);
+  const totalWaiting = Object.values(waiting).reduce((one, n) => one + n, 0);
   const bidsOf = new Map<string, Bid[]>();
   bids.forEach((b) => { const on = bidsOf.get(b.listingId); if (on) on.push(b); else bidsOf.set(b.listingId, [b]); });
   const mostAsked = Math.max(0, ...Object.values(advice).map((a) => a.asked));
-  const seen = Object.values(interest?.listings ?? {}).reduce((t, i) => t + i.viewings, 0);
+  const seen = Object.values(interest?.listings ?? {}).reduce((one, i) => one + i.viewings, 0);
   const quiet = new Set(interest?.attention.noInterestIds ?? []);
   // Bids wait for an answer, so their properties come first: the list starts short.
   const shown = listings.filter((l) =>
@@ -149,59 +150,59 @@ function Listings() {
     <>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1>العقارات</h1>
+          <h1>{t("العقارات")}</h1>
         </div>
         {owner && <div className="row">
-          <button className="btn primary" onClick={() => setMode({ kind: "import" })}>استيراد ملف</button>
-          <button className="btn" onClick={() => setMode({ kind: "aqar" })}>من إعلان على عقار</button>
-          <button className="btn" onClick={() => setMode({ kind: "new" })}>إضافة يدويا</button>
+          <button className="btn primary" onClick={() => setMode({ kind: "import" })}>{t("استيراد ملف")}</button>
+          <button className="btn" onClick={() => setMode({ kind: "aqar" })}>{t("من إعلان على عقار")}</button>
+          <button className="btn" onClick={() => setMode({ kind: "new" })}>{t("إضافة يدويا")}</button>
         </div>}
       </div>
       {error && <p className="err">{error}</p>}
-      {owner && (!reach ? <Upgrade feature="REACH_OUT" fact={totalWaiting > 0 ? `${customersAr(totalWaiting)} ينتظرون عقار مثل اللي عندك` : undefined} />
+      {owner && (!reach ? <Upgrade feature="REACH_OUT" fact={totalWaiting > 0 ? t`${customersAr(totalWaiting)} ينتظرون عقار مثل اللي عندك` : undefined} />
         : <AutoListings />)}
       {owner && reach && !asksOwner && bids.length > 0 ? <Upgrade feature="OWNER_BIDS" />
-        : owner && reach && !advises && mostAsked > 0 ? <Upgrade feature="PRICE_ADVICE" fact={`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />
+        : owner && reach && !advises && mostAsked > 0 ? <Upgrade feature="PRICE_ADVICE" fact={t`${customersAr(mostAsked)} طلبوا مثل عقار واحد عندك`} />
           : owner && reach && !asksWhy && seen > 2 && <Upgrade feature="WHY_NOT" />}
       {reach && totalWaiting > 0 && (
         <div className="banner" role="status">
-          <span><b>{customersAr(totalWaiting)}</b> ينتظرون عقار مثل اللي عندك</span>
+          <span><b>{customersAr(totalWaiting)}</b>{" "}{t("ينتظرون عقار مثل اللي عندك")}</span>
         </div>
       )}
       <div className="tabs" role="tablist">
-        {(owner ? [["all", `الكل (${listings.length})`], ["issues", "تراخيص تنتهي خلال 14 يوما"], ["nocard", "بلا موقع أو صور"],
-           ["quiet", `بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const : [["all", `الكل (${listings.length})`]] as const).map(([k, label]) => (
+        {(owner ? [["all", t`الكل (${listings.length})`], ["issues", t("تراخيص تنتهي خلال 14 يوما")], ["nocard", t("بلا موقع أو صور")],
+           ["quiet", t`بلا اهتمام${quiet.size ? ` (${quiet.size})` : ""}`]] as const : [["all", t`الكل (${listings.length})`]] as const).map(([k, label]) => (
           <button key={k} className="tab" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{label}</button>
         ))}
       </div>
       {listings.length === 0 ? (
-        <div className="card"><p>لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار</p></div>
+        <div className="card"><p>{t("لا توجد عقارات بعد. ابدأ باستيراد ملف Excel الذي تستخدمونه، أو الصق رابط إعلان من عقار")}</p></div>
       ) : (
-        <Table head={["العقار", "السعر (ريال)", "العملاء آخر 30 يوم", "ترخيص الإعلان", "الحالة", ""]}>
+        <Table head={[t("العقار"), t("السعر (ريال)"), t("العملاء آخر 30 يوم"), t("ترخيص الإعلان"), t("الحالة"), ""]}>
               {shown.map((l) => (
                 <tr key={l.id} style={{ opacity: l.status === "ACTIVE" ? 1 : 0.6 }}>
                   <td>
                     <b>{l.title}</b>
-                    <div className="small muted">{`${l.propertyType} ${l.purpose === "SALE" ? "للبيع" : "للإيجار"} في ${l.district}${l.areaSqm ? `، ${fmt(l.areaSqm)} م²` : ""}${l.vacant ? "" : "، مسكون"}`}</div>
+                    <div className="small muted">{t`${t(l.propertyType)} ${l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} في ${l.district}${l.areaSqm ? t`، ${fmt(l.areaSqm)} م²` : ""}${l.vacant ? "" : t("، مسكون")}`}</div>
                     {l.status === "ACTIVE" && <Missing l={l} />}
                   </td>
-                  <td>{l.priceType === "BID" ? <span className="muted">واصل </span> : l.priceType === "FINAL" && <span className="muted">الحد </span>}<b>{fmt(l.price)}</b>{l.purpose === "RENT" && <span className="muted"> بالسنة</span>}
+                  <td>{l.priceType === "BID" ? <span className="muted">{t("واصل")}{" "}</span> : l.priceType === "FINAL" && <span className="muted">{t("الحد")}{" "}</span>}<b>{fmt(l.price)}</b>{l.purpose === "RENT" && <span className="muted">{" "}{t("بالسنة")}</span>}
                     {drops[l.id] && <PriceDrop id={l.id} drop={drops[l.id]} canSend={reach} onSent={load} />}
                     {owner && l.priceType === "BID" && l.status === "ACTIVE" && <Bids l={l} bids={bidsOf.get(l.id) ?? []} onChange={load} />}
                     {advice[l.id]?.median != null && (advice[l.id].below ?? 0) > (advice[l.id].withBudget ?? 0) / 2 && <AdviceLine a={advice[l.id]} price={l.price} />}</td>
                   <td>
                     {interest && l.status === "ACTIVE" && <InterestLine i={interest.listings[l.id]} quiet={quiet.has(l.id)} />}
                     {why[l.id] && <Reasons w={why[l.id]} />}
-                    {l.status === "ACTIVE" && waiting[l.id] > 0 && <Link href={`/listings/${l.id}/matches`}>{waiting[l.id] === 1 ? "عميل واحد ينتظر مثله" : `${customersAr(waiting[l.id])} ينتظرون مثله`}</Link>}
+                    {l.status === "ACTIVE" && waiting[l.id] > 0 && <Link href={`/listings/${l.id}/matches`}>{waiting[l.id] === 1 ? t("عميل واحد ينتظر مثله") : t`${customersAr(waiting[l.id])} ينتظرون مثله`}</Link>}
                   </td>
                   <td><span className="mono">{l.adLicense}</span><div className="small"><LicenseEnds on={l.licenseExpiry} /></div></td>
                   <td>
-                    {!owner ? { ACTIVE: "نشط", HIDDEN: "مخفي", SOLD: "مباع/مؤجر" }[l.status] : <select aria-label={`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
-                      <option value="ACTIVE">نشط</option><option value="HIDDEN">مخفي</option><option value="SOLD">مباع/مؤجر</option>
+                    {!owner ? { ACTIVE: t("نشط"), HIDDEN: t("مخفي"), SOLD: t("مباع/مؤجر") }[l.status] : <select aria-label={t`حالة ${l.title}`} value={l.status} onChange={(e) => setStatus(l, e.target.value as Listing["status"])} style={{ width: "auto" }}>
+                      <option value="ACTIVE">{t("نشط")}</option><option value="HIDDEN">{t("مخفي")}</option><option value="SOLD">{t("مباع/مؤجر")}</option>
                     </select>}
                   </td>
-                  <td><div className="rowbtns">{owner && <button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>تعديل</button>}
-                    {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <Link className="btn" href={`/listings/${l.id}/share`}>انشر</Link>}</div></td>
+                  <td><div className="rowbtns">{owner && <button className="btn" onClick={() => setMode({ kind: "edit", listing: l })}>{t("تعديل")}</button>}
+                    {l.status === "ACTIVE" && daysUntil(l.licenseExpiry) >= 0 && <Link className="btn" href={`/listings/${l.id}/share`}>{t("انشر")}</Link>}</div></td>
                 </tr>
               ))}
             </Table>
@@ -212,8 +213,8 @@ function Listings() {
 
 /** Why those who saw it did not go ahead: the reason most of them gave. */
 function Reasons({ w }: { w: WhyNot }) {
-  const [n, what] = ([[w.price, "السعر"], [w.place, "الموقع"], [w.home, "العقار نفسه"]] as [number, string][]).reduce((a, b) => (b[0] > a[0] ? b : a));
-  return <div className="small">{w.answers < 3 ? `ما ناسب ${customersAr(w.answers)}: ${what}` : <Status tone="warn">{`${n} من ${w.answers} عاينوه وما ناسبهم ${what}`}</Status>}</div>;
+  const [n, what] = ([[w.price, t("السعر")], [w.place, t("الموقع")], [w.home, t("العقار نفسه")]] as [number, string][]).reduce((a, b) => (b[0] > a[0] ? b : a));
+  return <div className="small">{w.answers < 3 ? t`ما ناسب ${customersAr(w.answers)}: ${what}` : <Status tone="warn">{t`${n} من ${w.answers} عاينوه وما ناسبهم ${what}`}</Status>}</div>;
 }
 
 /** Shown when the price is over what most customers who asked for one like it can pay. */
@@ -221,8 +222,8 @@ function AdviceLine({ a, price }: { a: PriceAdvice; price: number }) {
   const below = a.below ?? 0, all = a.withBudget ?? 0;
   return (
     <div className="small muted advice">
-      {`${below} من ${all} ميزانيتهم أقل من سعرك`}
-      {a.median != null && a.median < price && <><br />{`النص يقدر على ${fmt(a.median)}`}</>}
+      {t`${below} من ${all} ميزانيتهم أقل من سعرك`}
+      {a.median != null && a.median < price && <><br />{t`النص يقدر على ${fmt(a.median)}`}</>}
     </div>
   );
 }
@@ -236,10 +237,10 @@ function PriceDrop({ id, drop, canSend, onSent }: { id: string; drop: { was: num
     setBusy(true);
     try {
       const x = await api<{ sent: number; failed: number; error: string | null }>(`/listings/${id}/price-drop/send`, { method: "POST" });
-      setNote(x.sent ? `وصل ${customersAr(x.sent)}${x.failed ? `، وما وصل ${x.failed}` : ""}` : x.error ?? "ما وصل أحد");
+      setNote(x.sent ? t`وصل ${customersAr(x.sent)}${x.failed ? t`، وما وصل ${x.failed}` : ""}` : said(x.error ?? "") || t("ما وصل أحد"));
       await onSent();
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : "تعذر الإرسال");
+      setNote(e instanceof ApiError ? e.message : t("تعذر الإرسال"));
     } finally {
       setBusy(false);
     }
@@ -247,9 +248,9 @@ function PriceDrop({ id, drop, canSend, onSent }: { id: string; drop: { was: num
 
   return (
     <div className="small pricedrop">
-      <span className="muted">كان <s>{fmt(drop.was)}</s></span>
-      {drop.waiting > 0 && !canSend && <span>{`${customersAr(drop.waiting)} شافوه بالسعر القديم`}</span>}
-      {canSend && drop.waiting > 0 && <button type="button" className="linkbtn" disabled={busy} onClick={() => void send()}>{busy ? "جار الإرسال…" : `بلغ ${customersAr(drop.waiting)} بالسعر الجديد`}</button>}
+      <span className="muted">{t("كان")}{" "}<s>{fmt(drop.was)}</s></span>
+      {drop.waiting > 0 && !canSend && <span>{t`${customersAr(drop.waiting)} شافوه بالسعر القديم`}</span>}
+      {canSend && drop.waiting > 0 && <button type="button" className="linkbtn" disabled={busy} onClick={() => void send()}>{busy ? t("جار الإرسال…") : t`بلغ ${customersAr(drop.waiting)} بالسعر الجديد`}</button>}
       {note && <span role="status">{note}</span>}
     </div>
   );
@@ -269,22 +270,22 @@ function AutoListings() {
     try {
       setS(await api<FollowUpState>(path, { method: "PUT", json: { on } }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+      setError(e instanceof ApiError ? e.message : t("تعذر الحفظ"));
     } finally {
       setBusy(false);
     }
   }
 
-  const waiting = [s.autoListings && s.listingTemplateStatus !== "APPROVED" && "«عقار جديد»", s.autoPriceDrops && s.priceTemplateStatus !== "APPROVED" && "«نزول السعر»"].filter(Boolean);
+  const waiting = [s.autoListings && s.listingTemplateStatus !== "APPROVED" && t("«عقار جديد»"), s.autoPriceDrops && s.priceTemplateStatus !== "APPROVED" && t("«نزول السعر»")].filter(Boolean);
   return (
     <section className="card" aria-labelledby="auto-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <h2 id="auto-h">رسائل يرسلها حداء بنفسه</h2>
-      <label className="check"><input type="checkbox" role="switch" checked={s.autoListings} disabled={busy} onChange={(e) => void change("/customers/auto-listings", e.target.checked)} />العقار الجديد، للعملاء اللي يناسب طلبهم</label>
-      <label className="check"><input type="checkbox" role="switch" checked={s.autoPriceDrops} disabled={busy} onChange={(e) => void change("/customers/auto-price-drops", e.target.checked)} />نزول السعر، للعملاء اللي شافوا العقار قبل</label>
+      <h2 id="auto-h">{t("رسائل يرسلها حداء بنفسه")}</h2>
+      <label className="check"><input type="checkbox" role="switch" checked={s.autoListings} disabled={busy} onChange={(e) => void change("/customers/auto-listings", e.target.checked)} />{t("العقار الجديد، للعملاء اللي يناسب طلبهم")}</label>
+      <label className="check"><input type="checkbox" role="switch" checked={s.autoPriceDrops} disabled={busy} onChange={(e) => void change("/customers/auto-price-drops", e.target.checked)} />{t("نزول السعر، للعملاء اللي شافوا العقار قبل")}</label>
       <p className="small muted" style={{ margin: 0 }}>
-        {`رسومها على واتساب مكتبك${s.listingsSentLast30Days > 0 ? `، وانرسل منها ${s.listingsSentLast30Days} خلال 30 يوم` : ""}`}
+        {t`رسومها على واتساب مكتبك${s.listingsSentLast30Days > 0 ? t`، وانرسل منها ${s.listingsSentLast30Days} خلال 30 يوم` : ""}`}
       </p>
-      {waiting.length > 0 && <p className="small" role="status">توصل الآن لمن راسلكم خلال 24 ساعة فقط. والباقون بعد أن تعتمد Meta قالب {waiting.join(" و")} على رقمكم</p>}
+      {waiting.length > 0 && <p className="small" role="status">{t`توصل الآن لمن راسلكم خلال 24 ساعة فقط. والباقون بعد أن تعتمد Meta قالب ${waiting.join(t(" و"))} على رقمكم`}</p>}
       {error && <p className="err" role="alert">{error}</p>}
     </section>
   );
@@ -293,17 +294,17 @@ function AutoListings() {
 /** "عرضه الوكيل على 12 · صوره لـ5 · معاينتان" over the last 30 days. */
 /** What the agent needs to show it well, named only when it is not there. */
 function Missing({ l }: { l: Listing }) {
-  const missing = [l.latitude == null && "الموقع", l.uploadedPhotos + l.photoUrls.length === 0 && "الصور"].filter(Boolean);
-  return missing.length > 0 && <div className="small"><Status tone="warn">{`ينقصه ${missing.join(" و")}`}</Status></div>;
+  const missing = [l.latitude == null && t("الموقع"), l.uploadedPhotos + l.photoUrls.length === 0 && t("الصور")].filter(Boolean);
+  return missing.length > 0 && <div className="small"><Status tone="warn">{t`ينقصه ${missing.join(t(" و"))}`}</Status></div>;
 }
 
 function InterestLine({ i, quiet }: { i?: { shown: number; cards: number; viewings: number }; quiet: boolean }) {
-  if (quiet) return <div className="small"><Status tone="warn">ما انعرض على أحد من أسبوعين</Status></div>;
-  if (!i || (i.shown === 0 && i.viewings === 0)) return <div className="small muted">ما انعرض بعد</div>;
-  const parts = [`شافه ${i.shown}`];
-  if (i.cards) parts.push(`وصلت صوره ${i.cards}`);
-  if (i.viewings) parts.push(`عاينه ${i.viewings}`);
-  return <div className="small muted">{parts.join("، ")}</div>;
+  if (quiet) return <div className="small"><Status tone="warn">{t("ما انعرض على أحد من أسبوعين")}</Status></div>;
+  if (!i || (i.shown === 0 && i.viewings === 0)) return <div className="small muted">{t("ما انعرض بعد")}</div>;
+  const parts = [t`شافه ${i.shown}`];
+  if (i.cards) parts.push(t`وصلت صوره ${i.cards}`);
+  if (i.viewings) parts.push(t`عاينه ${i.viewings}`);
+  return <div className="small muted">{parts.join(t("، "))}</div>;
 }
 
 function AqarLink({ pending, files = [], onDraft, onCancel }: {
@@ -336,7 +337,7 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
     } catch (err) {
       // Aqar refuses automated reads: take the office straight to pasting, with the reason.
       if (err instanceof ApiError && err.code === "page_blocked") {
-        setBlocked(new Notice("blocked", `${err.message} أو استخدم زر «أرسل إلى حداء» على الكمبيوتر`));
+        setBlocked(new Notice("blocked", t`${err.message} أو استخدم زر «أرسل إلى حداء» على الكمبيوتر`));
         setTab("text");
         return;
       }
@@ -346,54 +347,54 @@ function AqarLink({ pending, files = [], onDraft, onCancel }: {
 
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <h2>إضافة عقار من إعلانكم على عقار</h2>
-      <div className="tabs" role="tablist" aria-label="طريقة الإضافة">
-        <button type="button" role="tab" className="tab" aria-selected={tab === "text"} onClick={() => { setTab("text"); setDraft(null); }}>الصق نص الإعلان</button>
-        <button type="button" role="tab" className="tab" aria-selected={tab === "button"} onClick={() => { setTab("button"); setDraft(null); setSent(null); setSentError(null); }}>زر «أرسل إلى حداء»</button>
-        <button type="button" role="tab" className="tab" aria-selected={tab === "link"} onClick={() => { setTab("link"); setDraft(null); setBlocked(null); }}>من رابط الإعلان</button>
+      <h2>{t("إضافة عقار من إعلانكم على عقار")}</h2>
+      <div className="tabs" role="tablist" aria-label={t("طريقة الإضافة")}>
+        <button type="button" role="tab" className="tab" aria-selected={tab === "text"} onClick={() => { setTab("text"); setDraft(null); }}>{t("الصق نص الإعلان")}</button>
+        <button type="button" role="tab" className="tab" aria-selected={tab === "button"} onClick={() => { setTab("button"); setDraft(null); setSent(null); setSentError(null); }}>{t("زر «أرسل إلى حداء»")}</button>
+        <button type="button" role="tab" className="tab" aria-selected={tab === "link"} onClick={() => { setTab("link"); setDraft(null); setBlocked(null); }}>{t("من رابط الإعلان")}</button>
       </div>
 
       {tab === "button" ? (
-        sent === "reading" ? <p className="muted" role="status">نقرأ الإعلان الذي أرسلته من عقار…</p>
+        sent === "reading" ? <p className="muted" role="status">{t("نقرأ الإعلان الذي أرسلته من عقار…")}</p>
           : sentError != null ? <ErrorNote error={sentError} />
           : draft && sent === "done" ? null
           : <BookmarkButton />
       ) : tab === "text" ? (
         <Form key="text" className="stack-form" onSubmit={fromText} fieldFor={{ ad_text_short: "text" }}>
           {blocked && <ErrorNote error={blocked} />}
-          <Field name="text" label="نص الإعلان">
-            <textarea rows={8} minLength={40} maxLength={30000} required data-required="الصق نص الإعلان هنا" />
+          <Field name="text" label={t("نص الإعلان")}>
+            <textarea rows={8} minLength={40} maxLength={30000} required data-required={t("الصق نص الإعلان هنا")} />
           </Field>
-          <Submit busyLabel="جار القراءة…">استخرج بيانات العقار</Submit>
+          <Submit busyLabel={t("جار القراءة…")}>{t("استخرج بيانات العقار")}</Submit>
         </Form>
       ) : (
         <Form key="link" className="stack-form" onSubmit={fromLink} fieldFor={{ not_aqar: "url", page_not_found: "url" }}>
-          <Field name="url" label="رابط الإعلان">
-            <input type="url" dir="ltr" required data-required="الصق رابط إعلانك على عقار" />
+          <Field name="url" label={t("رابط الإعلان")}>
+            <input type="url" dir="ltr" required data-required={t("الصق رابط إعلانك على عقار")} />
           </Field>
-          <Submit busyLabel="جار القراءة…">اقرأ الإعلان</Submit>
+          <Submit busyLabel={t("جار القراءة…")}>{t("اقرأ الإعلان")}</Submit>
         </Form>
       )}
 
       {draft && (
         <div className="card" style={{ background: "var(--bg)" }}>
-          <b>{draft.listing.title || "إعلان"}</b>
-          <p className="small">{draft.listing.district || "—"} · {draft.listing.propertyType || "—"} · {draft.listing.price ? priceText(draft.listing) : "السعر —"} · ترخيص <span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? ` · ${files.length} صور` : draft.listing.photoUrls?.length ? ` · ${draft.listing.photoUrls.length} صور` : ""}</p>
-          {draft.missing.length > 0 && <p className="small err">لم نجد: {draft.missing.join("، ")}. أكملها في الخطوة التالية</p>}
+          <b>{draft.listing.title || t("إعلان")}</b>
+          <p className="small">{draft.listing.district || "—"} · {t(draft.listing.propertyType || "—")} · {draft.listing.price ? priceText(draft.listing) : t("السعر —")}{" "}{t("· ترخيص")}{" "}<span className="mono">{draft.listing.adLicense || "—"}</span>{files.length ? t` · ${files.length} صور` : draft.listing.photoUrls?.length ? t` · ${draft.listing.photoUrls.length} صور` : ""}</p>
+          {draft.missing.length > 0 && <p className="small err">{t`لم نجد: ${draft.missing.map(said).join(t("، "))}. أكملها في الخطوة التالية`}</p>}
           {pending && pending.version < BOOKMARK_VERSION && (
-            <ErrorNote error={new Notice("blocked", "زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء»")} />
+            <ErrorNote error={new Notice("blocked", t("زر «أرسل إلى حداء» في متصفحك نسخة قديمة لا تقرأ رقم الترخيص والموقع وكل الصور. احذفه من شريط الإشارات وأضفه من جديد من تبويب «زر أرسل إلى حداء»"))} />
           )}
-          {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{w}</p>)}
-          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK", photoUrls: files.length ? [] : draft.listing.photoUrls }, files)}>{files.length || draft.listing.photoUrls?.length ? "راجع واحفظ" : "راجع وأضف الصور واحفظ"}</button>
+          {draft.warnings.map((w) => <p key={w} className="small" style={{ color: "var(--warn)" }}>{said(w)}</p>)}
+          <button className="btn primary" onClick={() => onDraft({ ...draft.listing, source: draft.listing.source ?? "AQAR_LINK", photoUrls: files.length ? [] : draft.listing.photoUrls }, files)}>{files.length || draft.listing.photoUrls?.length ? t("راجع واحفظ") : t("راجع وأضف الصور واحفظ")}</button>
         </div>
       )}
 
-      <div className="card" style={{ background: "var(--bg)" }}>
-        <b>مزامنة تلقائية لكل إعلاناتكم في عقار</b>
-        {feed ? <Status tone="ok">طلبك مسجل</Status> :
-          <button className="btn" onClick={async () => { await api("/imports/aqar-feed", { method: "POST", json: {} }); setFeed(true); }}>اطلب الربط</button>}
+      <div className="card row" style={{ background: "var(--bg)" }}>
+        <b>{t("مزامنة تلقائية لكل إعلاناتكم في عقار")}</b>
+        {feed ? <Status tone="ok">{t("طلبك مسجل")}</Status> :
+          <button className="btn" onClick={async () => { await api("/imports/aqar-feed", { method: "POST", json: {} }); setFeed(true); }}>{t("اطلب الربط")}</button>}
       </div>
-      <div><button className="btn" onClick={onCancel}>رجوع</button></div>
+      <div><button className="btn" onClick={onCancel}>{t("رجوع")}</button></div>
     </div>
   );
 }
@@ -411,14 +412,14 @@ function BookmarkButton() {
   return (
     <div className="stack-form">
       <ol className="steps">
-        <li>أظهر شريط الإشارات المرجعية في المتصفح: <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>، أو <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi> على ماك</li>
+        <li>{tx("أظهر شريط الإشارات المرجعية في المتصفح: {0}، أو {1} على ماك", <bdi dir="ltr"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>, <bdi dir="ltr"><kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd></bdi>)}</li>
         <li>
-          اسحب هذا الزر إلى الشريط:{" "}
-          <a ref={ref} className="btn primary bookmarklet" draggable onClick={(e) => { e.preventDefault(); setHint(true); }}>أرسل إلى حداء</a>
+          {t("اسحب هذا الزر إلى الشريط:")}{" "}
+          <a ref={ref} className="btn primary bookmarklet" draggable onClick={(e) => { e.preventDefault(); setHint(true); }}>{t("أرسل إلى حداء")}</a>
         </li>
-        <li>افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط</li>
+        <li>{t("افتح إعلانك على عقار، ثم اضغط «أرسل إلى حداء» في الشريط")}</li>
       </ol>
-      {hint && <ErrorNote error={new Notice("blocked", "اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار")} />}
+      {hint && <ErrorNote error={new Notice("blocked", t("اسحب الزر إلى شريط الإشارات ولا تضغطه هنا. يعمل حين تضغطه وأنت في صفحة إعلانك على عقار"))} />}
     </div>
   );
 }

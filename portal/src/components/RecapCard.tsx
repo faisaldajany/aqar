@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { api, type Recap } from "@/lib/api";
 import { Few } from "./Few";
+import { t } from "@/lib/i18n";
 
 const ROWS: [keyof Recap, string][] = [
-  ["answered", "عميل رد عليه"], ["afterHours", "منهم بين 10 الليل و8 الصباح"], ["viewings", "معاينة حجزها"], ["voiceNotes", "رسالة صوتية رد عليها"],
-  ["reachedOut", "رسالة لعملاء سابقين"], ["cameBack", "منهم رجعوا لك"], ["missedCalls", "مكالمة فائتة رد عليها"], ["offers", "مالك عرض عقاره"],
+  ["answered", t("عميل رد عليه")], ["afterHours", t("منهم بين 10 الليل و8 الصباح")], ["viewings", t("معاينة حجزها")], ["voiceNotes", t("رسالة صوتية رد عليها")],
+  ["reachedOut", t("رسالة لعملاء سابقين")], ["cameBack", t("منهم رجعوا لك")], ["missedCalls", t("مكالمة فائتة رد عليها")], ["offers", t("مالك عرض عقاره")],
 ];
 
 /** What Hidaa did in the last days. Only what happened; nothing at all when nothing did. */

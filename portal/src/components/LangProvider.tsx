@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext } from "react";
-import { dirOf, localeOf, pageLang, rememberLang, type Lang } from "@/lib/i18n";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { dirOf, localeOf, pageLang, rememberLang, translate, txIn, type Lang } from "@/lib/i18n";
 
 const LangContext = createContext<Lang>("ar");
 
@@ -16,14 +16,10 @@ export function LangProvider({ chosen, children }: { chosen: Lang; children: Rea
   );
 }
 
-/**
- * The page's language. {@code t(ar, en)} picks the text for it, keeping both versions next to each other in the code;
- * it works for strings and for JSX.
- */
+/** The page's language, its direction, and {@code t} and {@code tx} for it; see lib/i18n.ts. */
 export function useLang() {
   const lang = useContext(LangContext);
-  const t = useCallback(<T,>(ar: T, en: T): T => (lang === "en" ? en : ar), [lang]);
-  return { lang, en: lang === "en", t, dir: dirOf(lang), locale: localeOf(lang) };
+  return useMemo(() => ({ lang, t: translate(lang), tx: (key: string, ...values: ReactNode[]) => txIn(lang, key, ...values), dir: dirOf(lang), locale: localeOf(lang) }), [lang]);
 }
 
 /** Switches the language and reloads, so the whole page (and its direction) changes. */

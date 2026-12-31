@@ -9,6 +9,7 @@ import { api, ApiError, customersAr, fmt, TEMP_LABELS } from "@/lib/api";
 import { priceText, type PriceType } from "@/lib/price";
 import { Status } from "@/components/Status";
 import { OpenHouseBox } from "./OpenHouseBox";
+import { t, said } from "@/lib/i18n";
 
 type Match = {
   conversationId: string; name: string | null; phone: string | null; need: string; budgetMax: number | null;
@@ -37,7 +38,7 @@ export default function ListingMatches() {
     api<Data>(`/listings/${id}/matches`).then((d) => {
       setData(d);
       setPicked(new Set(d.matches.filter((m) => m.suggested).map((m) => m.conversationId)));
-    }).catch((e) => setError(e instanceof ApiError ? e.message : "تعذر التحميل"));
+    }).catch((e) => setError(e instanceof ApiError ? e.message : t("تعذر التحميل")));
   }, [id]);
 
   function toggle(cid: string) {
@@ -55,7 +56,7 @@ export default function ListingMatches() {
       setData((d) => d && { ...d, matches: d.matches.map((m) => (m.conversationId === cid ? { ...m, mayWrite: true } : m)) });
       setPicked((was) => new Set(was).add(cid));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الحفظ");
+      setError(e instanceof ApiError ? e.message : t("تعذر الحفظ"));
     }
   }
 
@@ -71,69 +72,69 @@ export default function ListingMatches() {
       setData((d) => d && { ...d, matches: r.matches });
       setPicked(new Set(r.results.filter((x) => !x.sent && !x.error?.includes("من قبل")).map((x) => x.conversationId)));
       const failed = r.results.length - r.sent;
-      setSummary(`أرسل إلى ${customersAr(r.sent)}${failed ? `، وتعذر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم`);
+      setSummary(t`أرسل إلى ${customersAr(r.sent)}${failed ? t`، وتعذر ${failed} (السبب بجانب كل عميل)` : ""}. الردود تصل إلى المحادثات، ويكمل الوكيل معهم`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "تعذر الإرسال");
+      setError(e instanceof ApiError ? e.message : t("تعذر الإرسال"));
     } finally {
       setBusy(false);
     }
   }
 
-  if (!data) return <p className="muted">{error || "جار التحميل…"}</p>;
+  if (!data) return <p className="muted">{error || t("جار التحميل…")}</p>;
   const l = data.listing;
   const outside = data.matches.filter((m) => picked.has(m.conversationId) && !m.windowOpen).length;
 
   return (
     <>
-      <p className="small"><Link href="/listings">العقارات</Link> ←</p>
-      <h1>عملاء ينتظرون عقارا مثل هذا</h1>
+      <p className="small"><Link href="/listings">{t("العقارات")}</Link> ←</p>
+      <h1>{t("عملاء ينتظرون عقارا مثل هذا")}</h1>
       <div className="card">
         <b>{l.title}</b>
-        <div className="small muted">{l.propertyType} {l.purpose === "SALE" ? "للبيع" : "للإيجار"} · {l.district} · {priceText(l)}</div>
+        <div className="small muted">{t(l.propertyType)} {l.purpose === "SALE" ? t("للبيع") : t("للإيجار")} · {l.district} · {priceText(l)}</div>
       </div>
 
       <OpenHouseBox listingId={id} />
       {data.matches.length === 0 ? (
         <section className="card emptystate">
-          <h2>لا عملاء مطابقون الآن</h2>
+          <h2>{t("لا عملاء مطابقون الآن")}</h2>
         </section>
       ) : (
         <>
           <ul className="matchlist">
             {data.matches.map((m) => {
               const r = results[m.conversationId];
-              const [t, tc] = TEMP_LABELS[m.temperature];
+              const [one, tc] = TEMP_LABELS[m.temperature];
               return (
                 <li key={m.conversationId} className={m.alreadySent ? "sent" : ""}>
                   <label className="check">
                     <input type="checkbox" checked={picked.has(m.conversationId)} disabled={m.alreadySent || busy || m.mayWrite === false}
-                           onChange={() => toggle(m.conversationId)} aria-label={`اختر ${m.name ?? "العميل"}`} />
+                           onChange={() => toggle(m.conversationId)} aria-label={t`اختر ${m.name ?? t("العميل")}`} />
                     <span className="who">
-                      <Link href={`/inbox?c=${m.conversationId}`}><b>{m.name ?? "عميل بلا اسم"}</b></Link>
+                      <Link href={`/inbox?c=${m.conversationId}`}><b>{m.name ?? t("عميل بلا اسم")}</b></Link>
                       {m.phone && <bdi className="mono small muted">{m.phone}</bdi>}
                     </span>
                   </label>
                   <div className="small">
-                    <Status tone={tc}>{t}</Status> {m.why.join(" · ")}
+                    <Status tone={tc}>{one}</Status> {m.why.join(" · ")}
                   </div>
                   <div className="small muted">
-                    {m.alreadySent ? "وصله هذا العقار" : m.mayWrite === false ? <>من ملفك، وما أكدت موافقته على رسائلك <button type="button" className="linkbtn" onClick={() => void agree(m.conversationId)}>وافق</button></> : m.windowOpen ? "يرسل كرسالة عادية (راسلنا خلال 24 ساعة)" : "يرسل بقالب «عقار جديد»"}
-                    {!m.alreadySent && m.lastAlertAt && " · وصله عقار آخر قبل أيام"}
+                    {m.alreadySent ? t("وصله هذا العقار") : m.mayWrite === false ? <>{t("من ملفك، وما أكدت موافقته على رسائلك")}{" "}<button type="button" className="linkbtn" onClick={() => void agree(m.conversationId)}>{t("وافق")}</button></> : m.windowOpen ? t("يرسل كرسالة عادية (راسلنا خلال 24 ساعة)") : t("يرسل بقالب «عقار جديد»")}
+                    {!m.alreadySent && m.lastAlertAt && t(" · وصله عقار آخر قبل أيام")}
                   </div>
-                  {r && <div className={r.sent ? "small ok" : "small err"} role="status">{r.sent ? "أرسل ✓" : r.error}</div>}
+                  {r && <div className={r.sent ? "small ok" : "small err"} role="status">{r.sent ? t("أرسل ✓") : said(r.error ?? "")}</div>}
                 </li>
               );
             })}
           </ul>
-          {!reach ? <Upgrade feature="REACH_OUT" fact={`${customersAr(data.matches.length)} طلبوا مثل هذا العقار`} /> : <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {!reach ? <Upgrade feature="REACH_OUT" fact={t`${customersAr(data.matches.length)} طلبوا مثل هذا العقار`} /> : <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="row">
               <button className="btn primary" disabled={busy || picked.size === 0} onClick={() => void send()}>
-                {busy ? "جار الإرسال…" : `أرسل إلى ${customersAr(picked.size)}`}
+                {busy ? t("جار الإرسال…") : t`أرسل إلى ${customersAr(picked.size)}`}
               </button>
               {summary && <span className="small" role="status">{summary}</span>}
             </div>
             <p className="small muted">
-              {outside > 0 ? `${outside} منهم رسالة تسويقية، رسومها على واتساب مكتبك` : ""}
+              {outside > 0 ? t`${outside} منهم رسالة تسويقية، رسومها على واتساب مكتبك` : ""}
             </p>
             {error && <p className="err" role="alert">{error}</p>}
           </div>}

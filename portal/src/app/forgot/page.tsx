@@ -6,38 +6,38 @@ import { AuthPage } from "@/components/AuthPage";
 import { useLang } from "@/components/LangProvider";
 import { Field, Form, Submit } from "@/components/Form";
 import { api } from "@/lib/api";
+import { said } from "@/lib/i18n";
 
 export default function ForgotPage() {
-  const { t, en } = useLang();
+  const { t, tx } = useLang();
   const [sent, setSent] = useState("");
 
   async function send(f: FormData) {
     const email = String(f.get("email") ?? "").trim();
     const r = await api<{ message: string }>("/auth/forgot", { method: "POST", json: { email } });
-    setSent(en ? "If this email belongs to an account, we've sent it a link to set a new password" : r.message);
+    setSent(said(r.message));
   }
 
   return (
     <AuthPage>
       {sent ? (
         <div className="authform">
-          <h1>{t("تحقق من بريدك", "Check your email")}</h1>
+          <h1>{t("تحقق من بريدك")}</h1>
           <p>{sent}</p>
           <p className="small muted">
-            {t(<>لم يصلك شيء؟ تحقق من الرسائل غير المرغوبة، أو <Link href="/contact">تواصل معنا</Link>.</>,
-               <>Nothing arrived? Check your spam folder, or <Link href="/contact">contact us</Link>.</>)}
+            {tx("لم يصلك شيء؟ تحقق من الرسائل غير المرغوبة، أو {0}", <Link href="/contact">{t("تواصل معنا")}</Link>)}
           </p>
-          <Link className="btn" href="/login">{t("رجوع لتسجيل الدخول", "Back to sign in")}</Link>
+          <Link className="btn" href="/login">{t("رجوع لتسجيل الدخول")}</Link>
         </div>
       ) : (
         <Form className="authform" onSubmit={send}>
-          <h1>{t("نسيت كلمة المرور", "Forgot your password")}</h1>
-          <Field name="email" label={t("البريد الإلكتروني", "Email")}>
+          <h1>{t("نسيت كلمة المرور")}</h1>
+          <Field name="email" label={t("البريد الإلكتروني")}>
             <input type="email" autoComplete="email" maxLength={200} required
-              data-required={t("اكتب بريدك المسجل", "Enter your registered email")} />
+              data-required={t("اكتب بريدك المسجل")} />
           </Field>
-          <Submit busyLabel={t("جار الإرسال…", "Sending…")}>{t("أرسل الرابط", "Send the link")}</Submit>
-          <p className="small muted"><Link href="/login">{t("رجوع لتسجيل الدخول", "Back to sign in")}</Link></p>
+          <Submit busyLabel={t("جار الإرسال…")}>{t("أرسل الرابط")}</Submit>
+          <p className="small muted"><Link href="/login">{t("رجوع لتسجيل الدخول")}</Link></p>
         </Form>
       )}
     </AuthPage>

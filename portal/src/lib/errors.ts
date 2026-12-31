@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { type Translate } from "@/lib/i18n";
 
 /**
  * What kind of problem a failed action is, which decides its color and what the person can do:
@@ -29,10 +30,9 @@ export function kindOf(e: unknown): ErrorKind {
   return "blocked";
 }
 
-export function errorText(e: unknown, t: <V>(ar: V, en: V) => V): string {
+export function errorText(e: unknown, t: Translate): string {
   if (e instanceof ApiError || e instanceof Notice) return e.message;
-  return t("حدث خطأ في الصفحة. أعد تحميلها وحاول مرة أخرى، وإن تكرر فأبلغنا",
-    "Something went wrong on this page. Reload it and try again; if it happens again, report it.");
+  return t("حدث خطأ في الصفحة. أعد تحميلها وحاول مرة أخرى، وإن تكرر فأبلغنا");
 }
 
 /**

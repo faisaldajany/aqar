@@ -2,12 +2,13 @@ import type { Listing, WantedItem } from "@/lib/api";
 import { priceText } from "@/lib/price";
 import { qrImage } from "@/lib/qr";
 import { COLOURS } from "@/theme";
+import { inArabic, t } from "@/lib/i18n";
 
 export type PostFormat = { id: string; name: string; w: number; h: number };
 export const FORMATS: PostFormat[] = [
-  { id: "story", name: "سناب", w: 1080, h: 1920 },
-  { id: "square", name: "انستقرام", w: 1080, h: 1080 },
-  { id: "x", name: "إكس", w: 1600, h: 900 },
+  { id: "story", name: t("سناب"), w: 1080, h: 1920 },
+  { id: "square", name: t("انستقرام"), w: 1080, h: 1080 },
+  { id: "x", name: t("إكس"), w: 1600, h: 900 },
 ];
 
 function load(src: string): Promise<HTMLImageElement> {
@@ -108,7 +109,7 @@ export async function drawPost(canvas: HTMLCanvasElement, f: PostFormat, d: { l:
   text([l.areaSqm ? `${n(l.areaSqm)} م²` : null, l.rooms ? `${l.rooms} غرف` : null].filter(Boolean).join("، "), y, 36, "rgba(255,255,255,.75)");
   y += 96 * u;
   const bottom = band.y + band.h - pad, beside = max - q - 30 * u;
-  text(priceText(l), y, 68, "#fff", true, y > bottom - q ? beside : max);
+  text(priceText(l, inArabic), y, 68, "#fff", true, y > bottom - q ? beside : max);
 
   c.drawImage(qr, band.x + pad, bottom - q, q, q);
   text(d.office, bottom - 76 * u, 34, "#fff", true, beside);

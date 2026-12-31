@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { address } from "@/lib/seo";
 import { cache } from "react";
 import { LogoMark } from "@/components/Logo";
 import { Viewed } from "@/components/Viewed";
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params, o = await office(slug.toLowerCase());
   if (!o) return { title: "الصفحة غير موجودة", robots: { index: false } };
   const description = `عقارات ${o.office} المعروضة للبيع والإيجار، رخصة فال ${o.falLicense}`, images = o.listings.map((l) => l.photo).filter((p) => p !== null).slice(0, 1);
-  return { title: o.office, description, robots: { index: slug !== "demo" }, openGraph: { title: o.office, description, locale: "ar_SA", type: "website", images } };
+  return { title: o.office, description, alternates: address(`/m/${slug.toLowerCase()}`, "ar", false), robots: { index: slug !== "demo" }, openGraph: { title: o.office, description, locale: "ar_SA", type: "website", images } };
 }
 
 /** Everything one office has on the market. The office is the brand here; Hidaa is a line at the end. */

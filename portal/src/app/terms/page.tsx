@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { address } from "@/lib/seo";
 import Link from "next/link";
 import { COMPANY } from "@/components/CompanyLine";
 import { LegalPage } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "الشروط والأحكام — حداء", alternates: { languages: { en: "/en/terms" } } };
+export const metadata: Metadata = { title: "الشروط والأحكام — حداء", alternates: address("/terms") };
 
 export default function Terms() {
   return (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LangProvider } from "@/components/LangProvider";
 import { dirOf, LANG_COOKIE, parseLang } from "@/lib/i18n";
+import { SITE } from "@/lib/seo";
 import { COLOURS } from "@/theme";
 import "./font.css";
 import "./theme.css";
@@ -10,7 +11,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "حداء",
   description: "وكيل آلي على رقم واتساب مكتبك العقاري: يرد خلال ثوان، ويعرض عقاراتك المرخصة، ويحجز المعاينة.",
-  metadataBase: new URL("https://hidaaco.com"),
+  metadataBase: new URL(SITE),
   openGraph: { title: "حداء — وكيل لمكاتب العقار", locale: "ar_SA", type: "website" },
 };
 

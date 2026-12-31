@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { address } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy policy — Hidaa", alternates: { languages: { ar: "/privacy" } } };
+export const metadata: Metadata = { title: "Privacy policy — Hidaa", alternates: address("/en/privacy", "en") };
 
 /** English translation of /privacy. Keep the two in step. */
 export default function PrivacyEn() {

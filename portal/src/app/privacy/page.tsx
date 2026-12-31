@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { address } from "@/lib/seo";
 import { LegalPage } from "@/components/LegalPage";
 
-export const metadata: Metadata = { title: "سياسة الخصوصية — حداء", alternates: { languages: { en: "/en/privacy" } } };
+export const metadata: Metadata = { title: "سياسة الخصوصية — حداء", alternates: address("/privacy") };
 
 export default function Privacy() {
   return (

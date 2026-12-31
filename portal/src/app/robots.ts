@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const SITE = "https://hidaaco.com";
+import { SITE } from "@/lib/seo";
 
 /** Search engines read the public pages; the office's portal, the consoles and the API stay out of their index. */
 export default function robots(): MetadataRoute.Robots {

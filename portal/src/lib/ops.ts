@@ -40,6 +40,9 @@ export type OpsOverview = {
   whatsappConnected: number; conversationsThisMonth: number; mrrSar: number; supportUnforwarded: number; mailConfigured: boolean;
 };
 
+/** What went wrong at a service Hidaa depends on, once for each day. */
+export type OpsOutside = { service: string; serviceName: string; cause: "KEY" | "LIMIT" | "DOWN" | "REFUSED"; meaning: string; toDo: string; day: string; detail: string; times: number; lastAt: string };
+
 export type OpsPromo = {
   id: string; code: string; kind: "PERCENT" | "FIXED" | "TRIAL_DAYS"; summary: string; redemptions: number;
   maxRedemptions: number | null; newCustomersOnly: boolean; startsAt: string | null; expiresAt: string | null;

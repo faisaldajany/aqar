@@ -33,6 +33,7 @@ const PLACES: Record<string, { label: string; href: (subject: string) => string;
   MARKETER_LEFT_CUSTOMERS: { label: t("التحويلات"), href: () => "/handoffs" },
   REPLY_FAILED: { label: t("المحادثة"), href: (id) => `/inbox?c=${id}`, needsSubject: true },
   REPLY_CAP: { label: t("المحادثة"), href: (id) => `/inbox?c=${id}`, needsSubject: true },
+  WHATSAPP_PROBLEM: { label: t("أرقام واتساب"), href: () => "/whatsapp" },
   AGENT_STOPPED: { label: t("الاشتراك"), href: () => "/billing" },
   PRICE_DROP_SENT: { label: t("العقارات"), href: () => "/listings" },
   FAL_REJECTED: { label: t("الإعدادات"), href: () => "/settings" },

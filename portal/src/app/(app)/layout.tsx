@@ -9,6 +9,8 @@ import { Icon } from "@/components/Icon";
 import { useLang } from "@/components/LangProvider";
 import { DemoGuide } from "@/components/DemoGuide";
 import { Failures } from "@/components/Failures";
+import { Broken } from "@/components/PageError";
+import { Guard } from "@/components/Guard";
 import { Shell } from "@/components/Shell";
 import { demoOn, stopDemo } from "@/lib/demo";
 import { browserLang, t } from "@/lib/i18n";
@@ -44,7 +46,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const page = useLang();
   const [me, setMe] = useState<Me | null>(null);
   const asked = useRef(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -62,7 +64,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       setMe(m);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) router.replace("/login");
-      else setError(t("تعذر الاتصال بالخادم"));
+      else setError(e);
     }
   }, [router]);
 
@@ -91,7 +93,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (outside) router.replace("/inbox"); }, [outside, router]);
 
   if (!me || outside) {
-    return <main className="auth"><p className="muted">{error || page.t("جار التحميل…")}</p></main>;
+    return <main className="auth">{error != null && !me ? <Broken error={error} /> : <p className="muted">{page.t("جار التحميل…")}</p>}</main>;
   }
 
   const status = !me.whatsapp.connected ? { text: t("واتساب غير مربوط"), ok: false }
@@ -106,7 +108,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Link href="/contact" className="railrow"><span className="railicon"><Icon name="help" size={20} /></span>{t("الدعم")}</Link>
           <button type="button" className="railrow" onClick={logout}><span className="railicon"><Icon name="out" size={20} /></span>{t("خروج")}</button>
         </>}>
-        {children}
+        <Guard path={path}>{children}</Guard>
         <Failures />
       </Shell>
     </SessionContext.Provider>

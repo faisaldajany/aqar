@@ -8,10 +8,14 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import sa.waslah.agent.outside.Outside;
 
 /**
  * Moyasar hosted invoices (https://docs.moyasar.com): POST /v1/invoices returns {id, status, url};
@@ -65,8 +69,8 @@ public class MoyasarGateway implements PaymentGateway {
         if (callbackUrl != null) body.put("callback_url", callbackUrl);
         body.put("expired_at", Instant.now().plus(Duration.ofDays(7)).toString());
         body.put("metadata", Map.of("waslah_invoice_id", invoiceId));
-        JsonNode r = http.post().uri("/invoices").contentType(MediaType.APPLICATION_JSON).body(body)
-                .retrieve().body(JsonNode.class);
+        JsonNode r = call(() -> http.post().uri("/invoices").contentType(MediaType.APPLICATION_JSON).body(body)
+                .retrieve().body(JsonNode.class));
         if (r == null || !r.hasNonNull("id") || !r.hasNonNull("url")) {
             throw new IllegalStateException("Moyasar did not return an invoice");
         }
@@ -75,7 +79,7 @@ public class MoyasarGateway implements PaymentGateway {
 
     @Override
     public boolean isPaid(String providerRef) {
-        JsonNode r = http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class);
+        JsonNode r = call(() -> http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class));
         return r != null && "paid".equalsIgnoreCase(r.path("status").asText());
     }
 
@@ -84,7 +88,7 @@ public class MoyasarGateway implements PaymentGateway {
     public Optional<Payment> payment(String paymentId) {
         if (paymentId == null || paymentId.isBlank()) return Optional.empty();
         try {
-            JsonNode r = http.get().uri("/payments/{id}", paymentId).retrieve().body(JsonNode.class);
+            JsonNode r = call(() -> http.get().uri("/payments/{id}", paymentId).retrieve().body(JsonNode.class));
             if (r == null || !r.hasNonNull("id")) return Optional.empty();
             return Optional.of(payment(r));
         } catch (HttpClientErrorException.NotFound e) {
@@ -107,7 +111,7 @@ public class MoyasarGateway implements PaymentGateway {
     @Override
     public Optional<Payment> paidPayment(String providerRef) {
         try {
-            JsonNode r = http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class);
+            JsonNode r = call(() -> http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class));
             if (r == null) return Optional.empty();
             for (JsonNode p : r.path("payments")) {
                 String st = p.path("status").asText("");
@@ -122,10 +126,29 @@ public class MoyasarGateway implements PaymentGateway {
     @Override
     public String invoiceStatus(String providerRef) {
         try {
-            JsonNode r = http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class);
+            JsonNode r = call(() -> http.get().uri("/invoices/{id}", providerRef).retrieve().body(JsonNode.class));
             return r == null ? null : r.path("status").asText(null);
         } catch (HttpClientErrorException.NotFound e) {
             return null;
         }
+    }
+
+    /** Every call to Moyasar. A payment they do not know is an answer; anything else is reported before it goes on to the caller. */
+    private JsonNode call(Supplier<JsonNode> request) {
+        try {
+            return request.get();
+        } catch (HttpClientErrorException.NotFound e) {
+            throw e;
+        } catch (RestClientResponseException e) {
+            report(Outside.Cause.of(e.getStatusCode().value()), e.getStatusCode().value() + ": " + e.getResponseBodyAsString());
+            throw e;
+        } catch (RestClientException e) {
+            report(Outside.Cause.DOWN, "no answer");
+            throw e;
+        }
+    }
+
+    private static void report(Outside.Cause cause, String detail) {
+        Outside.failed(Outside.Service.MOYASAR, cause, detail);
     }
 }

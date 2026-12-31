@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.net.ConnectException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -15,7 +16,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import sa.waslah.agent.outside.Outside;
 
 /**
  * Gemini Developer API, generateContent with function calling.
@@ -67,15 +70,34 @@ public class GeminiClient implements Llm.Client {
                 return parse(res);
             } catch (RestClientResponseException e) {
                 int code = e.getStatusCode().value();
-                boolean retryable = code == 429 || code == 500 || code == 503;
-                if (!retryable || attempt >= s.maxRetries()) {
-                    throw new Llm.LlmException("Gemini " + code + ": " + truncate(e.getResponseBodyAsString()), e);
+                String said = e.getResponseBodyAsString();
+                // A spending cap does not pass by waiting a few seconds, and the customer is waiting meanwhile.
+                boolean capped = said.contains("spending cap") || said.contains("billing");
+                boolean passes = !capped && (code == 429 || code >= 500);
+                if (!passes || attempt >= s.maxRetries()) {
+                    report(capped ? Outside.Cause.LIMIT : badKey(code, said) ? Outside.Cause.KEY : Outside.Cause.of(code), code + ": " + truncate(said));
+                    throw new Llm.LlmException("Gemini " + code + ": " + truncate(said), e);
                 }
-                sleep(backoff(e.getResponseBodyAsString(), attempt));
+                sleep(backoff(said, attempt));
             } catch (ResourceAccessException e) {
-                throw new Llm.LlmException("Gemini unreachable or timed out", e);
+                if (!(e.getMostSpecificCause() instanceof ConnectException) || attempt >= s.maxRetries()) {
+                    report(Outside.Cause.DOWN, "unreachable or timed out");
+                    throw new Llm.LlmException("Gemini unreachable or timed out", e);
+                }
+                sleep(backoff(null, attempt));
+            } catch (RestClientException e) {
+                report(Outside.Cause.DOWN, "unreadable answer");
+                throw new Llm.LlmException("Gemini answered something unreadable", e);
             }
         }
+    }
+
+    private static boolean badKey(int code, String said) {
+        return code == 401 || code == 403 || said.contains("API_KEY_INVALID");
+    }
+
+    private static void report(Outside.Cause cause, String detail) {
+        Outside.failed(Outside.Service.GEMINI, cause, detail);
     }
 
     @Override

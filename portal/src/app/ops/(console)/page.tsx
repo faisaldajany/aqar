@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api, fmt, SUB_LABELS } from "@/lib/api";
-import { day, FAL_LABELS, PLAN_NAMES, type OpsOffice, type OpsOverview } from "@/lib/ops";
+import { day, FAL_LABELS, PLAN_NAMES, when, type OpsOffice, type OpsOutside, type OpsOverview } from "@/lib/ops";
 import { Status } from "@/components/Status";
 
 type Filter = "ALL" | "TRIAL" | "ACTIVE" | "PAST_DUE" | "EXPIRED" | "SUSPENDED" | "FAL";
@@ -16,11 +16,13 @@ const FILTERS: [Filter, string][] = [
 export default function OpsOffices() {
   const [overview, setOverview] = useState<OpsOverview | null>(null);
   const [offices, setOffices] = useState<OpsOffice[] | null>(null);
+  const [outside, setOutside] = useState<OpsOutside[]>([]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    api<OpsOutside[]>("/ops/outside").then(setOutside).catch(() => undefined);
     Promise.all([api<OpsOverview>("/ops/overview"), api<OpsOffice[]>("/ops/offices")])
       .then(([o, list]) => { setOverview(o); setOffices(list); })
       .catch(() => setError("تعذر تحميل المكاتب"));
@@ -41,6 +43,22 @@ export default function OpsOffices() {
       <h1>المكاتب</h1>
       {!overview.mailConfigured && (
         <p className="card small" role="status">البريد غير مضبوط (MAIL_HOST): رسائل الدعم وروابط استعادة كلمة المرور لا ترسل بالبريد بعد</p>
+      )}
+      {outside.length > 0 && (
+        <div className="tbl"><table style={{ minWidth: 820 }}>
+          <thead><tr><th>خدمة خارجية</th><th>المشكلة</th><th>الحل</th><th>المرات</th><th>آخر مرة</th></tr></thead>
+          <tbody>
+            {outside.map((o) => (
+              <tr key={o.service + o.cause + o.day}>
+                <td><b>{o.serviceName}</b></td>
+                <td><Status tone={o.cause === "REFUSED" ? "warn" : "bad"}>{o.meaning}</Status><br /><span className="small muted" dir="auto" style={{ overflowWrap: "anywhere" }}>{o.detail.slice(0, 160)}</span></td>
+                <td>{o.toDo}</td>
+                <td>{fmt(o.times)}</td>
+                <td className="small">{when(o.lastAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
       )}
       <section className="kpis" aria-label="ملخص">
         <div className="kpi"><b>{fmt(overview.offices)}</b><span>مكتب مسجل، {overview.whatsappConnected} ربط واتساب</span></div>

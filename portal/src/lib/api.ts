@@ -19,6 +19,8 @@ export class ApiError extends Error {
 
 function fallbackMessage(status: number): string {
   if (status === 0) return t("تعذر الاتصال بحداء. تحقق من اتصال الإنترنت وأعد المحاولة");
+  if (status === 502 || status === 503 || status === 504) return t("حداء ما يرد الآن. أعد المحاولة بعد شوي");
+  if (status === 413) return t("الملف كبير. صغره وأعد المحاولة");
   if (status >= 500) return t("حدث خطأ من جهتنا ولم يكتمل طلبك. أعد المحاولة، وإن تكرر فأبلغنا");
   return t`حدث خطأ غير متوقع (${status}). حاول مرة أخرى`;
 }
@@ -53,6 +55,12 @@ export function saudiMobile(raw: string): string | null {
 export const phoneAr = (waId: string) => (/^9665\d{8}$/.test(waId) ? `0${waId.slice(3)}` : `+${waId}`);
 
 export const SIGNED_OUT = "hidaa:signed-out";
+/** Something a page shows did not load, or loaded after all; components/Failures.tsx says so. Its detail: the address, and whether it loaded. */
+export const LOADING = "hidaa:loading";
+const loaded = (path: string, ok: boolean) => window.dispatchEvent(new CustomEvent(LOADING, { detail: { path: path.split("?")[0], ok } }));
+
+/** The longest wait for an answer, so no button stays «جار…» forever. Files take longer on a slow connection. */
+const WAIT_MS = 120_000, WAIT_FILE_MS = 280_000;
 
 /** Calls the Spring API through the same-origin /api proxy; the session cookie rides along. */
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -66,9 +74,11 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     }
   }
   const call: CallInfo = { method: (rest.method ?? "GET").toUpperCase(), path: `/api${path.split("?")[0]}` };
-  let res: Response;
+  const reading = call.method === "GET";
+  let res: Response, text: string;
   try {
     res = await fetch(`/api${path}`, {
+      signal: AbortSignal.timeout(rest.body instanceof FormData ? WAIT_FILE_MS : WAIT_MS),
       ...rest,
       // The server answers in the page's language where it can.
       headers: { "Accept-Language": browserLang(), ...(json !== undefined ? { "Content-Type": "application/json" } : {}), ...rest.headers },
@@ -76,11 +86,14 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
       credentials: "same-origin",
       cache: "no-store",
     });
-  } catch {
-    throw new ApiError(0, "network", fallbackMessage(0), {}, call);
+    text = res.status === 204 ? "" : await res.text();
+  } catch (e) {
+    if (reading) loaded(path, false);
+    const slow = e instanceof DOMException && e.name === "TimeoutError";
+    throw new ApiError(0, slow ? "timeout" : "network", slow ? t("تأخر الرد. حدث الصفحة وتأكد قبل ما تعيد المحاولة") : fallbackMessage(0), {}, call);
   }
+  if (reading) loaded(path, res.status < 500);
   if (res.status === 204) return undefined as T;
-  const text = await res.text();
   let data;
   try {
     data = text ? JSON.parse(text) : undefined;
@@ -168,6 +181,8 @@ export type Message = {
   body: string | null;
   mediaId: string | null;
   status: string | null;
+  /** Why it did not reach the customer. */
+  error?: string | null;
   createdAt: string;
 };
 

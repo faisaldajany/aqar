@@ -8,7 +8,7 @@ import { useHas, useOwner } from "../session";
 import { api, ApiError, fmt, PURPOSE_LABELS, riyadhDay, riyadhTime, TEMP_LABELS, timeAr, windowOpen, type Conversation, type ConversationDetails, type Marketer, type Message, type Shortlist } from "@/lib/api";
 import { Status } from "@/components/Status";
 import { usePoll } from "@/lib/usePoll";
-import { t } from "@/lib/i18n";
+import { t, said } from "@/lib/i18n";
 import { named, namedList } from "@/lib/names";
 
 const WHO: Record<Message["sender"], string> = { CUSTOMER: t("العميل"), AGENT: t("الوكيل"), HUMAN: t("المكتب"), SYSTEM: t("النظام") };
@@ -125,6 +125,7 @@ function Inbox() {
                   <div key={m.id} className={`msg m-${m.sender}`}>
                     <span className="who">{WHO[m.sender]}</span>
                     <MessageBody m={m} />
+                    {m.status === "failed" && <p className="notsent">{m.error ? t`ما وصلت: ${said(m.error)}` : t("ما وصلت")}</p>}
                     <time>{timeAr(m.createdAt)}</time>
                   </div>
                 ))}

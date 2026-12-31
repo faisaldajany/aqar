@@ -34,6 +34,10 @@ class AgentVoice {
             log.warn("Agent reply not sent ({}): {}", ex.code(), ex.getMessage());
             notSent(conversationId);
             return false;
+        } catch (RuntimeException ex) {
+            log.error("Agent reply not sent", ex); // ours, not WhatsApp's
+            notSent(conversationId);
+            return false;
         }
     }
 

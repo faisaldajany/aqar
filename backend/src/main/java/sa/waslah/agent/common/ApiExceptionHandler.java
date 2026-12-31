@@ -1,30 +1,42 @@
 package sa.waslah.agent.common;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.RecordComponent;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import sa.waslah.agent.llm.Llm;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -70,9 +82,54 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
-        log.warn("Integrity violation: {}", e.getMostSpecificCause().getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                "error", "conflict", "message", "البيانات موجودة مسبقاً أو مرتبطة بمكتب آخر."));
+        String state = e.getMostSpecificCause() instanceof SQLException sql ? sql.getSQLState() : null;
+        if ("23505".equals(state)) return answer(HttpStatus.CONFLICT, "conflict", "البيانات موجودة من قبل");
+        if ("23503".equals(state)) return answer(HttpStatus.CONFLICT, "conflict", "مرتبط بشي ثاني، فما يتغير الآن");
+        // A value our own checks should have stopped: a bug, so it is logged as one.
+        log.error("The database refused a value: {}", e.getMostSpecificCause().getMessage());
+        return answer(HttpStatus.BAD_REQUEST, "bad_value", "بعض البيانات ناقصة أو غير صحيحة. راجعها وأعد المحاولة");
+    }
+
+    /** The database is restarting, full or too slow: it passes, and nothing was saved. */
+    @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class, RecoverableDataAccessException.class, CannotCreateTransactionException.class})
+    ResponseEntity<Map<String, String>> busy(Exception e) {
+        log.error("Database not available: {}", e.getMessage());
+        return answer(HttpStatus.SERVICE_UNAVAILABLE, "busy", "الخادم مشغول الآن، وما انحفظ شي. أعد المحاولة بعد شوي");
+    }
+
+    /** Someone else's service, where the caller had no better words for it. Its client has reported it already. */
+    @ExceptionHandler({Llm.LlmException.class, RestClientException.class})
+    ResponseEntity<Map<String, String>> outside(Exception e) {
+        log.warn("An outside service failed: {}", e.getMessage());
+        return answer(HttpStatus.BAD_GATEWAY, "outside_unavailable", "خدمة نعتمد عليها ما ردت الآن. أعد المحاولة بعد شوي");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<Map<String, String>> tooLarge(MaxUploadSizeExceededException e) {
+        return answer(HttpStatus.PAYLOAD_TOO_LARGE, "too_large", "الملف كبير. الحد 5 ميجابايت");
+    }
+
+    /** The page asked for something in a way this version does not read, usually a page left open over an update. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, TypeMismatchException.class, MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class, HttpMediaTypeNotSupportedException.class})
+    ResponseEntity<Map<String, String>> unreadable(Exception e) {
+        log.warn("Request not read: {}", e.getMessage());
+        return answer(HttpStatus.BAD_REQUEST, "bad_request", "ما فهمنا الطلب. حدث الصفحة وأعد المحاولة");
+    }
+
+    /** They closed the page before the answer. Nobody is there to read one. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    void left(AsyncRequestNotUsableException e) {
+        log.debug("The visitor left: {}", e.getMessage());
+    }
+
+    private static ResponseEntity<Map<String, String>> answer(HttpStatus status, String code, String words) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("error", code);
+        body.put("message", words);
+        String id = MDC.get("requestId");
+        if (id != null) body.put("requestId", id);
+        return ResponseEntity.status(status).body(body);
     }
 
     /**

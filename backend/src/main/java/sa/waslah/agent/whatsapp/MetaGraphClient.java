@@ -1,7 +1,6 @@
 package sa.waslah.agent.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,12 +29,18 @@ public class MetaGraphClient {
     }
 
     private static final Logger log = LoggerFactory.getLogger(MetaGraphClient.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final RestClient http;
     private final WaslahProperties.WhatsApp cfg;
 
+    private final MetaTrouble.Listener trouble;
+
     public MetaGraphClient(RestClient.Builder builder, WaslahProperties.WhatsApp cfg) {
+        this(builder, cfg, MetaTrouble.Listener.NONE);
+    }
+
+    MetaGraphClient(RestClient.Builder builder, WaslahProperties.WhatsApp cfg, MetaTrouble.Listener trouble) {
+        this.trouble = trouble;
         this.cfg = cfg;
         this.http = GraphHttp.client(builder, cfg.graphVersion());
     }
@@ -144,6 +149,10 @@ public class MetaGraphClient {
                         .orElseThrow(() -> ApiException.badGateway("meta_error", "رفضت Meta إنشاء القالب " + name + "."));
             }
             throw refused(e);
+        } catch (RestClientException e) {
+            log.warn("Meta did not answer: {}", e.getMessage());
+            trouble.refused(MetaError.of(503, 0, "no answer"));
+            throw ApiException.badGateway("meta_unreachable", "ما ردت Meta. حاول بعد شوي");
         }
     }
 
@@ -166,11 +175,6 @@ public class MetaGraphClient {
         return Optional.empty();
     }
 
-    private static String truncate(String s, int max) {
-        if (s == null) return "";
-        return s.length() > max ? s.substring(0, max) : s;
-    }
-
     /**
      * Runs one Graph call. A refusal carries Meta's own reason (e.g. "(#200) Permissions error"), so whoever sees it
      * knows what to fix; a call that never got an answer (network, unreadable reply) says so instead of a bare 500.
@@ -181,40 +185,18 @@ public class MetaGraphClient {
         } catch (RestClientResponseException e) {
             throw refused(e);
         } catch (RestClientException e) {
-            throw ApiException.badGateway("meta_unreachable", "لم يصل رد مفهوم من Meta: " + truncate(e.getMessage(), 200));
+            log.warn("Meta did not answer: {}", e.getMessage());
+            trouble.refused(MetaError.of(503, 0, "no answer"));
+            throw ApiException.badGateway("meta_unreachable", "ما ردت Meta. حاول بعد شوي");
         }
     }
 
     /** The code of a refusal because the number's key is wrong, expired or taken back: nothing works until it is connected again. */
     static final String LINK_LOST = "meta_link_lost";
 
-    private static ApiException refused(RestClientResponseException e) {
-        String body = e.getResponseBodyAsString();
-        if (tokenRefused(body)) return ApiException.badGateway(LINK_LOST, "انقطع ربط الرقم مع Meta. افصله واربطه من جديد");
-        String reason = metaReason(body);
-        return ApiException.badGateway("meta_error", "رفضت Meta الطلب (" + e.getStatusCode().value() + ")"
-                + (reason.isEmpty() ? "." : ": \u2068" + reason + "\u2069")); // isolate Meta's English inside Arabic
-    }
-
-    /** Meta's error 190. */
-    static boolean tokenRefused(String body) {
-        if (body == null || body.isBlank()) return false;
-        try {
-            return JSON.readTree(body).path("error").path("code").asInt() == 190;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** Meta's error message from a Graph error body ({"error":{"message":…}}), or "" when there is none. */
-    static String metaReason(String body) {
-        if (body == null || body.isBlank()) return "";
-        try {
-            JsonNode err = JSON.readTree(body).path("error");
-            String msg = err.path("error_user_msg").asText(err.path("message").asText(""));
-            return truncate(msg, 300);
-        } catch (Exception e) {
-            return "";
-        }
+    private ApiException refused(RestClientResponseException e) {
+        MetaError m = MetaError.of(e);
+        trouble.refused(m);
+        return ApiException.badGateway(m.linkLost() ? LINK_LOST : "meta_error", m.words());
     }
 }

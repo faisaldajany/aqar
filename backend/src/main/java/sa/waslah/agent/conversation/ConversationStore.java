@@ -200,7 +200,7 @@ public class ConversationStore {
 
     public List<Map<String, Object>> messages(UUID conversationId, int limit) {
         return jdbc.sql("""
-                select id, direction, sender, type, body, media_id, status, created_at
+                select id, direction, sender, type, body, media_id, status, error, created_at
                 from (select * from messages where conversation_id = ? order by created_at desc limit ?) recent
                 order by created_at""")
                 .params(conversationId, limit)
@@ -213,6 +213,7 @@ public class ConversationStore {
                     m.put("body", rs.getString("body"));
                     m.put("mediaId", rs.getString("media_id"));
                     m.put("status", rs.getString("status"));
+                    m.put("error", rs.getString("error"));
                     m.put("createdAt", iso(rs.getTimestamp("created_at")));
                     return m;
                 })

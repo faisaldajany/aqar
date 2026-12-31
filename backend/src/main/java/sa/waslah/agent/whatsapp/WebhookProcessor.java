@@ -50,9 +50,12 @@ public class WebhookProcessor {
     private final List<IncomingText> listeners;
     private final Staff staff;
 
+    private final MetaTrouble trouble;
+
     public WebhookProcessor(ObjectMapper json, WaAccounts accounts, ConversationStore store, TransactionTemplate tx,
                             ApplicationEventPublisher events, JdbcClient jdbc, WaslahProperties props,
-                            List<IncomingText> listeners, Staff staff) {
+                            List<IncomingText> listeners, Staff staff, MetaTrouble trouble) {
+        this.trouble = trouble;
         this.staff = staff;
         this.listeners = listeners;
         this.json = json;
@@ -98,8 +101,10 @@ public class WebhookProcessor {
                     onCustomerMessage(officeId, accountId, m, names.get(m.path("from").asText())).ifPresent(out::add);
                 }
                 for (JsonNode st : value.path("statuses")) {
-                    String error = st.path("errors").isArray() && !st.path("errors").isEmpty()
-                            ? st.path("errors").get(0).path("title").asText(null) : null;
+                    JsonNode err = st.path("errors").path(0);
+                    MetaError why = err.isMissingNode() ? null : MetaError.of(400, err.path("code").asInt(), err.path("title").asText(""));
+                    if (why != null) trouble.refused(why);
+                    String error = why == null ? null : why.words();
                     store.updateStatus(st.path("id").asText(), st.path("status").asText(), error);
                 }
             }

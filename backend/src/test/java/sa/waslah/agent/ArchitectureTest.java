@@ -20,6 +20,7 @@ class ArchitectureTest {
 
     /** From the bottom up. A package uses only the ones above it in this list, never one on its own line or below. */
     static final List<List<String>> LAYERS = List.of(
+            List.of("outside"),
             List.of("config", "tenant", "conversation", "text", "llm"),
             List.of("common", "office"),
             List.of("billing", "privacy"),

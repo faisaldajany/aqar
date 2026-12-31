@@ -5,9 +5,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
+import sa.waslah.agent.outside.Outside;
 
 /** Email from no-reply@hidaaco.com (password reset links). Does nothing when MAIL_HOST is not set. */
 @Component
@@ -42,7 +45,7 @@ public class Mailer {
 
     private boolean deliver(String to, String subject, String text, String html) {
         if (!configured()) {
-            log.warn("Email to {} not sent: mail is not configured (MAIL_HOST)", to);
+            log.warn("Email to {} not sent: mail is not configured (MAIL_HOST)", mask(to));
             return false;
         }
         try {
@@ -58,7 +61,11 @@ public class Mailer {
             log.info("Email \"{}\" sent to {}", subject, mask(to));
             return true;
         } catch (Exception e) {
-            log.warn("Email to {} not sent: {}", to, e.getMessage());
+            log.warn("Email to {} not sent: {}", mask(to), e.getMessage());
+            // An address that does not exist is about that person; the rest stops every email.
+            boolean theirs = e instanceof MailSendException m && !m.getFailedMessages().isEmpty();
+            Outside.failed(Outside.Service.EMAIL, e instanceof MailAuthenticationException ? Outside.Cause.KEY : theirs ? Outside.Cause.REFUSED : Outside.Cause.DOWN,
+                    e.getClass().getSimpleName());
             return false;
         }
     }

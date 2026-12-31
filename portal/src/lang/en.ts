@@ -459,7 +459,6 @@ export const en: Language = {
     "ما يعرفه الوكيل عن المكتب": "What the agent knows about the office",
 
     // app/(app)/layout.tsx
-    "تعذر الاتصال بالخادم": "Couldn't reach the server",
     "واتساب غير مربوط": "WhatsApp not connected",
     "واتساب تجريبي": "Test WhatsApp",
     "رقمين مربوطة": "2 numbers connected",
@@ -1595,6 +1594,16 @@ export const en: Language = {
 
     // lib/useAct.ts
     "تعذر الحفظ": "Couldn't save",
+
+    // when something fails
+    "ما وصلت: {0}": "Not delivered: {0}",
+    "ما وصلت": "Not delivered",
+    "جزء من الصفحة ما تحمل": "Part of this page didn't load",
+    "حدث الصفحة": "Reload the page",
+    "الصفحة غير موجودة": "Page not found",
+    "حداء ما يرد الآن. أعد المحاولة بعد شوي": "Hidaa isn't answering right now. Try again shortly",
+    "الملف كبير. صغره وأعد المحاولة": "The file is too large. Make it smaller and try again",
+    "تأخر الرد. حدث الصفحة وتأكد قبل ما تعيد المحاولة": "No answer in time. Reload the page and check before trying again",
   },
   data: {
     "النرجس": "Al Narjis",
@@ -2161,5 +2170,31 @@ export const en: Language = {
     "انقطع ربط الرقم مع Meta. افصله واربطه من جديد": "The number lost its connection with Meta. Disconnect it and connect it again",
     "هذا الاسم ما عاد على عقار عندك": "This name is no longer on any of your properties",
     "اكتب الاسم، حتى {0} حرف": "Enter the name, up to {0} characters",
+    "رسائل حداء متوقفة: {0}": "Hidaa's messages have stopped: {0}",
+    "حداء ما عنده صلاحية على هذا الرقم. افصله واربطه من جديد ووافق على كل الصلاحيات": "Hidaa has no permission for this number. Disconnect it, connect it again and accept every permission",
+    "حساب واتساب للأعمال موقوف عند Meta. راجع الحساب في WhatsApp Manager": "Meta has suspended the WhatsApp Business account. Check it in WhatsApp Manager",
+    "فيه مشكلة في طريقة الدفع عند Meta. راجعها في WhatsApp Manager": "There's a problem with the payment method at Meta. Check it in WhatsApp Manager",
+    "اسم الرقم ما اعتمدته Meta بعد. راجعه في WhatsApp Manager": "Meta hasn't approved the number's display name yet. Check it in WhatsApp Manager",
+    "الرقم غير مسجل عند Meta. افصله واربطه من جديد": "The number isn't registered with Meta. Disconnect it and connect it again",
+    "رقم العميل ما يستقبل هذي الرسالة على واتساب، أو تطبيقه قديم": "The customer's number can't receive this message on WhatsApp, or their app is out of date",
+    "ما يقدر الرقم يراسل نفسه": "A number can't message itself",
+    "رقم Meta التجريبي يراسل الأرقام المضافة في قائمته فقط": "Meta's test number can only message the numbers on its list",
+    "أوقفت Meta الرسالة عن العميل حتى ما تكثر عليه الرسائل التسويقية": "Meta held the message back so the customer doesn't get too much marketing",
+    "العميل أوقف الرسائل التسويقية من مكتبك": "The customer has stopped marketing messages from your office",
+    "أوقفت Meta الإرسال مؤقتا لأن عملاء حظروا الرقم أو أبلغوا عنه": "Meta has paused sending because customers blocked or reported the number",
+    "كثرت الرسائل في وقت قصير. حاول بعد شوي": "Too many messages in a short time. Try again shortly",
+    "نوع الملف أو حجمه ما يقبله واتساب": "WhatsApp doesn't accept this file's type or size",
+    "القالب غير موجود أو ما اعتمدته Meta بعد": "The template doesn't exist, or Meta hasn't approved it yet",
+    "أوقفت Meta القالب بسبب تقييم العملاء له": "Meta paused the template because of customers' ratings",
+    "القالب يخالف سياسة واتساب": "The template breaks WhatsApp's policy",
+    "خلل مؤقت عند Meta. حاول بعد شوي": "A temporary problem at Meta. Try again shortly",
+    "ما ردت Meta. حاول بعد شوي": "Meta didn't answer. Try again shortly",
+    "البيانات موجودة من قبل": "This already exists",
+    "مرتبط بشي ثاني، فما يتغير الآن": "Something else depends on this, so it can't be changed now",
+    "بعض البيانات ناقصة أو غير صحيحة. راجعها وأعد المحاولة": "Some details are missing or not valid. Check them and try again",
+    "الخادم مشغول الآن، وما انحفظ شي. أعد المحاولة بعد شوي": "The server is busy, and nothing was saved. Try again shortly",
+    "خدمة نعتمد عليها ما ردت الآن. أعد المحاولة بعد شوي": "A service we depend on didn't answer. Try again shortly",
+    "الملف كبير. الحد 5 ميجابايت": "The file is too large. The limit is 5 MB",
+    "ما فهمنا الطلب. حدث الصفحة وأعد المحاولة": "We couldn't read the request. Reload the page and try again",
   },
 };

@@ -1,27 +1,40 @@
 package sa.waslah.agent.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.net.ConnectException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import sa.waslah.agent.common.ApiException;
+import sa.waslah.agent.outside.Outside;
 
 /** WhatsApp Cloud API: POST https://graph.facebook.com/{version}/{phone_number_id}/messages */
 public class CloudApiWhatsAppClient implements WhatsAppClient {
 
     private final RestClient http;
 
+    private static final Logger log = LoggerFactory.getLogger(CloudApiWhatsAppClient.class);
+    private final MetaTrouble.Listener trouble;
+
     public CloudApiWhatsAppClient(RestClient.Builder builder, String graphVersion) {
+        this(builder, graphVersion, MetaTrouble.Listener.NONE);
+    }
+
+    CloudApiWhatsAppClient(RestClient.Builder builder, String graphVersion, MetaTrouble.Listener trouble) {
+        this.trouble = trouble;
         this.http = GraphHttp.client(builder, graphVersion);
     }
 
@@ -72,8 +85,8 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("messaging_product", "whatsapp", "status", "read", "message_id", waMessageId))
                     .retrieve().toBodilessEntity();
-        } catch (RestClientResponseException ignored) {
-            // A failed read receipt must never block a reply.
+        } catch (RestClientException ignored) {
+            // A failed read receipt must never block a reply, whether Meta refused it or never answered.
         }
     }
 
@@ -117,8 +130,8 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
             String id = res == null ? "" : res.path("id").asText("");
             if (id.isBlank()) throw ApiException.badGateway("wa_media_failed", "تعذّر رفع الصورة إلى واتساب.");
             return id;
-        } catch (RestClientResponseException e) {
-            throw ApiException.badGateway("wa_media_failed", "رفض واتساب الصورة: " + e.getStatusCode().value());
+        } catch (RestClientException e) {
+            throw failed("wa_media_failed", e);
         }
     }
 
@@ -143,8 +156,8 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
                     .retrieve().body(byte[].class);
             if (bytes == null || bytes.length == 0) throw ApiException.badGateway("wa_media_failed", "تعذر تنزيل الملف من واتساب");
             return new Media(bytes, info.path("mime_type").asText("audio/ogg"));
-        } catch (RestClientResponseException e) {
-            throw ApiException.badGateway("wa_media_failed", "رفض واتساب تنزيل الملف: " + e.getStatusCode().value());
+        } catch (RestClientException e) {
+            throw failed("wa_media_failed", e);
         }
     }
 
@@ -169,19 +182,50 @@ public class CloudApiWhatsAppClient implements WhatsAppClient {
     }
 
     private String post(Credentials from, Map<String, Object> payload) {
+        JsonNode res;
         try {
-            JsonNode res = http.post().uri("/{id}/messages", from.phoneNumberId())
-                    .headers(h -> h.setBearerAuth(from.accessToken()))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(payload)
-                    .retrieve()
-                    .body(JsonNode.class);
-            if (res == null || !res.path("messages").isArray() || res.path("messages").isEmpty()) {
-                throw ApiException.badGateway("wa_send_failed", "لم يؤكد واتساب إرسال الرسالة.");
+            res = send(from, payload);
+        } catch (RestClientException first) {
+            if (!again(first)) throw failed(SEND_FAILED, first);
+            try {
+                Thread.sleep(PAUSE_MS);
+                res = send(from, payload);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw failed(SEND_FAILED, first);
+            } catch (RestClientException second) {
+                throw failed(SEND_FAILED, second);
             }
-            return res.path("messages").get(0).path("id").asText();
-        } catch (RestClientResponseException e) {
-            throw ApiException.badGateway("wa_send_failed", "رفض واتساب الرسالة: " + e.getStatusCode().value());
         }
+        if (res == null || !res.path("messages").isArray() || res.path("messages").isEmpty()) {
+            throw ApiException.badGateway(SEND_FAILED, "لم يؤكد واتساب إرسال الرسالة.");
+        }
+        return res.path("messages").get(0).path("id").asText();
+    }
+
+    static final String SEND_FAILED = "wa_send_failed";
+    private static final long PAUSE_MS = 1_000;
+
+    private JsonNode send(Credentials from, Map<String, Object> payload) {
+        return http.post().uri("/{id}/messages", from.phoneNumberId())
+                .headers(h -> h.setBearerAuth(from.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
+    /** Once more only when the first surely did not go out, so a customer never gets a message twice: too many at once, or never connected. */
+    private static boolean again(RestClientException e) {
+        if (e instanceof RestClientResponseException r) return MetaError.of(r).cause() == Outside.Cause.LIMIT;
+        return e.getMostSpecificCause() instanceof ConnectException;
+    }
+
+    /** What the caller gets, in the office's words, after whoever can fix it is told. */
+    private ApiException failed(String code, RestClientException e) {
+        MetaError m = e instanceof RestClientResponseException r ? MetaError.of(r) : MetaError.of(503, 0, "no answer");
+        log.warn("WhatsApp call failed ({} {}): {}", m.status(), m.code(), m.said());
+        trouble.refused(m);
+        return ApiException.badGateway(code, m.words());
     }
 }

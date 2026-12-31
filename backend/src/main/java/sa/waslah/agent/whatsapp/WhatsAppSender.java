@@ -98,7 +98,7 @@ public class WhatsAppSender {
             return Sent.out("TEMPLATE");
         } catch (RuntimeException e) {
             log.warn("{} template to conversation {} not sent: {}", m.kind(), conversation, e.getMessage());
-            return new Sent("TEMPLATE", Problem.REFUSED, "رفض واتساب الإرسال: " + e.getMessage());
+            return new Sent("TEMPLATE", Problem.REFUSED, e.getMessage());
         }
     }
 
